@@ -103,10 +103,9 @@ export function parseEnrichment(text: string): Enrichment {
     if (typeof obj !== "object" || obj === null) continue;
     const { tags, summary } = obj as { tags?: unknown; summary?: unknown };
     if (!Array.isArray(tags) || typeof summary !== "string") continue;
-    return {
-      tags: cleanTags(tags).slice(0, MAX_AI_TAGS),
-      summary: summary.trim().slice(0, MAX_SUMMARY_CHARS),
-    };
+    const trimmed = summary.trim().slice(0, MAX_SUMMARY_CHARS);
+    if (!trimmed) continue;
+    return { tags: cleanTags(tags).slice(0, MAX_AI_TAGS), summary: trimmed };
   }
   throw new Error("Could not parse enrichment: no JSON object with tags and summary");
 }
@@ -140,9 +139,8 @@ export async function enrichProduct(
   const res = await c.messages.create(
     {
       model: ENRICH_MODEL,
-      max_tokens: 2000,
+      max_tokens: 400,
       system: SYSTEM_PROMPT,
-      output_config: { effort: "low" },
       messages: [{ role: "user", content }],
     },
     { timeout: ENRICH_TIMEOUT_MS },

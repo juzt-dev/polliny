@@ -163,14 +163,26 @@ export async function syncProducts(shopId: string): Promise<number> {
           (e.description ?? null) !== (r.description ?? null)
         );
       });
-      const targetIds = new Set(targets.map((r) => r.shopify_product_id));
 
-      // Keep AI tags already stored on enriched products that are not re-enriched.
+      // Always keep tags already stored (incl. AI tags) so a failed or skipped
+      // enrichment never loses them; a successful enrichment replaces them below.
       const upsertRows = rows.map((r) => {
         const e = existing.get(r.shopify_product_id);
-        if (!e || targetIds.has(r.shopify_product_id)) return r;
-        return { ...r, tags: unionTags(r.tags ?? [], e.tags ?? []) };
+        if (!e) return r;
+        return { ...r, tags: unionTags(e.tags ?? [], r.tags ?? []) };
       });
+
+      // Deliberately null a stale ai_summary (it describes old text) so the
+      // next sync sees the product as unenriched and retries.
+      const invalidateSummary = async (r: { shopify_product_id: string }) => {
+        if (existing.get(r.shopify_product_id)?.ai_summary == null) return;
+        const { error: e } = await db
+          .from("products")
+          .update({ ai_summary: null })
+          .eq("shop_id", shopId)
+          .eq("shopify_product_id", r.shopify_product_id);
+        if (e) console.warn(`Failed to reset ai_summary: ${e.message}`);
+      };
 
       const { error } = await db
         .from("products")
@@ -178,7 +190,9 @@ export async function syncProducts(shopId: string): Promise<number> {
       if (error) throw new Error(`Failed to upsert products: ${error.message}`);
       count += rows.length;
 
-      if (targets.length > 0 && enrichmentEnabled()) {
+      if (targets.length > 0 && !enrichmentEnabled()) {
+        await mapLimit(targets, ENRICH_CONCURRENCY, invalidateSummary);
+      } else if (targets.length > 0) {
         await mapLimit(targets, ENRICH_CONCURRENCY, async (r) => {
           try {
             const ai = await enrichProduct({
@@ -196,12 +210,14 @@ export async function syncProducts(shopId: string): Promise<number> {
               .eq("shopify_product_id", r.shopify_product_id);
             if (updateError) throw new Error(updateError.message);
           } catch (err) {
-            // Non-fatal: product keeps Shopify tags and is retried next sync.
+            // Non-fatal: product keeps its stored tags; a stale summary is
+            // nulled so the next sync retries.
             console.warn(
               `Enrichment failed for product ${r.shopify_product_id}: ${
                 err instanceof Error ? err.message : "unknown error"
               }`,
             );
+            await invalidateSummary(r);
           }
         });
       }

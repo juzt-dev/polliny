@@ -49,6 +49,12 @@ describe("parseEnrichment", () => {
     expect(out.summary).toBe("x".repeat(200));
   });
 
+  it("throws on an empty summary", () => {
+    expect(() => parseEnrichment('{"tags":["a"],"summary":"   "}')).toThrow(
+      /enrichment/i,
+    );
+  });
+
   it("throws on garbage", () => {
     expect(() => parseEnrichment("no json here")).toThrow(/enrichment/i);
   });

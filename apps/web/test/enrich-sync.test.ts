@@ -140,7 +140,37 @@ describe("syncProducts enrichment", () => {
   it("does not fail the sync when enrichment throws", async () => {
     h.enrich.mockRejectedValue(new Error("boom"));
     await expect(syncProducts("shop-1")).resolves.toBe(3);
-    expect(h.updates).toHaveLength(0);
+    // Only the previously enriched, now-changed product gets its stale summary nulled.
+    expect(h.updates).toEqual([
+      { values: { ai_summary: null }, productId: "gid://p/2" },
+    ]);
+  });
+
+  it("changed product + enrich rejects: summary nulled, AI tags kept, retried next sync", async () => {
+    h.existing[1].tags = ["ai-kept"];
+    h.enrich.mockRejectedValue(new Error("boom"));
+    await syncProducts("shop-1");
+    const row = h.upserts.flat().find((r) => r.shopify_product_id === "gid://p/2")!;
+    expect(row.tags).toEqual(["ai-kept"]);
+    expect(row).not.toHaveProperty("ai_summary");
+    const reset = h.updates.find((u) => u.productId === "gid://p/2")!;
+    expect(reset.values).toEqual({ ai_summary: null });
+
+    // Next sync: DB now has the new title but a null summary -> retried.
+    h.enrich.mockReset();
+    h.enrich.mockResolvedValue({ tags: ["ai"], summary: "ok" });
+    h.existing[1] = { ...h.existing[1], title: "New title", ai_summary: null };
+    await syncProducts("shop-1");
+    const titles = h.enrich.mock.calls.map((c) => c[0].title);
+    expect(titles).toContain("New title");
+  });
+
+  it("nulls the stale summary of a changed product when no API key is set", async () => {
+    h.enabled = false;
+    await syncProducts("shop-1");
+    expect(h.updates).toEqual([
+      { values: { ai_summary: null }, productId: "gid://p/2" },
+    ]);
   });
 
   it("skips enrichment entirely when no API key is configured", async () => {
