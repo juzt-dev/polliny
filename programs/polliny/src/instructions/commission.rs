@@ -72,6 +72,12 @@ pub fn handle_cancel_commission(ctx: Context<CancelCommission>, refund_amount: u
         commission.status == CommissionStatus::Locked,
         PollinyError::NotLocked
     );
+    // Mirror of `release` (`now >= unlock_ts`): exactly one of the two is
+    // possible at any instant, so the hold window cannot be clawed back.
+    require!(
+        Clock::get()?.unix_timestamp < commission.unlock_ts,
+        PollinyError::HoldWindowPassed
+    );
     let shop = &mut ctx.accounts.shop;
 
     if refund_amount >= commission.order_subtotal {

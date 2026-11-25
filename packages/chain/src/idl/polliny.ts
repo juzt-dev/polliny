@@ -1133,6 +1133,11 @@ export type Polliny = {
       "code": 6008,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6009,
+      "name": "holdWindowPassed",
+      "msg": "Hold period has ended; the commission can no longer be cancelled"
     }
   ],
   "types": [

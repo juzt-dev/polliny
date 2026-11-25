@@ -20,4 +20,6 @@ pub enum PollinyError {
     AgentNotRegistered,
     #[msg("Arithmetic overflow")]
     MathOverflow,
+    #[msg("Hold period has ended; the commission can no longer be cancelled")]
+    HoldWindowPassed,
 }

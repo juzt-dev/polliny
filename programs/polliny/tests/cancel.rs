@@ -21,6 +21,7 @@ const ORDER: [u8; 32] = [9u8; 32];
 struct Fixture {
     env: TestEnv,
     shop_authority: Keypair,
+    agent: Keypair,
 }
 
 impl Fixture {
@@ -49,6 +50,7 @@ impl Fixture {
         Self {
             env,
             shop_authority,
+            agent,
         }
     }
 
@@ -220,4 +222,45 @@ fn cancel_requires_attestor() {
     let shop = f.env.shop(&f.shop_authority.pubkey());
     assert_eq!(shop.locked_balance, AMOUNT);
     assert_eq!(f.commission().status, CommissionStatus::Locked);
+}
+
+#[test]
+fn cancel_after_hold_window_fails() {
+    let mut f = Fixture::with_locked(20 * USDC);
+    let unlock_ts = f.commission().unlock_ts;
+    f.env.warp(unlock_ts - f.env.now());
+    assert_eq!(f.env.now(), unlock_ts);
+
+    assert_error(f.cancel(SUBTOTAL), PollinyError::HoldWindowPassed);
+
+    let shop = f.env.shop(&f.shop_authority.pubkey());
+    assert_eq!(shop.locked_balance, AMOUNT);
+    assert_eq!(f.commission().status, CommissionStatus::Locked);
+
+    // At the same instant the agent can release.
+    let agent = f.agent.insecure_clone();
+    let release = ix_release(
+        &agent.pubkey(),
+        &f.shop_key(),
+        ORDER,
+        &agent.pubkey(),
+        &f.env.usdc_mint,
+        &f.env.treasury,
+    );
+    f.env.send(release, &[&agent]).unwrap();
+    assert_eq!(f.commission().status, CommissionStatus::Released);
+}
+
+#[test]
+fn cancel_just_before_hold_window_succeeds() {
+    let mut f = Fixture::with_locked(20 * USDC);
+    let unlock_ts = f.commission().unlock_ts;
+    f.env.warp(unlock_ts - 1 - f.env.now());
+    assert_eq!(f.env.now(), unlock_ts - 1);
+
+    f.cancel(5_000_000).unwrap();
+
+    let c = f.commission();
+    assert_eq!(c.amount, 2_250_000);
+    assert_eq!(c.status, CommissionStatus::Locked);
 }
