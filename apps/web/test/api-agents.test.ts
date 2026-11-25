@@ -16,7 +16,10 @@ vi.mock("@/lib/agentStore", () => ({
   getLinkTarget: vi.fn(async () => null),
   recordClick: vi.fn(async () => {}),
   listAgentCommissions: vi.fn(async () => []),
-  updateCommissionStatus: vi.fn(async () => {}),
+}));
+
+vi.mock("@/lib/shopStore", () => ({
+  saveCommissionChainState: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/chain", async (importOriginal) => ({
@@ -24,6 +27,7 @@ vi.mock("@/lib/chain", async (importOriginal) => ({
   agentAccountExists: vi.fn(async () => true),
   getShopStats: vi.fn(async () => null),
   fetchCommissionStatus: vi.fn(async () => null),
+  findLatestCommissionTx: vi.fn(async () => null),
 }));
 
 vi.mock("@/lib/shopify/discounts", () => ({
@@ -31,6 +35,7 @@ vi.mock("@/lib/shopify/discounts", () => ({
 }));
 
 const store = await import("@/lib/agentStore");
+const shopStore = await import("@/lib/shopStore");
 const chain = await import("@/lib/chain");
 const discounts = await import("@/lib/shopify/discounts");
 const nonceRoute = await import("@/app/api/agents/nonce/route");
@@ -270,6 +275,32 @@ describe("GET /api/products/search", () => {
     expect(store.searchProducts).toHaveBeenCalledWith({ q: "shirt", maxPriceCents: null, limit: 6 });
   });
 
+  it("retries with the words OR-ed when every-word search finds nothing (spec §7 query)", async () => {
+    vi.mocked(store.searchProducts)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([productRow({ title: "Cat Shirt" })]);
+    vi.mocked(chain.getShopStats).mockResolvedValue(stats(1500));
+
+    const res = await search(`q=${encodeURIComponent("gift for a friend who loves cats")}&maxPrice=40`);
+    const { results } = await res.json();
+    expect(results.map((r: { title: string }) => r.title)).toEqual(["Cat Shirt"]);
+    expect(vi.mocked(store.searchProducts).mock.calls).toEqual([
+      [{ q: "gift for a friend who loves cats", maxPriceCents: 4000, limit: 30 }],
+      [{ q: "gift or for or a or friend or who or loves or cats", maxPriceCents: 4000, limit: 30 }],
+    ]);
+  });
+
+  it("does not retry a one-word or an empty query, nor after a hit", async () => {
+    vi.mocked(store.searchProducts).mockResolvedValue([]);
+    await search("q=cats");
+    await search("q=");
+    expect(store.searchProducts).toHaveBeenCalledTimes(2);
+
+    vi.mocked(store.searchProducts).mockResolvedValueOnce([productRow()]);
+    await search("q=linen+shirt");
+    expect(store.searchProducts).toHaveBeenCalledTimes(3);
+  });
+
   it("caps the limit at 50 (150 rows, SQL fetch capped at 100)", async () => {
     await search("q=shirt&limit=500");
     expect(store.searchProducts).toHaveBeenCalledWith({ q: "shirt", maxPriceCents: null, limit: 100 });
@@ -299,6 +330,7 @@ describe("POST /api/links", () => {
     vi.mocked(store.getActiveProduct).mockResolvedValue({ id: PRODUCT_ID, shop_id: "shop-1" });
     const res = await linksRoute.POST(post("/api/links", { wallet: WALLET, productId: PRODUCT_ID }));
     expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch(/run the `register` tool/);
     expect(store.insertLink).not.toHaveBeenCalled();
     expect(discounts.ensureAgentCode).not.toHaveBeenCalled();
   });
@@ -359,6 +391,7 @@ describe("GET /api/agents/[wallet]/earnings", () => {
     amount_units: 1_000_000,
     unlock_ts: null,
     lock_tx: null,
+    release_tx: null,
     shop_authority: "AuthA",
     ...overrides,
   });
@@ -366,7 +399,7 @@ describe("GET /api/agents/[wallet]/earnings", () => {
   it("totals Locked, Released and Unfunded, excluding Cancelled", async () => {
     vi.mocked(store.listAgentCommissions).mockResolvedValue([
       commission({ order_ref: "01".repeat(32), status: "Locked", amount_units: 3_000_000, unlock_ts: minutesFromNow(10), lock_tx: "sigLocked" }),
-      commission({ order_ref: "02".repeat(32), status: "Released", amount_units: 1_250_000 }),
+      commission({ order_ref: "02".repeat(32), status: "Released", amount_units: 1_250_000, release_tx: "relSig" }),
       commission({ order_ref: "03".repeat(32), status: "Unfunded", amount_units: 2_000_000 }),
       commission({ order_ref: "04".repeat(32), status: "Cancelled", amount_units: 9_000_000 }),
     ]);
@@ -384,25 +417,57 @@ describe("GET /api/agents/[wallet]/earnings", () => {
       explorer: "https://explorer.solana.com/tx/sigLocked?cluster=devnet",
       shopAuthority: "AuthA",
     });
+    // 600 s of hold plus the 2 s chain-clock margin.
     expect(locked.unlockInSeconds).toBeGreaterThan(590);
-    expect(locked.unlockInSeconds).toBeLessThanOrEqual(600);
+    expect(locked.unlockInSeconds).toBeLessThanOrEqual(602);
     expect(unfunded).toMatchObject({ status: "Unfunded", amountUsd: "2.00", unlockInSeconds: 0, explorer: null });
     expect(cancelled.status).toBe("Cancelled");
-    // Only Locked rows past unlock_ts are refreshed from chain.
+    // Only Locked rows past unlock_ts (and Released rows missing their tx) are refreshed.
     expect(chain.fetchCommissionStatus).not.toHaveBeenCalled();
   });
 
-  it("refreshes a Locked row past its unlock time from chain", async () => {
+  it("refreshes a Locked row past its unlock time from chain and saves the release tx", async () => {
     vi.mocked(store.listAgentCommissions).mockResolvedValue([
       commission({ status: "Locked", amount_units: 2_500_000, unlock_ts: minutesFromNow(-5) }),
     ]);
     vi.mocked(chain.fetchCommissionStatus).mockResolvedValueOnce("Released");
+    vi.mocked(chain.findLatestCommissionTx).mockResolvedValueOnce("relSig");
 
     const body = await (await earnings(WALLET)).json();
     expect(chain.fetchCommissionStatus).toHaveBeenCalledWith("AuthA", "ab".repeat(32));
-    expect(store.updateCommissionStatus).toHaveBeenCalledWith("ab".repeat(32), "Released");
+    expect(chain.findLatestCommissionTx).toHaveBeenCalledWith("AuthA", "ab".repeat(32));
+    expect(shopStore.saveCommissionChainState).toHaveBeenCalledWith("ab".repeat(32), "Released", "relSig");
     expect(body.commissions[0]).toMatchObject({ status: "Released", unlockInSeconds: 0 });
     expect(body.totals).toEqual({ locked: "0.00", released: "2.50", unfunded: "0.00" });
+  });
+
+  it("back-fills the release tx of a Released row saved without it", async () => {
+    vi.mocked(store.listAgentCommissions).mockResolvedValue([
+      commission({ order_ref: "07".repeat(32), status: "Released", unlock_ts: minutesFromNow(-5) }),
+      commission({ order_ref: "08".repeat(32), status: "Released", release_tx: "known" }),
+    ]);
+    vi.mocked(chain.fetchCommissionStatus).mockResolvedValueOnce("Released");
+    vi.mocked(chain.findLatestCommissionTx).mockResolvedValueOnce("relSig7");
+
+    await earnings(WALLET);
+    expect(chain.fetchCommissionStatus).toHaveBeenCalledTimes(1);
+    expect(chain.fetchCommissionStatus).toHaveBeenCalledWith("AuthA", "07".repeat(32));
+    expect(shopStore.saveCommissionChainState).toHaveBeenCalledWith("07".repeat(32), "Released", "relSig7");
+  });
+
+  it("adds a 2 s margin before a Locked row reads as claimable (chain clock lag)", async () => {
+    vi.mocked(store.listAgentCommissions).mockResolvedValue([
+      commission({ order_ref: "09".repeat(32), unlock_ts: new Date(Date.now() - 500).toISOString() }),
+      commission({ order_ref: "0a".repeat(32), unlock_ts: new Date(Date.now() - 10_000).toISOString() }),
+    ]);
+    vi.mocked(chain.fetchCommissionStatus).mockResolvedValue("Locked");
+
+    const body = await (await earnings(WALLET)).json();
+    const [justPast, wellPast] = body.commissions;
+    expect(justPast.unlockInSeconds).toBeGreaterThanOrEqual(1);
+    expect(justPast.unlockInSeconds).toBeLessThanOrEqual(2);
+    expect(wellPast.unlockInSeconds).toBe(0);
+    vi.mocked(chain.fetchCommissionStatus).mockResolvedValue(null);
   });
 
   it("keeps the stored status when the chain read fails or is unchanged", async () => {
@@ -417,7 +482,7 @@ describe("GET /api/agents/[wallet]/earnings", () => {
 
     const body = await (await earnings(WALLET)).json();
     expect(body.totals.locked).toBe("2.00");
-    expect(store.updateCommissionStatus).not.toHaveBeenCalled();
+    expect(shopStore.saveCommissionChainState).not.toHaveBeenCalled();
     errSpy.mockRestore();
   });
 

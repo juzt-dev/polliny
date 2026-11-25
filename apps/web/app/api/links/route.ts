@@ -38,7 +38,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const base = publicBaseUrl();
     if (!(await isAgentRegistered(wallet))) {
-      return jsonError(403, "agent not registered; call /api/agents/register first");
+      return jsonError(
+        403,
+        "agent not registered: run the `register` tool (polliny-mcp) or POST /api/agents/register first",
+      );
     }
     const product = await getActiveProduct(productId);
     if (!product) return jsonError(404, "product not found");

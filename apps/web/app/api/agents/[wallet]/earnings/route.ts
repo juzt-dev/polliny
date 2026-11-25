@@ -1,31 +1,16 @@
 import { explorerTx } from "@polliny/chain";
-import {
-  type AgentCommission,
-  listAgentCommissions,
-  updateCommissionStatus,
-} from "@/lib/agentStore";
-import { fetchCommissionStatus, parseWallet } from "@/lib/chain";
+import { listAgentCommissions } from "@/lib/agentStore";
+import { parseWallet } from "@/lib/chain";
+import { refreshCommissionFromChain } from "@/lib/commissionRefresh";
 import { internalError, jsonError } from "@/lib/http";
 import { usdFromUnits } from "@/lib/usd";
 
 /**
- * A Locked row past its unlock time may have been released on chain by the
- * agent; read the account and save a changed status. Keeps the stored status
- * when the chain read fails.
+ * Devnet's on-chain clock can lag the wall clock by a few seconds, so a
+ * release right at `unlock_ts` may still fail with StillHeld. A Locked row
+ * reads as claimable only this long after its unlock time.
  */
-async function refreshStatus(row: AgentCommission, now: number): Promise<AgentCommission> {
-  if (row.status !== "Locked" || !row.unlock_ts) return row;
-  if (new Date(row.unlock_ts).getTime() > now) return row;
-  try {
-    const status = await fetchCommissionStatus(row.shop_authority, row.order_ref);
-    if (!status || status === row.status) return row;
-    await updateCommissionStatus(row.order_ref, status);
-    return { ...row, status };
-  } catch (err) {
-    console.error(`[earnings] could not refresh ${row.order_ref}`, err);
-    return row;
-  }
-}
+const CLAIM_MARGIN_MS = 2_000;
 
 /**
  * `GET /api/agents/{wallet}/earnings` → the agent's commissions and USD totals
@@ -43,7 +28,9 @@ export async function GET(
   try {
     const now = Date.now();
     const rows = await Promise.all(
-      (await listAgentCommissions(wallet)).map((row) => refreshStatus(row, now)),
+      (await listAgentCommissions(wallet)).map((row) =>
+        refreshCommissionFromChain(row.shop_authority, row, now),
+      ),
     );
 
     const totals = { locked: 0n, released: 0n, unfunded: 0n };
@@ -59,7 +46,9 @@ export async function GET(
         status: row.status,
         amountUsd: usdFromUnits(units),
         unlockInSeconds:
-          row.status === "Locked" ? Math.max(0, Math.ceil((unlockMs - now) / 1000)) : 0,
+          row.status === "Locked"
+            ? Math.max(0, Math.ceil((unlockMs + CLAIM_MARGIN_MS - now) / 1000))
+            : 0,
         explorer: row.lock_tx ? explorerTx(row.lock_tx) : null,
         shopAuthority: row.shop_authority,
       };

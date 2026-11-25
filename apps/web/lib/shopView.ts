@@ -1,45 +1,14 @@
 import "server-only";
 import { PROGRAM_ID, shopPda, vaultPda } from "@polliny/chain";
-import {
-  fetchCommissionStatus,
-  fetchShopAccount,
-  findLatestCommissionTx,
-  getTreasury,
-  parseWallet,
-} from "@/lib/chain";
+import { fetchShopAccount, getTreasury, parseWallet } from "@/lib/chain";
+import { refreshCommissionFromChain } from "@/lib/commissionRefresh";
 import {
   type ShopCommission,
   getShopByAuthority,
   listShopCommissions,
   listShopProducts,
-  saveCommissionChainState,
 } from "@/lib/shopStore";
 import type { CommissionView, ShopView } from "@/lib/views";
-
-/**
- * A Locked row past its unlock time may have been released on chain (by the
- * agent or the dashboard button); read the account back and save the change,
- * with the release tx. Keeps the stored row when the chain read fails.
- */
-async function refreshCommission(
-  authority: string,
-  row: ShopCommission,
-  now: number,
-): Promise<ShopCommission> {
-  if (row.status !== "Locked" || !row.unlock_ts) return row;
-  if (new Date(row.unlock_ts).getTime() > now) return row;
-  try {
-    const status = await fetchCommissionStatus(authority, row.order_ref);
-    if (!status || status === row.status) return row;
-    const releaseTx =
-      status === "Released" ? await findLatestCommissionTx(authority, row.order_ref) : null;
-    await saveCommissionChainState(row.order_ref, status, releaseTx);
-    return { ...row, status, release_tx: releaseTx ?? row.release_tx };
-  } catch (err) {
-    console.error(`[shopView] could not refresh ${row.order_ref}`, err);
-    return row;
-  }
-}
 
 function toCommissionView(row: ShopCommission): CommissionView {
   return {
@@ -83,7 +52,7 @@ export async function loadShopView(
     ? await Promise.all([
         listShopProducts(row.id, { activeOnly: opts.publicView }),
         listShopCommissions(row.id).then((rows) =>
-          Promise.all(rows.map((r) => refreshCommission(authority, r, now))),
+          Promise.all(rows.map((r) => refreshCommissionFromChain(authority, r, now))),
         ),
       ])
     : [[], []];

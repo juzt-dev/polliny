@@ -194,4 +194,41 @@ describe("GET /api/shop", () => {
     expect(JSON.stringify(body)).not.toMatch(/token|webhook_secret/);
     expect(store.getShopByAuthority).toHaveBeenCalledWith(AUTHORITY);
   });
+
+  it("back-fills the release tx of a commission the agent's earnings call already marked Released", async () => {
+    vi.mocked(store.getShopByAuthority).mockResolvedValueOnce({
+      id: "shop-1",
+      authority: AUTHORITY,
+      shop_domain: "polliny-demo.myshopify.com",
+      buyer_discount_pct: 5,
+      credentials_saved: true,
+    });
+    const row = {
+      order_ref: "ab".repeat(32),
+      agent_wallet: AUTHORITY,
+      status: "Released" as const,
+      subtotal_units: 20_000_000,
+      amount_units: 3_000_000,
+      unlock_ts: new Date(Date.now() - 60_000).toISOString(),
+      lock_tx: "lockSig",
+      cancel_tx: null,
+      release_tx: null,
+      created_at: new Date().toISOString(),
+    };
+    vi.mocked(store.listShopCommissions).mockResolvedValueOnce([
+      row,
+      { ...row, order_ref: "cd".repeat(32), release_tx: "alreadyKnown" },
+    ]);
+    vi.mocked(chain.fetchCommissionStatus).mockResolvedValueOnce("Released");
+    vi.mocked(chain.findLatestCommissionTx).mockResolvedValueOnce("relSig");
+
+    const res = await shopRoute.GET(req("GET", "/api/shop", undefined, cookieFor(AUTHORITY)));
+    const body = await res.json();
+    expect(body.commissions.map((c: { releaseTx: string | null }) => c.releaseTx)).toEqual([
+      "relSig",
+      "alreadyKnown",
+    ]);
+    expect(chain.fetchCommissionStatus).toHaveBeenCalledTimes(1);
+    expect(store.saveCommissionChainState).toHaveBeenCalledWith("ab".repeat(32), "Released", "relSig");
+  });
 });

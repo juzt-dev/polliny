@@ -19,6 +19,23 @@ export type SearchRow = {
   commissionBps: number;
 };
 
+/** Words kept in the any-word fallback query. */
+const MAX_FALLBACK_WORDS = 8;
+
+/**
+ * The fallback for a query whose every-word search found nothing: its words
+ * joined with `or`, the operator `websearch_to_tsquery` turns into `|`, so a
+ * product matching any one word is found (still ordered by ts_rank). Only
+ * letters and digits survive, so no other websearch syntax (quotes, `-`) gets
+ * through. Null when fewer than two words remain (nothing to relax).
+ */
+export function anyWordQuery(q: string): string | null {
+  const words = [
+    ...new Set((q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w !== "or")),
+  ].slice(0, MAX_FALLBACK_WORDS);
+  return words.length < 2 ? null : words.join(" or ");
+}
+
 /**
  * Order search results by, in turn: relevance desc, conversion rate desc,
  * shop refund rate asc, commission bps desc. Returns a new array.

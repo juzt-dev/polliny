@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type SearchRow, rankProducts } from "@/lib/ranking";
+import { type SearchRow, anyWordQuery, rankProducts } from "@/lib/ranking";
 
 function row(overrides: Partial<SearchRow>): SearchRow {
   return {
@@ -49,5 +49,31 @@ describe("rankProducts", () => {
     const input = [row({ productId: "a", rank: 0.1 }), row({ productId: "b", rank: 0.9 })];
     rankProducts(input);
     expect(ids(input)).toEqual(["a", "b"]);
+  });
+});
+
+describe("anyWordQuery", () => {
+  it("ORs the words of the spec §7 sentence", () => {
+    expect(anyWordQuery("Gift for a friend who loves cats")).toBe(
+      "gift or for or a or friend or who or loves or cats",
+    );
+  });
+
+  it("drops websearch syntax (quotes, -, or) and repeated words", () => {
+    expect(anyWordQuery(`"cat lover" -dog OR cat's t-shirt`)).toBe(
+      "cat or lover or dog or s or t or shirt",
+    );
+  });
+
+  it("keeps non-ASCII letters and caps the word count", () => {
+    expect(anyWordQuery("áo mèo")).toBe("áo or mèo");
+    expect(anyWordQuery("a b c d e f g h i j")!.split(" or ")).toHaveLength(8);
+  });
+
+  it("returns null when there is nothing to relax", () => {
+    expect(anyWordQuery("cats")).toBeNull();
+    expect(anyWordQuery("  ")).toBeNull();
+    expect(anyWordQuery("or or")).toBeNull();
+    expect(anyWordQuery("!!! ???")).toBeNull();
   });
 });

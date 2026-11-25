@@ -196,6 +196,7 @@ export type AgentCommission = {
   amount_units: number;
   unlock_ts: string | null;
   lock_tx: string | null;
+  release_tx: string | null;
   shop_authority: string;
 };
 
@@ -203,7 +204,9 @@ export type AgentCommission = {
 export async function listAgentCommissions(wallet: string): Promise<AgentCommission[]> {
   const { data, error } = await getDb()
     .from("commissions")
-    .select("order_ref, status, amount_units, unlock_ts, lock_tx, shops!inner(authority)")
+    .select(
+      "order_ref, status, amount_units, unlock_ts, lock_tx, release_tx, shops!inner(authority)",
+    )
     .eq("agent_wallet", wallet)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Failed to read commissions: ${error.message}`);
@@ -212,15 +215,4 @@ export async function listAgentCommissions(wallet: string): Promise<AgentCommiss
     status: row.status as CommissionStatus,
     shop_authority: shops.authority,
   }));
-}
-
-export async function updateCommissionStatus(
-  orderRef: string,
-  status: CommissionStatus,
-): Promise<void> {
-  const { error } = await getDb()
-    .from("commissions")
-    .update({ status })
-    .eq("order_ref", orderRef);
-  if (error) throw new Error(`Failed to update commission: ${error.message}`);
 }

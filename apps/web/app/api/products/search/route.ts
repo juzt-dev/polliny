@@ -1,7 +1,7 @@
 import { searchProducts } from "@/lib/agentStore";
 import { getShopStats } from "@/lib/chain";
 import { internalError, jsonError } from "@/lib/http";
-import { DISCLOSURE, type SearchRow, rankProducts } from "@/lib/ranking";
+import { DISCLOSURE, type SearchRow, anyWordQuery, rankProducts } from "@/lib/ranking";
 import { centsFromUsd, usdFromCents } from "@/lib/usd";
 
 const DEFAULT_LIMIT = 10;
@@ -67,11 +67,15 @@ export async function GET(request: Request): Promise<Response> {
   if (typeof filters === "string") return jsonError(400, filters);
 
   try {
-    const rows = await searchProducts({
-      q: filters.q,
+    const sqlQuery = {
       maxPriceCents: filters.maxPriceCents,
       limit: Math.min(filters.limit * OVERFETCH, MAX_SQL_ROWS),
-    });
+    };
+    let rows = await searchProducts({ q: filters.q, ...sqlQuery });
+    // Agents often send a sentence ("gift for a friend who loves cats"); every
+    // word rarely matches one product, so retry with any word matching.
+    const anyWord = rows.length === 0 ? anyWordQuery(filters.q) : null;
+    if (anyWord) rows = await searchProducts({ q: anyWord, ...sqlQuery });
 
     const authorities = [...new Set(rows.map((r) => r.shop_authority))];
     const stats = new Map(
