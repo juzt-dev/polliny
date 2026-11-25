@@ -11,7 +11,7 @@ use {
     anchor_spl::token::spl_token,
     litesvm::{types::FailedTransactionMetadata, LiteSVM},
     litesvm_token::{get_spl_account, CreateAccount, CreateMint, MintTo},
-    polliny::state::{Config, Shop},
+    polliny::state::{Agent, Commission, Config, Shop},
     solana_clock::Clock,
     solana_keypair::Keypair,
     solana_signer::Signer,
@@ -344,6 +344,52 @@ pub fn ix_withdraw(
             token_program: spl_token::ID,
         },
         polliny::instruction::Withdraw { amount },
+    )
+}
+
+pub fn agent_pda(wallet: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[Agent::SEED, wallet.as_ref()], &polliny::ID).0
+}
+
+pub fn commission_pda(shop: &Pubkey, order_ref: &[u8; 32]) -> Pubkey {
+    Pubkey::find_program_address(&[Commission::SEED, shop.as_ref(), order_ref], &polliny::ID).0
+}
+
+pub fn ix_register_agent(wallet: &Pubkey) -> Instruction {
+    ix(
+        polliny::accounts::RegisterAgent {
+            wallet: *wallet,
+            agent: agent_pda(wallet),
+            system_program: system_program::ID,
+        },
+        polliny::instruction::RegisterAgent {},
+    )
+}
+
+/// `signer` is normally the config attestor; tests pass another key to check access control.
+pub fn ix_lock_commission(
+    signer: &Pubkey,
+    shop: &Pubkey,
+    agent_wallet: &Pubkey,
+    order_ref: [u8; 32],
+    order_subtotal: u64,
+    amount: u64,
+) -> Instruction {
+    ix(
+        polliny::accounts::LockCommission {
+            attestor: *signer,
+            config: config_pda(),
+            shop: *shop,
+            agent_wallet: *agent_wallet,
+            agent: agent_pda(agent_wallet),
+            commission: commission_pda(shop, &order_ref),
+            system_program: system_program::ID,
+        },
+        polliny::instruction::LockCommission {
+            order_ref,
+            order_subtotal,
+            amount,
+        },
     )
 }
 

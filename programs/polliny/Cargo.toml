@@ -16,6 +16,10 @@ name = "polliny"
 name = "shop"
 path = "tests/shop.rs"
 
+[[test]]
+name = "lock"
+path = "tests/lock.rs"
+
 [features]
 default = []
 cpi = ["no-entrypoint"]

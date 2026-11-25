@@ -44,4 +44,17 @@ pub mod polliny {
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         instructions::shop::handle_withdraw(ctx, amount)
     }
+
+    pub fn register_agent(ctx: Context<RegisterAgent>) -> Result<()> {
+        instructions::agent::handle_register_agent(ctx)
+    }
+
+    pub fn lock_commission(
+        ctx: Context<LockCommission>,
+        order_ref: [u8; 32],
+        order_subtotal: u64,
+        amount: u64,
+    ) -> Result<()> {
+        instructions::commission::handle_lock_commission(ctx, order_ref, order_subtotal, amount)
+    }
 }

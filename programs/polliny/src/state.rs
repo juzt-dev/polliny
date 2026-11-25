@@ -46,3 +46,48 @@ impl Shop {
     pub const SEED: &'static [u8] = b"shop";
     pub const VAULT_SEED: &'static [u8] = b"vault";
 }
+
+/// A registered agent wallet and its earnings counters.
+#[account]
+#[derive(InitSpace)]
+pub struct Agent {
+    pub wallet: Pubkey,
+    pub created_at: i64,
+    /// Orders locked for this agent (unfunded orders excluded).
+    pub orders: u64,
+    pub amount_earned: u64,
+    pub bump: u8,
+}
+
+impl Agent {
+    pub const SEED: &'static [u8] = b"agent";
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum CommissionStatus {
+    Locked,
+    Cancelled,
+    Released,
+    /// The shop could not cover the commission when the order was attested.
+    Unfunded,
+}
+
+/// One attested order's commission, keyed by shop and order reference.
+#[account]
+#[derive(InitSpace)]
+pub struct Commission {
+    pub shop: Pubkey,
+    /// Agent wallet that earns the commission.
+    pub agent: Pubkey,
+    pub order_ref: [u8; 32],
+    pub order_subtotal: u64,
+    pub amount: u64,
+    pub status: CommissionStatus,
+    pub locked_at: i64,
+    pub unlock_ts: i64,
+    pub bump: u8,
+}
+
+impl Commission {
+    pub const SEED: &'static [u8] = b"commission";
+}
