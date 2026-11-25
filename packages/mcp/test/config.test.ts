@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Keypair } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
-import { parseConfig } from "../src/config";
+import { parseConfig, rpcHost } from "../src/config";
 import { createWallet, loadKeypair } from "../src/wallet";
 
 describe("parseConfig", () => {
@@ -39,6 +39,14 @@ describe("parseConfig", () => {
     expect(() => parseConfig([], {})).toThrow(/--keypair/);
     expect(() => parseConfig(["--keypair", "/k.json", "--rpc", "nope"], {})).toThrow(/not a valid URL/);
     expect(() => parseConfig(["--keypair", "/k.json", "--api", "ftp://x"], {})).toThrow(/http/);
+  });
+});
+
+describe("rpcHost", () => {
+  it("keeps only the host, dropping a query or path api key and credentials", () => {
+    expect(rpcHost("https://devnet.helius-rpc.com/?api-key=SECRET")).toBe("devnet.helius-rpc.com");
+    expect(rpcHost("https://x.solana-devnet.quiknode.pro/SECRETTOKEN/")).toBe("x.solana-devnet.quiknode.pro");
+    expect(rpcHost("https://user:pass@rpc.test:8899/path")).toBe("rpc.test:8899");
   });
 });
 

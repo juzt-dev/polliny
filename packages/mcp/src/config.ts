@@ -31,6 +31,14 @@ function parseApiUrl(value: string): string {
   return url.toString().replace(/\/+$/, "");
 }
 
+/**
+ * The RPC URL's host only, for logs: keyed RPC URLs carry the key in the
+ * query (`?api-key=`) or the path, and the MCP log may be shown on screen.
+ */
+export function rpcHost(rpcUrl: string): string {
+  return new URL(rpcUrl).host;
+}
+
 /** Flags win over env vars, which win over the defaults. */
 export function parseConfig(argv: string[], env: Record<string, string | undefined>): Config {
   const { values } = parseArgs({

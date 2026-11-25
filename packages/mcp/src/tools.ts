@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { explorerTx, ixRegisterAgent, ixRelease } from "@polliny/chain";
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
-import type { Commission, PollinyApi } from "./api";
+import { ApiError, type Commission, type PollinyApi } from "./api";
 import { type ChainClient, describeChainError } from "./chain";
 import type { AgentWallet } from "./wallet";
 
@@ -68,7 +68,12 @@ export function createTools({ api, chain, wallet }: ToolDeps): Tools {
       const signature = await chain.send([ix]);
       return `${c.orderRef}: Released $${c.amountUsd} (before platform fee) — ${explorerTx(signature)}`;
     } catch (err) {
-      return `${c.orderRef}: Release failed — ${describeChainError(err)}`;
+      const reason = describeChainError(err);
+      // The chain clock can lag the API's wall clock by a few seconds at the boundary.
+      if (reason.startsWith("StillHeld")) {
+        return `${c.orderRef}: Hold window ending — try again in a few seconds (StillHeld)`;
+      }
+      return `${c.orderRef}: Release failed — ${reason}`;
     }
   }
 
@@ -125,7 +130,17 @@ export function createTools({ api, chain, wallet }: ToolDeps): Tools {
     },
 
     async getLink({ productId }) {
-      const url = await api.createLink(walletStr, productId);
+      let url: string;
+      try {
+        url = await api.createLink(walletStr, productId);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 403) {
+          throw new Error(
+            "This wallet is not registered with Polliny yet. Run the `register` tool first, then call get_link again.",
+          );
+        }
+        throw err;
+      }
       return [
         `Tracked link: ${url}`,
         "Tell the buyer it is an affiliate link: you may earn a commission on the purchase.",
@@ -203,9 +218,12 @@ export function createServer(tools: Tools): McpServer {
     {
       title: "Search products",
       description:
-        "Search products from Polliny shops that pay commissions. Every result carries an affiliate disclosure that must be shown to the buyer.",
+        "Search products from Polliny shops that pay commissions. Pass a few keywords, not a sentence (e.g. 'cat gift shirt'). Every result carries an affiliate disclosure that must be shown to the buyer.",
       inputSchema: {
-        query: z.string().min(1).describe("What the buyer is looking for"),
+        query: z
+          .string()
+          .min(1)
+          .describe("1–4 keywords for what the buyer wants, e.g. 'cat gift shirt' (not a full sentence)"),
         maxPrice: z.number().nonnegative().max(1_000_000).optional().describe("Max price in USD"),
         minCommissionPct: z.number().min(0).max(100).optional().describe("Minimum commission, percent (e.g. 10)"),
         maxRefundRate: z.number().min(0).max(1).optional().describe("Max shop refund rate, 0..1 (e.g. 0.1)"),

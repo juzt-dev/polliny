@@ -199,7 +199,18 @@ describe("claim", () => {
     });
     const out = await tools.claim({});
     expect(out).toMatch(/StillHeld/);
+    expect(out).toContain(`${ref("01")}: Hold window ending — try again in a few seconds`);
     expect(out).toContain("https://explorer.solana.com/tx/sigOk?cluster=devnet");
+  });
+
+  it("explains StillHeld at the boundary when claiming one orderRef (chain clock lags)", async () => {
+    const stillHeld = new Error('Transaction x failed: {"InstructionError":[0,{"Custom":6005}]}');
+    const { tools } = setup({
+      commissions: [commission({ orderRef: ref("01"), unlockInSeconds: 0 })],
+      chain: { send: vi.fn().mockRejectedValueOnce(stillHeld) },
+    });
+    const out = await tools.claim({ orderRef: ref("01") });
+    expect(out).toBe(`${ref("01")}: Hold window ending — try again in a few seconds (StillHeld)`);
   });
 
   it("reports an unknown orderRef", async () => {
@@ -298,6 +309,17 @@ describe("get_link and get_earnings", () => {
     expect(calls[0]!.body).toEqual({ wallet: walletStr, productId: PRODUCT_ID });
   });
 
+  it("tells the agent to run the register tool when the API answers 403", async () => {
+    const { tools } = setup({
+      routes: {
+        "POST /api/links": () => Response.json({ error: "agent not registered" }, { status: 403 }),
+      },
+    });
+    await expect(tools.getLink({ productId: PRODUCT_ID })).rejects.toThrow(
+      "This wallet is not registered with Polliny yet. Run the `register` tool first, then call get_link again.",
+    );
+  });
+
   it("lists commissions with status and seconds until claimable", async () => {
     const { tools } = setup({
       commissions: [
@@ -364,6 +386,15 @@ describe("MCP server", () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       ["claim", "get_earnings", "get_link", "register", "search_products"],
     );
+  });
+
+  it("asks for 1–4 keywords in the search query", async () => {
+    const client = await connect(setup());
+    const { tools } = await client.listTools();
+    const search = tools.find((t) => t.name === "search_products")!;
+    const query = (search.inputSchema.properties as Record<string, { description?: string }>).query!;
+    expect(query.description).toMatch(/1–4 keywords/);
+    expect(search.description).toMatch(/keywords/);
   });
 
   it("returns text content, and errors as isError text", async () => {
