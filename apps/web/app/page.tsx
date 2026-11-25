@@ -1,8 +1,9 @@
+import { redirect } from "next/navigation";
+
+/** A redirect has no UI to validate for instant navigation. */
+export const instant = false;
+
+/** The live link opens on the public demo shop; shops go to /dashboard from there. */
 export default function Home() {
-  return (
-    <main style={{ padding: "4rem 2rem", maxWidth: 640, margin: "0 auto" }}>
-      <h1>Polliny</h1>
-      <p>On-chain affiliate network for Shopify shops and AI agents.</p>
-    </main>
-  );
+  redirect("/demo");
 }

@@ -20,21 +20,26 @@ export function decodeBase58(value: unknown): Uint8Array | null {
   }
 }
 
+/** Whether `signature` (base58) is the wallet's ed25519 signature of the UTF-8 `message`. */
+export function verifyWalletSignature(
+  wallet: PublicKey,
+  message: string,
+  signature: unknown,
+): boolean {
+  const sig = decodeBase58(signature);
+  if (!sig || sig.length !== 64) return false;
+  try {
+    return ed25519.verify(sig, new TextEncoder().encode(message), wallet.toBytes());
+  } catch {
+    return false;
+  }
+}
+
 /** Whether `signature` (base58) is the wallet's ed25519 signature of the nonce's message. */
 export function verifyRegistration(
   wallet: PublicKey,
   nonce: string,
   signature: string,
 ): boolean {
-  const sig = decodeBase58(signature);
-  if (!sig || sig.length !== 64) return false;
-  try {
-    return ed25519.verify(
-      sig,
-      new TextEncoder().encode(registrationMessage(nonce)),
-      wallet.toBytes(),
-    );
-  } catch {
-    return false;
-  }
+  return verifyWalletSignature(wallet, registrationMessage(nonce), signature);
 }

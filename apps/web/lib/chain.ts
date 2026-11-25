@@ -3,14 +3,17 @@ import { Program } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
 import {
   type Polliny,
+  USDC_MINT,
   agentPda,
   assertDevnet,
   commissionPda,
+  configPda,
   parseRpcUrl,
   shopPda,
 } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
 import { COMMISSION_STATUSES, type CommissionStatus } from "@/lib/shopify/events";
+import type { OnchainShop } from "@/lib/views";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
@@ -122,6 +125,74 @@ export async function getShopStats(authority: string): Promise<ShopStats | null>
   }
   shopStatsCache.set(authority, { at: Date.now(), stats });
   return stats;
+}
+
+/** The Shop account of an authority, uncached (balances change), or null if not created. */
+export async function fetchShopAccount(authority: string): Promise<OnchainShop | null> {
+  const { program } = await getChain();
+  const shop = await program.account.shop.fetchNullable(
+    shopPda(toPubkey(authority, "shop authority")),
+  );
+  if (!shop) return null;
+  return {
+    commissionBps: shop.commissionBps,
+    holdSeconds: Number(shop.holdSeconds.toString()),
+    freeUnits: shop.freeBalance.toString(),
+    lockedUnits: shop.lockedBalance.toString(),
+    ordersLocked: Number(shop.ordersLocked.toString()),
+    ordersCancelled: Number(shop.ordersCancelled.toString()),
+    ordersUnfunded: Number(shop.ordersUnfunded.toString()),
+    amountReleasedUnits: shop.amountReleased.toString(),
+  };
+}
+
+let treasuryPromise: Promise<string> | undefined;
+
+/** `Config.treasury` (base58); `release` needs it and it cannot be derived. Cached per process. */
+export function getTreasury(): Promise<string> {
+  treasuryPromise ??= (async () => {
+    const { program } = await getChain();
+    const config = await program.account.config.fetch(configPda());
+    return config.treasury.toBase58();
+  })().catch((err: unknown) => {
+    treasuryPromise = undefined;
+    throw err;
+  });
+  return treasuryPromise;
+}
+
+/** A wallet's SOL (lamports) and devnet USDC (base units; 0 when it has no USDC account). */
+export async function fetchWalletBalances(
+  wallet: string,
+): Promise<{ lamports: number; usdcUnits: string }> {
+  const { connection } = await getChain();
+  const owner = toPubkey(wallet, "wallet");
+  const [lamports, tokens] = await Promise.all([
+    connection.getBalance(owner),
+    connection.getParsedTokenAccountsByOwner(owner, { mint: USDC_MINT }),
+  ]);
+  const usdcUnits = tokens.value.reduce((sum, { account }) => {
+    const amount: unknown = account.data.parsed?.info?.tokenAmount?.amount;
+    return typeof amount === "string" && /^\d+$/.test(amount) ? sum + BigInt(amount) : sum;
+  }, 0n);
+  return { lamports, usdcUnits: usdcUnits.toString() };
+}
+
+/**
+ * The newest successful transaction that touched a commission account. Once
+ * the commission is Released, that is the `release` (nothing touches it after).
+ */
+export async function findLatestCommissionTx(
+  shopAuthority: string,
+  orderRefHex: string,
+): Promise<string | null> {
+  const { connection } = await getChain();
+  const pda = commissionPda(
+    shopPda(toPubkey(shopAuthority, "shop authority")),
+    Buffer.from(orderRefHex, "hex"),
+  );
+  const sigs = await connection.getSignaturesForAddress(pda, { limit: 5 });
+  return sigs.find((s) => s.err === null)?.signature ?? null;
 }
 
 /** Current on-chain status of a commission, or null if its account is gone. */
