@@ -43,6 +43,14 @@ vi.mock("@/lib/attestor", async (importOriginal) => ({
 
 vi.mock("@/lib/shopify/sync", () => ({ syncProducts: vi.fn(async () => 0) }));
 
+// `after()` needs a Next.js request scope; collect the callbacks and run them by hand.
+const afterCallbacks: (() => Promise<void>)[] = [];
+vi.mock("next/server", () => ({
+  after: vi.fn((cb: () => Promise<void>) => {
+    afterCallbacks.push(cb);
+  }),
+}));
+
 const { POST } = await import("@/app/api/shopify/webhooks/route");
 const attestor = await import("@/lib/attestor");
 const store = await import("@/lib/shopify/webhookStore");
@@ -113,6 +121,7 @@ function delivery(
 beforeEach(() => {
   events.clear();
   commissions.clear();
+  afterCallbacks.length = 0;
   vi.clearAllMocks();
 });
 
@@ -259,10 +268,40 @@ describe("POST /api/shopify/webhooks", () => {
     expect(attestor.lock).not.toHaveBeenCalled();
   });
 
-  it("resyncs products on products/update", async () => {
+  it("answers products/update before the catalog sync runs (after the response)", async () => {
+    let finishSync!: (n: number) => void;
+    vi.mocked(sync.syncProducts).mockImplementationOnce(
+      () => new Promise<number>((resolve) => (finishSync = resolve)),
+    );
+
     const res = await POST(delivery("products/update", { id: 42 }));
     expect(res.status).toBe(200);
+    expect(sync.syncProducts).not.toHaveBeenCalled();
+    expect(afterCallbacks).toHaveLength(1);
+
+    // Next.js runs the callback once the response is sent.
+    const running = afterCallbacks[0]!();
     expect(sync.syncProducts).toHaveBeenCalledWith(SHOP.id);
+    finishSync(3);
+    await running;
+  });
+
+  it("logs a failed background sync instead of throwing", async () => {
+    vi.mocked(sync.syncProducts).mockRejectedValueOnce(new Error("Shopify 502"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(delivery("products/create", { id: 43 }, { id: "wh-sync-fail" }));
+    expect(res.status).toBe(200);
+    await expect(afterCallbacks[0]!()).resolves.toBeUndefined();
+    expect(errSpy.mock.calls.flat().join(" ")).toMatch(/product sync failed/);
+    errSpy.mockRestore();
+  });
+
+  it("dedupes product deliveries: a repeated webhook id schedules no second sync", async () => {
+    await POST(delivery("products/update", { id: 42 }, { id: "wh-dup" }));
+    const res = await POST(delivery("products/update", { id: 42 }, { id: "wh-dup" }));
+    expect(await res.text()).toBe("duplicate");
+    expect(afterCallbacks).toHaveLength(1);
   });
 
   it("deactivates a deleted product by its GraphQL GID", async () => {

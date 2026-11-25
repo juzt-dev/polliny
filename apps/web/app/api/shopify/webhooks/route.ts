@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { orderRef } from "@polliny/chain";
 import * as attestor from "@/lib/attestor";
 import {
@@ -97,7 +98,18 @@ async function handle(
   switch (topic) {
     case "products/create":
     case "products/update":
-      return { result: "synced", products: await syncProducts(shop.id) };
+      // A full catalog sync (all pages plus AI enrichment) can outlast
+      // Shopify's 5 s budget, so it runs after the 200. The delivery is already
+      // claimed, so a retried or repeated webhook id does not sync twice.
+      after(async () => {
+        try {
+          const products = await syncProducts(shop.id);
+          console.info(`[webhooks] ${shop.shop_domain} ${topic}: synced ${products} products`);
+        } catch (err) {
+          console.error(`[webhooks] ${shop.shop_domain} ${topic}: product sync failed`, err);
+        }
+      });
+      return { result: "sync scheduled" };
     case "products/delete": {
       const id = (payload as { id?: unknown } | null)?.id;
       if (typeof id !== "number" && typeof id !== "string") {
