@@ -8,7 +8,7 @@ import {
   sendAndConfirmTransaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { explorerTx } from "@polliny/chain";
+import { assertDevnet, explorerTx, parseRpcUrl } from "@polliny/chain";
 
 export function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -16,13 +16,16 @@ export function requireEnv(name: string): string {
   return value;
 }
 
-/** Refuses anything that is not clearly a devnet RPC; the Solana CLI default may point at mainnet. */
-export function devnetConnection(): Connection {
-  const url = requireEnv("SOLANA_RPC_URL");
-  if (!url.toLowerCase().includes("devnet")) {
-    throw new Error(`Refusing to run: SOLANA_RPC_URL must contain "devnet" (got ${new URL(url).host})`);
-  }
-  return new Connection(url, "confirmed");
+/**
+ * Connects to SOLANA_RPC_URL and verifies by genesis hash that it is devnet
+ * (the Solana CLI default may point at mainnet). Read-only RPC call; nothing
+ * is signed before this resolves.
+ */
+export async function devnetConnection(): Promise<Connection> {
+  const url = parseRpcUrl(requireEnv("SOLANA_RPC_URL")).toString();
+  const connection = new Connection(url, "confirmed");
+  await assertDevnet(connection);
+  return connection;
 }
 
 /** Loads a keypair from the JSON file named by `envName`. Never falls back to ~/.config/solana/id.json. */

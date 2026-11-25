@@ -2,7 +2,7 @@
  * One-time devnet setup after `anchor deploy`: creates the program Config.
  *
  * Env:
- *   SOLANA_RPC_URL     devnet RPC URL (must contain "devnet")
+ *   SOLANA_RPC_URL     devnet RPC URL (verified by genesis hash before anything is signed)
  *   DEPLOYER_KEYPAIR   path to the keypair that deployed the program (upgrade authority = admin)
  *   ATTESTOR_PUBKEY    public key of the backend signer that locks/cancels commissions
  *
@@ -17,7 +17,7 @@ import { devnetConnection, loadKeypair, parsePubkey, send } from "./common";
 const FEE_BPS = 200;
 
 async function main() {
-  const connection = devnetConnection();
+  const connection = await devnetConnection();
   const deployer = loadKeypair("DEPLOYER_KEYPAIR");
   const attestor = parsePubkey("ATTESTOR_PUBKEY");
 

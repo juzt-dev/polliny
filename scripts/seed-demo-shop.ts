@@ -2,7 +2,7 @@
  * Creates the demo shop (commission 15%, hold 120 s) if missing and funds its vault.
  *
  * Env:
- *   SOLANA_RPC_URL   devnet RPC URL (must contain "devnet")
+ *   SOLANA_RPC_URL   devnet RPC URL (verified by genesis hash before anything is signed)
  *   SHOP_KEYPAIR     path to the shop authority keypair (needs devnet SOL and devnet USDC)
  *   DEPOSIT_USDC     USDC to deposit, decimal string (default "20")
  *
@@ -26,7 +26,7 @@ const COMMISSION_BPS = 1500;
 const HOLD_SECONDS = 120;
 
 async function main() {
-  const connection = devnetConnection();
+  const connection = await devnetConnection();
   const authority = loadKeypair("SHOP_KEYPAIR");
   const deposit = toUnits(process.env.DEPOSIT_USDC?.trim() || "20");
 

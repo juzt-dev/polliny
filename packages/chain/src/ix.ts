@@ -1,4 +1,4 @@
-import { AnchorProvider, BN, Program, type Idl } from "@anchor-lang/core";
+import { AnchorProvider, BN, Program } from "@anchor-lang/core";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { Connection, PublicKey, SystemProgram, TransactionInstruction } from "@solana/web3.js";
 import { PROGRAM_ID, USDC_MINT } from "./constants";
@@ -6,10 +6,12 @@ import idl from "./idl/polliny.json";
 import type { Polliny } from "./idl/polliny";
 import { agentPda, commissionPda, configPda, programDataPda, shopPda, vaultPda } from "./pda";
 
-const POLLINY_IDL = idl as unknown as Idl;
+// The runtime JSON is snake_case; `Polliny` is the generated camelCase type of
+// the same IDL (Anchor's documented pattern). programId.test.ts guards the address.
+const POLLINY_IDL = idl as Polliny;
 
 export function getProgram(provider: AnchorProvider): Program<Polliny> {
-  return new Program<Polliny>(POLLINY_IDL as unknown as Polliny, provider);
+  return new Program<Polliny>(POLLINY_IDL, provider);
 }
 
 /**
@@ -18,7 +20,7 @@ export function getProgram(provider: AnchorProvider): Program<Polliny> {
  */
 let offlineProgram: Program<Polliny> | undefined;
 function builder(): Program<Polliny> {
-  offlineProgram ??= new Program<Polliny>(POLLINY_IDL as unknown as Polliny, {
+  offlineProgram ??= new Program<Polliny>(POLLINY_IDL, {
     connection: new Connection("http://127.0.0.1:8899"),
   });
   return offlineProgram;
