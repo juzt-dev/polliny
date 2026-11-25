@@ -154,6 +154,25 @@ fn release_by_third_party_works() {
 }
 
 #[test]
+fn release_uses_fee_snapshotted_at_lock() {
+    let mut f = Fixture::with_locked();
+    assert_eq!(f.commission().fee_bps, 200);
+    // The admin raises the platform fee to 100% after the commission is locked.
+    let admin = f.env.admin.insecure_clone();
+    let attestor = f.env.attestor.pubkey();
+    let ix = ix_update_config(&admin.pubkey(), &attestor, 10_000);
+    f.env.send(ix, &[&admin]).unwrap();
+    assert_eq!(f.env.config().fee_bps, 10_000);
+    f.env.warp(HOLD);
+
+    f.release().unwrap();
+
+    assert_eq!(f.env.token_balance(&f.agent_ata()), 2_940_000);
+    assert_eq!(f.env.token_balance(&f.env.treasury), 60_000);
+    assert_eq!(f.agent_account().amount_earned, 2_940_000);
+}
+
+#[test]
 fn release_twice_fails() {
     let mut f = Fixture::with_locked();
     f.env.warp(HOLD);

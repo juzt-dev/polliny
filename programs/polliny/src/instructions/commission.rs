@@ -164,6 +164,7 @@ pub fn handle_lock_commission(
         order_ref,
         order_subtotal,
         amount,
+        fee_bps: ctx.accounts.config.fee_bps,
         status,
         locked_at: now,
         unlock_ts,
@@ -238,7 +239,7 @@ pub fn handle_release(ctx: Context<Release>) -> Result<()> {
     let amount = commission.amount;
     let fee = u64::try_from(
         u128::from(amount)
-            .checked_mul(u128::from(ctx.accounts.config.fee_bps))
+            .checked_mul(u128::from(commission.fee_bps))
             .ok_or(PollinyError::MathOverflow)?
             / u128::from(BPS_DENOMINATOR),
     )

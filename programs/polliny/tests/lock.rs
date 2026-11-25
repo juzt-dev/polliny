@@ -118,6 +118,7 @@ fn lock_moves_free_to_locked() {
     assert_eq!(c.order_ref, order_ref);
     assert_eq!(c.order_subtotal, 30 * USDC);
     assert_eq!(c.amount, 3 * USDC);
+    assert_eq!(c.fee_bps, 200);
     assert_eq!(c.status, CommissionStatus::Locked);
     assert_eq!(c.locked_at, now);
     assert_eq!(c.unlock_ts, now + HOLD);
@@ -175,6 +176,7 @@ fn lock_unfunded_records_unfunded() {
 
     let c = f.commission(&order_ref);
     assert_eq!(c.status, CommissionStatus::Unfunded);
+    assert_eq!(c.fee_bps, 200);
     assert_eq!(c.order_subtotal, 30 * USDC);
     assert_eq!(c.amount, 3 * USDC);
 

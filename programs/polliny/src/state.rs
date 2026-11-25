@@ -82,6 +82,9 @@ pub struct Commission {
     pub order_ref: [u8; 32],
     pub order_subtotal: u64,
     pub amount: u64,
+    /// Platform fee snapshotted from `Config` at lock time, so later config
+    /// changes cannot touch commissions that are already locked.
+    pub fee_bps: u16,
     pub status: CommissionStatus,
     pub locked_at: i64,
     pub unlock_ts: i64,
