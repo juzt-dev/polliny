@@ -393,6 +393,24 @@ pub fn ix_lock_commission(
     )
 }
 
+/// `signer` is normally the config attestor; tests pass another key to check access control.
+pub fn ix_cancel_commission(
+    signer: &Pubkey,
+    shop: &Pubkey,
+    order_ref: [u8; 32],
+    refund_amount: u64,
+) -> Instruction {
+    ix(
+        polliny::accounts::CancelCommission {
+            attestor: *signer,
+            config: config_pda(),
+            shop: *shop,
+            commission: commission_pda(shop, &order_ref),
+        },
+        polliny::instruction::CancelCommission { refund_amount },
+    )
+}
+
 /// Anchor error code of a failed transaction (custom program error).
 pub fn error_code(res: TxResult) -> u32 {
     match res {

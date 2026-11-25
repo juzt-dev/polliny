@@ -57,4 +57,8 @@ pub mod polliny {
     ) -> Result<()> {
         instructions::commission::handle_lock_commission(ctx, order_ref, order_subtotal, amount)
     }
+
+    pub fn cancel_commission(ctx: Context<CancelCommission>, refund_amount: u64) -> Result<()> {
+        instructions::commission::handle_cancel_commission(ctx, refund_amount)
+    }
 }

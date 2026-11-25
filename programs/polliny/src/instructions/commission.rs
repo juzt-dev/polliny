@@ -39,6 +39,82 @@ pub struct LockCommission<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[derive(Accounts)]
+pub struct CancelCommission<'info> {
+    #[account(address = config.attestor @ PollinyError::Unauthorized)]
+    pub attestor: Signer<'info>,
+    #[account(seeds = [Config::SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(
+        mut,
+        seeds = [Shop::SEED, shop.authority.as_ref()],
+        bump = shop.bump
+    )]
+    pub shop: Account<'info, Shop>,
+    #[account(
+        mut,
+        seeds = [Commission::SEED, shop.key().as_ref(), commission.order_ref.as_ref()],
+        bump = commission.bump,
+        has_one = shop
+    )]
+    pub commission: Account<'info, Commission>,
+}
+
+/// Returns locked budget to the shop's free balance. Bookkeeping only: the
+/// tokens already sit in the vault. `refund_amount >= order_subtotal` cancels
+/// the commission; a smaller refund scales it down proportionally.
+pub fn handle_cancel_commission(ctx: Context<CancelCommission>, refund_amount: u64) -> Result<()> {
+    require!(refund_amount > 0, PollinyError::InvalidRefund);
+    let commission = &mut ctx.accounts.commission;
+    require!(
+        commission.status == CommissionStatus::Locked,
+        PollinyError::NotLocked
+    );
+    let shop = &mut ctx.accounts.shop;
+
+    if refund_amount >= commission.order_subtotal {
+        shop.locked_balance = shop
+            .locked_balance
+            .checked_sub(commission.amount)
+            .ok_or(PollinyError::MathOverflow)?;
+        shop.free_balance = shop
+            .free_balance
+            .checked_add(commission.amount)
+            .ok_or(PollinyError::MathOverflow)?;
+        shop.orders_cancelled = shop
+            .orders_cancelled
+            .checked_add(1)
+            .ok_or(PollinyError::MathOverflow)?;
+        commission.status = CommissionStatus::Cancelled;
+        return Ok(());
+    }
+
+    let remaining_subtotal = commission.order_subtotal - refund_amount;
+    let new_amount = u64::try_from(
+        u128::from(commission.amount)
+            .checked_mul(u128::from(remaining_subtotal))
+            .ok_or(PollinyError::MathOverflow)?
+            / u128::from(commission.order_subtotal),
+    )
+    .map_err(|_| PollinyError::MathOverflow)?;
+    let returned = commission
+        .amount
+        .checked_sub(new_amount)
+        .ok_or(PollinyError::MathOverflow)?;
+
+    shop.locked_balance = shop
+        .locked_balance
+        .checked_sub(returned)
+        .ok_or(PollinyError::MathOverflow)?;
+    shop.free_balance = shop
+        .free_balance
+        .checked_add(returned)
+        .ok_or(PollinyError::MathOverflow)?;
+    commission.amount = new_amount;
+    commission.order_subtotal = remaining_subtotal;
+    Ok(())
+}
+
 pub fn handle_lock_commission(
     ctx: Context<LockCommission>,
     order_ref: [u8; 32],

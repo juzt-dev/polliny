@@ -20,6 +20,10 @@ path = "tests/shop.rs"
 name = "lock"
 path = "tests/lock.rs"
 
+[[test]]
+name = "cancel"
+path = "tests/cancel.rs"
+
 [features]
 default = []
 cpi = ["no-entrypoint"]
