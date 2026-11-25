@@ -347,6 +347,21 @@ export type Database = {
         Args: { p_ai_summary: string; p_tags: string[]; p_title: string }
         Returns: unknown
       }
+      search_products: {
+        Args: { lim?: number; max_price_cents?: number; q: string }
+        Returns: {
+          handle: string
+          image_url: string
+          price_cents: number
+          product_id: string
+          rank: number
+          shop_authority: string
+          shop_clicks: number
+          shop_domain: string
+          shop_id: string
+          title: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

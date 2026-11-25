@@ -1,7 +1,7 @@
 import "server-only";
-import { type BN, Program } from "@anchor-lang/core";
+import type { BN, Program } from "@anchor-lang/core";
 import {
-  Connection,
+  type Connection,
   Keypair,
   PublicKey,
   Transaction,
@@ -10,21 +10,15 @@ import {
 } from "@solana/web3.js";
 import {
   type Polliny,
-  assertDevnet,
   commissionPda,
   ixCancel,
   ixLock,
   orderRef,
-  parseRpcUrl,
   shopPda,
 } from "@polliny/chain";
-import idl from "@polliny/chain/idl";
+import { commissionStatusOf, getChain } from "@/lib/chain";
 import { getDb } from "@/lib/db";
-import {
-  COMMISSION_STATUSES,
-  type CommissionRow,
-  type CommissionStatus,
-} from "@/lib/shopify/events";
+import type { CommissionRow } from "@/lib/shopify/events";
 
 /** A failure that retrying the same webhook cannot fix (logged, answered 200). */
 export class PermanentError extends Error {
@@ -132,17 +126,11 @@ export function setAttestorContextForTests(ctx: AttestorContext | undefined): vo
   ctxPromise = ctx ? Promise.resolve(ctx) : undefined;
 }
 
-/** Connection + attestor key, with the devnet check run once per process. */
+/** Shared devnet-checked connection (lib/chain) + attestor key. */
 function context(): Promise<Ctx> {
   ctxPromise ??= (async () => {
-    const url = process.env.SOLANA_RPC_URL?.trim();
-    if (!url) {
-      throw new Error("Missing required environment variable: SOLANA_RPC_URL");
-    }
     const attestor = parseSecretKey(process.env.ATTESTOR_SECRET_KEY);
-    const connection = new Connection(parseRpcUrl(url).toString(), "confirmed");
-    await assertDevnet(connection);
-    const program = new Program<Polliny>(idl as Polliny, { connection });
+    const { connection, program } = await getChain();
     return { connection, attestor, program };
   })().catch((err: unknown) => {
     // Do not cache a failure (e.g. RPC down): the next webhook retries it.
@@ -177,15 +165,6 @@ function dbUnits(value: BN): number {
   return n;
 }
 
-/** Anchor decodes an enum as `{ locked: {} }`; map it to the DB string. */
-function statusOf(status: object): CommissionStatus {
-  const key = Object.keys(status)[0] ?? "";
-  const name = key.charAt(0).toUpperCase() + key.slice(1);
-  const found = COMMISSION_STATUSES.find((s) => s === name);
-  if (!found) throw new Error(`Unknown commission status ${key}`);
-  return found;
-}
-
 type CommissionAccount = Awaited<
   ReturnType<Program<Polliny>["account"]["commission"]["fetch"]>
 >;
@@ -201,7 +180,7 @@ function rowFields(account: CommissionAccount) {
     agent_wallet: account.agent.toBase58(),
     subtotal_units: dbUnits(account.orderSubtotal),
     amount_units: dbUnits(account.amount),
-    status: statusOf(account.status),
+    status: commissionStatusOf(account.status),
     unlock_ts: unlockTs > 0 ? new Date(unlockTs * 1000).toISOString() : null,
   };
 }
