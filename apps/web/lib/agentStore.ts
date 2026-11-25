@@ -4,7 +4,14 @@ import type { CommissionStatus } from "@/lib/shopify/events";
 
 // ---- Registration nonces ----
 
-/** Store a sign-in nonce and drop this wallet's expired ones. */
+/** Pending nonces kept per wallet; older ones are dropped on each new request. */
+export const MAX_PENDING_NONCES = 5;
+
+/**
+ * Store a sign-in nonce, drop this wallet's expired ones and keep only its
+ * newest MAX_PENDING_NONCES (the nonce route is unauthenticated, so anyone can
+ * request nonces for any wallet).
+ */
 export async function createNonce(
   wallet: string,
   nonce: string,
@@ -22,17 +29,39 @@ export async function createNonce(
     .from("agent_nonces")
     .insert({ wallet, nonce, expires_at: expiresAt.toISOString() });
   if (error) throw new Error(`Failed to store nonce: ${error.message}`);
+
+  // Every nonce has the same TTL, so the latest expiry is the newest request.
+  const { data: excess, error: excessErr } = await db
+    .from("agent_nonces")
+    .select("nonce")
+    .eq("wallet", wallet)
+    .order("expires_at", { ascending: false })
+    .range(MAX_PENDING_NONCES, MAX_PENDING_NONCES + 999);
+  if (excessErr) throw new Error(`Failed to read nonces: ${excessErr.message}`);
+  if (excess.length > 0) {
+    const { error: capErr } = await db
+      .from("agent_nonces")
+      .delete()
+      .eq("wallet", wallet)
+      .in(
+        "nonce",
+        excess.map((n) => n.nonce),
+      );
+    if (capErr) throw new Error(`Failed to cap nonces: ${capErr.message}`);
+  }
 }
 
 export type NonceRow = { nonce: string; expires_at: string };
 
-/** All stored nonces of a wallet, expired ones included. */
-export async function listNonces(wallet: string): Promise<NonceRow[]> {
+/** One stored nonce of a wallet (expired or not), or null if unknown/used. */
+export async function getNonce(wallet: string, nonce: string): Promise<NonceRow | null> {
   const { data, error } = await getDb()
     .from("agent_nonces")
     .select("nonce, expires_at")
-    .eq("wallet", wallet);
-  if (error) throw new Error(`Failed to read nonces: ${error.message}`);
+    .eq("wallet", wallet)
+    .eq("nonce", nonce)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to read nonce: ${error.message}`);
   return data;
 }
 

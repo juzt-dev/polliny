@@ -6,7 +6,7 @@ import type { AgentCommission, ProductSearchRow } from "@/lib/agentStore";
 
 vi.mock("@/lib/agentStore", () => ({
   createNonce: vi.fn(async () => {}),
-  listNonces: vi.fn(async () => []),
+  getNonce: vi.fn(async () => null),
   consumeNonce: vi.fn(async () => true),
   upsertAgent: vi.fn(async () => {}),
   isAgentRegistered: vi.fn(async () => true),
@@ -98,40 +98,41 @@ describe("POST /api/agents/register", () => {
   const NONCE = "ab".repeat(16);
   const message = `Polliny registration: ${NONCE}`;
 
+  const validBody = () => ({
+    wallet: WALLET,
+    nonce: NONCE,
+    signature: sign(message),
+    registerTx: REGISTER_TX,
+  });
+
   beforeEach(() => {
-    vi.mocked(store.listNonces).mockResolvedValue([
-      { nonce: NONCE, expires_at: minutesFromNow(4) },
-    ]);
+    vi.mocked(store.getNonce).mockResolvedValue({ nonce: NONCE, expires_at: minutesFromNow(4) });
   });
 
   it("registers an agent with a valid signature and consumes the nonce", async () => {
-    const res = await registerRoute.POST(
-      post("/api/agents/register", { wallet: WALLET, signature: sign(message), registerTx: REGISTER_TX }),
-    );
+    const res = await registerRoute.POST(post("/api/agents/register", validBody()));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+    expect(store.getNonce).toHaveBeenCalledWith(WALLET, NONCE);
     expect(chain.agentAccountExists).toHaveBeenCalledWith(WALLET);
     expect(store.consumeNonce).toHaveBeenCalledWith(WALLET, NONCE);
     expect(store.upsertAgent).toHaveBeenCalledWith(WALLET, REGISTER_TX);
   });
 
-  it("accepts an explicit nonce in the body", async () => {
-    const res = await registerRoute.POST(
-      post("/api/agents/register", {
-        wallet: WALLET,
-        nonce: NONCE,
-        signature: sign(message),
-        registerTx: REGISTER_TX,
-      }),
-    );
-    expect(res.status).toBe(200);
+  it("requires the nonce in the body (400)", async () => {
+    const withoutNonce: Record<string, unknown> = validBody();
+    delete withoutNonce.nonce;
+    for (const body of [withoutNonce, { ...validBody(), nonce: 42 }, { ...validBody(), nonce: "" }]) {
+      expect((await registerRoute.POST(post("/api/agents/register", body))).status).toBe(400);
+    }
+    expect(store.getNonce).not.toHaveBeenCalled();
   });
 
   it("rejects a bad signature with 401", async () => {
     const other = Keypair.generate();
     for (const signature of [sign(message, other), sign("Polliny registration: other"), "xyz"]) {
       const res = await registerRoute.POST(
-        post("/api/agents/register", { wallet: WALLET, signature, registerTx: REGISTER_TX }),
+        post("/api/agents/register", { ...validBody(), signature }),
       );
       expect(res.status).toBe(401);
     }
@@ -140,46 +141,31 @@ describe("POST /api/agents/register", () => {
   });
 
   it("rejects an expired nonce with 401", async () => {
-    vi.mocked(store.listNonces).mockResolvedValue([
-      { nonce: NONCE, expires_at: minutesFromNow(-1) },
-    ]);
-    for (const body of [
-      { wallet: WALLET, signature: sign(message), registerTx: REGISTER_TX },
-      { wallet: WALLET, nonce: NONCE, signature: sign(message), registerTx: REGISTER_TX },
-    ]) {
-      const res = await registerRoute.POST(post("/api/agents/register", body));
-      expect(res.status).toBe(401);
-    }
+    vi.mocked(store.getNonce).mockResolvedValue({ nonce: NONCE, expires_at: minutesFromNow(-1) });
+    const res = await registerRoute.POST(post("/api/agents/register", validBody()));
+    expect(res.status).toBe(401);
     expect(store.upsertAgent).not.toHaveBeenCalled();
   });
 
   it("rejects a reused nonce with 401", async () => {
-    const body = { wallet: WALLET, signature: sign(message), registerTx: REGISTER_TX };
-    expect((await registerRoute.POST(post("/api/agents/register", body))).status).toBe(200);
+    expect((await registerRoute.POST(post("/api/agents/register", validBody()))).status).toBe(200);
 
     // The first call consumed (deleted) it.
-    vi.mocked(store.listNonces).mockResolvedValue([]);
-    expect((await registerRoute.POST(post("/api/agents/register", body))).status).toBe(401);
-    expect(
-      (await registerRoute.POST(post("/api/agents/register", { ...body, nonce: NONCE }))).status,
-    ).toBe(401);
+    vi.mocked(store.getNonce).mockResolvedValue(null);
+    expect((await registerRoute.POST(post("/api/agents/register", validBody()))).status).toBe(401);
     expect(store.upsertAgent).toHaveBeenCalledTimes(1);
   });
 
   it("rejects with 401 when a concurrent request consumed the nonce first", async () => {
     vi.mocked(store.consumeNonce).mockResolvedValueOnce(false);
-    const res = await registerRoute.POST(
-      post("/api/agents/register", { wallet: WALLET, signature: sign(message), registerTx: REGISTER_TX }),
-    );
+    const res = await registerRoute.POST(post("/api/agents/register", validBody()));
     expect(res.status).toBe(401);
     expect(store.upsertAgent).not.toHaveBeenCalled();
   });
 
   it("returns 400 when the Agent account is not on chain, keeping the nonce", async () => {
     vi.mocked(chain.agentAccountExists).mockResolvedValueOnce(false);
-    const res = await registerRoute.POST(
-      post("/api/agents/register", { wallet: WALLET, signature: sign(message), registerTx: REGISTER_TX }),
-    );
+    const res = await registerRoute.POST(post("/api/agents/register", validBody()));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("agent not registered on chain");
     expect(store.consumeNonce).not.toHaveBeenCalled();
@@ -187,9 +173,9 @@ describe("POST /api/agents/register", () => {
 
   it("returns 400 for a malformed wallet or body", async () => {
     for (const body of [
-      { wallet: "nope", signature: sign(message), registerTx: REGISTER_TX },
-      { wallet: WALLET, registerTx: REGISTER_TX },
-      { wallet: WALLET, signature: sign(message), registerTx: "not base58 !" },
+      { ...validBody(), wallet: "nope" },
+      { ...validBody(), signature: undefined },
+      { ...validBody(), registerTx: "not base58 !" },
     ]) {
       expect((await registerRoute.POST(post("/api/agents/register", body))).status).toBe(400);
     }
