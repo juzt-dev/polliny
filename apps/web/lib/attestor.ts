@@ -1,5 +1,5 @@
 import "server-only";
-import type { BN, Program } from "@anchor-lang/core";
+import { type BN, type Program, utils } from "@anchor-lang/core";
 import {
   type Connection,
   Keypair,
@@ -11,6 +11,7 @@ import {
 import {
   type Polliny,
   commissionPda,
+  configPda,
   ixCancel,
   ixLock,
   orderRef,
@@ -90,26 +91,49 @@ export function classifyChainError(err: unknown): ChainErrorKind {
   return { kind: "transient" };
 }
 
-/** `ATTESTOR_SECRET_KEY` is a Solana keypair file's content: a JSON array of 64 bytes. */
+const SECRET_KEY_FORMAT =
+  "ATTESTOR_SECRET_KEY must be a JSON array of 64 bytes or a base58 64-byte secret key";
+
+/** The 64 secret-key bytes of a JSON array or base58 string, or null. */
+function secretKeyBytes(value: string): Uint8Array | null {
+  if (value.startsWith("[")) {
+    let bytes: unknown;
+    try {
+      bytes = JSON.parse(value);
+    } catch {
+      return null;
+    }
+    const valid =
+      Array.isArray(bytes) &&
+      bytes.length === 64 &&
+      bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255);
+    return valid ? Uint8Array.from(bytes as number[]) : null;
+  }
+  try {
+    const bytes = utils.bytes.bs58.decode(value);
+    return bytes.length === 64 ? Uint8Array.from(bytes) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `ATTESTOR_SECRET_KEY`: a Solana keypair file's content (JSON array of 64
+ * bytes) or the same 64 bytes in base58 (a wallet's private-key export).
+ * Errors never echo the value: it is a private key.
+ */
 export function parseSecretKey(raw: string | undefined): Keypair {
-  if (!raw?.trim()) {
+  const value = raw?.trim();
+  if (!value) {
     throw new Error("Missing required environment variable: ATTESTOR_SECRET_KEY");
   }
-  let bytes: unknown;
+  const bytes = secretKeyBytes(value);
+  if (!bytes) throw new Error(SECRET_KEY_FORMAT);
   try {
-    bytes = JSON.parse(raw);
+    return Keypair.fromSecretKey(bytes);
   } catch {
-    bytes = undefined;
+    throw new Error(`${SECRET_KEY_FORMAT} (its public-key half does not match)`);
   }
-  if (
-    !Array.isArray(bytes) ||
-    bytes.length !== 64 ||
-    !bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)
-  ) {
-    // Never echo the value: it is a private key.
-    throw new Error("ATTESTOR_SECRET_KEY must be a JSON array of 64 bytes");
-  }
-  return Keypair.fromSecretKey(Uint8Array.from(bytes as number[]));
 }
 
 export type AttestorContext = {
@@ -126,11 +150,25 @@ export function setAttestorContextForTests(ctx: AttestorContext | undefined): vo
   ctxPromise = ctx ? Promise.resolve(ctx) : undefined;
 }
 
-/** Shared devnet-checked connection (lib/chain) + attestor key. */
+/**
+ * Shared devnet-checked connection (lib/chain) + attestor key. On first use
+ * the key is compared with `Config.attestor`: with the wrong key every lock
+ * fails on chain with Unauthorized, so say so loudly. The failure is not
+ * cached and stays transient (500, Shopify retries) until the key is fixed.
+ */
 function context(): Promise<Ctx> {
   ctxPromise ??= (async () => {
     const attestor = parseSecretKey(process.env.ATTESTOR_SECRET_KEY);
     const { connection, program } = await getChain();
+    const config = await program.account.config.fetch(configPda());
+    if (!config.attestor.equals(attestor.publicKey)) {
+      console.error(
+        `[attestor] ATTESTOR_SECRET_KEY is the key of ${attestor.publicKey.toBase58()}, ` +
+          `but on-chain Config.attestor is ${config.attestor.toBase58()}: ` +
+          "orders cannot be locked until the key or Config is fixed",
+      );
+      throw new Error("Attestor key does not match on-chain Config.attestor");
+    }
     return { connection, attestor, program };
   })().catch((err: unknown) => {
     // Do not cache a failure (e.g. RPC down): the next webhook retries it.

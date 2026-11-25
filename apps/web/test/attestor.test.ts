@@ -1,3 +1,4 @@
+import { utils } from "@anchor-lang/core";
 import { Keypair } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import { classifyChainError, parseSecretKey } from "@/lib/attestor";
@@ -58,11 +59,30 @@ describe("parseSecretKey", () => {
     expect(parsed.publicKey.equals(kp.publicKey)).toBe(true);
   });
 
+  it("parses a base58 64-byte secret key (Phantom export format), trimmed", () => {
+    const kp = Keypair.generate();
+    const parsed = parseSecretKey(` ${utils.bytes.bs58.encode(kp.secretKey)}\n`);
+    expect(parsed.publicKey.equals(kp.publicKey)).toBe(true);
+  });
+
   it("rejects missing or malformed values without echoing them", () => {
+    const message =
+      "ATTESTOR_SECRET_KEY must be a JSON array of 64 bytes or a base58 64-byte secret key";
     expect(() => parseSecretKey(undefined)).toThrow(/ATTESTOR_SECRET_KEY/);
-    expect(() => parseSecretKey("not-json-secret")).toThrow(
-      "ATTESTOR_SECRET_KEY must be a JSON array of 64 bytes",
-    );
-    expect(() => parseSecretKey("[1,2,3]")).toThrow(/64 bytes/);
+    expect(() => parseSecretKey("not-json-secret")).toThrow(message);
+    expect(() => parseSecretKey("[1,2,3]")).toThrow(message);
+    // Valid base58, wrong length (a public key is 32 bytes).
+    const pubkey = Keypair.generate().publicKey.toBase58();
+    expect(() => parseSecretKey(pubkey)).toThrow(message);
+    // 64 bytes whose second half is not the first half's public key.
+    const bad = utils.bytes.bs58.encode(new Uint8Array(64).fill(9));
+    let thrown: unknown;
+    try {
+      parseSecretKey(bad);
+    } catch (err) {
+      thrown = err;
+    }
+    expect(String(thrown)).toContain("ATTESTOR_SECRET_KEY");
+    expect(String(thrown)).not.toContain(bad);
   });
 });
