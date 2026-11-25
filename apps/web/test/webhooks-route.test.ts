@@ -1,0 +1,202 @@
+import { createHmac } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CommissionRow } from "@/lib/shopify/events";
+
+const SECRET = "shpss_route_test";
+const SHOP = {
+  id: "shop-1",
+  authority: "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T",
+  shop_domain: "demo-shop.myshopify.com",
+  webhook_secret: SECRET,
+};
+const W = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+const CODE = "POL-ABC123-9XYZ";
+
+// In-memory stand-ins for the database layer.
+const events = new Map<string, string>();
+const commissions = new Map<string, CommissionRow>();
+
+vi.mock("@/lib/shopify/webhookStore", () => ({
+  findShopByDomain: vi.fn(async (domain: string) =>
+    domain === SHOP.shop_domain ? SHOP : null,
+  ),
+  claimWebhookEvent: vi.fn(async (id: string, topic: string) => {
+    if (events.has(id)) return false;
+    events.set(id, topic);
+    return true;
+  }),
+  releaseWebhookEvent: vi.fn(async (id: string) => {
+    events.delete(id);
+  }),
+  getCommission: vi.fn(async (ref: string) => commissions.get(ref) ?? null),
+  loadAgentCodes: vi.fn(async () => new Map([[CODE, W]])),
+  deactivateProduct: vi.fn(async () => {}),
+}));
+
+vi.mock("@/lib/attestor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/attestor")>()),
+  getShopCommissionBps: vi.fn(async () => 1500),
+  lock: vi.fn(async () => "lock-sig"),
+  cancel: vi.fn(async () => "cancel-sig"),
+}));
+
+vi.mock("@/lib/shopify/sync", () => ({ syncProducts: vi.fn(async () => 0) }));
+
+const { POST } = await import("@/app/api/shopify/webhooks/route");
+const attestor = await import("@/lib/attestor");
+const store = await import("@/lib/shopify/webhookStore");
+const sync = await import("@/lib/shopify/sync");
+
+const paidOrder = {
+  id: 5501,
+  currency: "USD",
+  subtotal_price: "20.00",
+  discount_codes: [{ code: CODE, amount: "1.05", type: "percentage" }],
+};
+
+function delivery(
+  topic: string,
+  payload: unknown,
+  opts: { id?: string | null; secret?: string; shop?: string } = {},
+): Request {
+  const body = JSON.stringify(payload);
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    "x-shopify-topic": topic,
+    "x-shopify-shop-domain": opts.shop ?? SHOP.shop_domain,
+    "x-shopify-hmac-sha256": createHmac("sha256", opts.secret ?? SECRET)
+      .update(body, "utf8")
+      .digest("base64"),
+  };
+  if (opts.id !== null) headers["x-shopify-webhook-id"] = opts.id ?? "wh-1";
+  return new Request("http://localhost/api/shopify/webhooks", {
+    method: "POST",
+    headers,
+    body,
+  });
+}
+
+beforeEach(() => {
+  events.clear();
+  commissions.clear();
+  vi.clearAllMocks();
+});
+
+describe("POST /api/shopify/webhooks", () => {
+  it("locks once when the same webhook id is delivered twice", async () => {
+    const first = await POST(delivery("orders/paid", paidOrder, { id: "wh-dup" }));
+    const second = await POST(delivery("orders/paid", paidOrder, { id: "wh-dup" }));
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(attestor.lock).toHaveBeenCalledTimes(1);
+    expect(attestor.lock).toHaveBeenCalledWith({
+      shop: SHOP,
+      shopifyOrderId: "5501",
+      agentWallet: W,
+      subtotalUnits: 20_000_000n,
+      amountUnits: 3_000_000n,
+    });
+  });
+
+  it("rejects a bad HMAC with 401 and does not record or act", async () => {
+    const res = await POST(delivery("orders/paid", paidOrder, { secret: "wrong" }));
+    expect(res.status).toBe(401);
+    expect(store.claimWebhookEvent).not.toHaveBeenCalled();
+    expect(attestor.lock).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown shop with 401", async () => {
+    const res = await POST(
+      delivery("orders/paid", paidOrder, { shop: "other.myshopify.com" }),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 400 when the webhook id header is missing", async () => {
+    const res = await POST(delivery("orders/paid", paidOrder, { id: null }));
+    expect(res.status).toBe(400);
+    expect(attestor.lock).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 and forgets the event on a transient error so Shopify retries", async () => {
+    vi.mocked(attestor.lock).mockRejectedValueOnce(new Error("RPC timeout"));
+
+    const res = await POST(delivery("orders/paid", paidOrder, { id: "wh-retry" }));
+    expect(res.status).toBe(500);
+    expect(events.has("wh-retry")).toBe(false);
+    expect(store.releaseWebhookEvent).toHaveBeenCalledWith("wh-retry");
+
+    const retry = await POST(delivery("orders/paid", paidOrder, { id: "wh-retry" }));
+    expect(retry.status).toBe(200);
+    expect(attestor.lock).toHaveBeenCalledTimes(2);
+    expect(events.has("wh-retry")).toBe(true);
+  });
+
+  it("returns 200 and keeps the event on a permanent on-chain error", async () => {
+    vi.mocked(attestor.lock).mockRejectedValueOnce(
+      new attestor.PermanentError("AgentNotRegistered"),
+    );
+    const res = await POST(delivery("orders/paid", paidOrder, { id: "wh-perm" }));
+    expect(res.status).toBe(200);
+    expect(events.has("wh-perm")).toBe(true);
+  });
+
+  it("cancels the refunded part of a locked commission", async () => {
+    const { orderRef } = await import("@polliny/chain");
+    const ref = Buffer.from(orderRef(SHOP.shop_domain, "5501")).toString("hex");
+    commissions.set(ref, {
+      order_ref: ref,
+      shop_id: SHOP.id,
+      agent_wallet: W,
+      shopify_order_id: "5501",
+      subtotal_units: 20_000_000,
+      amount_units: 3_000_000,
+      status: "Locked",
+      lock_tx: "lock-sig",
+      cancel_tx: null,
+      release_tx: null,
+      unlock_ts: null,
+      created_at: "2026-11-26T00:00:00Z",
+    });
+
+    const res = await POST(
+      delivery("refunds/create", {
+        id: 909,
+        order_id: 5501,
+        refund_line_items: [{ id: 1, quantity: 1, subtotal: "5.00" }],
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(store.getCommission).toHaveBeenCalledWith(ref);
+    expect(attestor.cancel).toHaveBeenCalledWith({
+      shop: SHOP,
+      orderRefHex: ref,
+      refundUnits: 5_000_000n,
+    });
+  });
+
+  it("does not touch the chain for an ignored decision", async () => {
+    const res = await POST(
+      delivery("orders/paid", { ...paidOrder, discount_codes: [] }),
+    );
+    expect(res.status).toBe(200);
+    expect(attestor.getShopCommissionBps).not.toHaveBeenCalled();
+    expect(attestor.lock).not.toHaveBeenCalled();
+  });
+
+  it("resyncs products on products/update", async () => {
+    const res = await POST(delivery("products/update", { id: 42 }));
+    expect(res.status).toBe(200);
+    expect(sync.syncProducts).toHaveBeenCalledWith(SHOP.id);
+  });
+
+  it("deactivates a deleted product by its GraphQL GID", async () => {
+    const res = await POST(delivery("products/delete", { id: 42 }));
+    expect(res.status).toBe(200);
+    expect(store.deactivateProduct).toHaveBeenCalledWith(
+      SHOP.id,
+      "gid://shopify/Product/42",
+    );
+  });
+});
