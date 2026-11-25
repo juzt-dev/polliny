@@ -38,6 +38,7 @@ vi.mock("@/lib/attestor", async (importOriginal) => ({
   getShopCommissionBps: vi.fn(async () => 1500),
   lock: vi.fn(async () => "lock-sig"),
   cancel: vi.fn(async () => "cancel-sig"),
+  syncCommissionFromChain: vi.fn(async () => null),
 }));
 
 vi.mock("@/lib/shopify/sync", () => ({ syncProducts: vi.fn(async () => 0) }));
@@ -47,12 +48,45 @@ const attestor = await import("@/lib/attestor");
 const store = await import("@/lib/shopify/webhookStore");
 const sync = await import("@/lib/shopify/sync");
 
+const { orderRef } = await import("@polliny/chain");
+const REF = Buffer.from(orderRef(SHOP.shop_domain, "5501")).toString("hex");
+
 const paidOrder = {
   id: 5501,
   currency: "USD",
+  financial_status: "paid",
   subtotal_price: "20.00",
   discount_codes: [{ code: CODE, amount: "1.05", type: "percentage" }],
 };
+const cancelledOrder = {
+  ...paidOrder,
+  financial_status: "refunded",
+  cancelled_at: new Date().toISOString(),
+};
+const refund5 = {
+  id: 909,
+  order_id: 5501,
+  created_at: new Date().toISOString(),
+  refund_line_items: [{ id: 1, quantity: 1, subtotal: "5.00" }],
+};
+
+function lockedRow(over: Partial<CommissionRow> = {}): CommissionRow {
+  return {
+    order_ref: REF,
+    shop_id: SHOP.id,
+    agent_wallet: W,
+    shopify_order_id: "5501",
+    subtotal_units: 20_000_000,
+    amount_units: 3_000_000,
+    status: "Locked",
+    lock_tx: "lock-sig",
+    cancel_tx: null,
+    release_tx: null,
+    unlock_ts: new Date(Date.now() + 120_000).toISOString(),
+    created_at: new Date().toISOString(),
+    ...over,
+  };
+}
 
 function delivery(
   topic: string,
@@ -143,37 +177,77 @@ describe("POST /api/shopify/webhooks", () => {
   });
 
   it("cancels the refunded part of a locked commission", async () => {
-    const { orderRef } = await import("@polliny/chain");
-    const ref = Buffer.from(orderRef(SHOP.shop_domain, "5501")).toString("hex");
-    commissions.set(ref, {
-      order_ref: ref,
-      shop_id: SHOP.id,
-      agent_wallet: W,
-      shopify_order_id: "5501",
-      subtotal_units: 20_000_000,
-      amount_units: 3_000_000,
-      status: "Locked",
-      lock_tx: "lock-sig",
-      cancel_tx: null,
-      release_tx: null,
-      unlock_ts: null,
-      created_at: "2026-11-26T00:00:00Z",
-    });
+    commissions.set(REF, lockedRow());
 
-    const res = await POST(
-      delivery("refunds/create", {
-        id: 909,
-        order_id: 5501,
-        refund_line_items: [{ id: 1, quantity: 1, subtotal: "5.00" }],
-      }),
-    );
+    const res = await POST(delivery("refunds/create", refund5));
     expect(res.status).toBe(200);
-    expect(store.getCommission).toHaveBeenCalledWith(ref);
+    expect(store.getCommission).toHaveBeenCalledWith(REF);
+    expect(attestor.syncCommissionFromChain).not.toHaveBeenCalled();
     expect(attestor.cancel).toHaveBeenCalledWith({
       shop: SHOP,
-      orderRefHex: ref,
+      orderRefHex: REF,
       refundUnits: 5_000_000n,
+      memo: "polliny:refund:909",
     });
+  });
+
+  it("fully cancels a locked commission on orders/cancelled", async () => {
+    commissions.set(REF, lockedRow());
+    const res = await POST(delivery("orders/cancelled", cancelledOrder));
+    expect(res.status).toBe(200);
+    expect(attestor.cancel).toHaveBeenCalledWith({
+      shop: SHOP,
+      orderRefHex: REF,
+      refundUnits: 20_000_000n,
+      memo: "polliny:cancel:5501",
+    });
+  });
+
+  it("ignores a refund after the hold window", async () => {
+    commissions.set(
+      REF,
+      lockedRow({ unlock_ts: new Date(Date.now() - 1000).toISOString() }),
+    );
+    const res = await POST(delivery("refunds/create", refund5));
+    expect(res.status).toBe(200);
+    expect(attestor.cancel).not.toHaveBeenCalled();
+  });
+
+  it("syncs the row from the Commission PDA when a refund beats the lock row", async () => {
+    vi.mocked(attestor.syncCommissionFromChain).mockResolvedValueOnce(lockedRow());
+    const res = await POST(delivery("refunds/create", refund5));
+    expect(res.status).toBe(200);
+    expect(attestor.syncCommissionFromChain).toHaveBeenCalledWith({
+      shop: SHOP,
+      shopifyOrderId: "5501",
+    });
+    expect(attestor.cancel).toHaveBeenCalledWith(
+      expect.objectContaining({ refundUnits: 5_000_000n }),
+    );
+  });
+
+  it("retries (500) an attributed orders/cancelled whose lock has not landed yet", async () => {
+    const res = await POST(
+      delivery("orders/cancelled", cancelledOrder, { id: "wh-early" }),
+    );
+    expect(res.status).toBe(500);
+    expect(events.has("wh-early")).toBe(false);
+    expect(attestor.cancel).not.toHaveBeenCalled();
+  });
+
+  it("ignores an unattributed orders/cancelled with no row and no PDA", async () => {
+    const res = await POST(
+      delivery("orders/cancelled", { ...cancelledOrder, discount_codes: [] }),
+    );
+    expect(res.status).toBe(200);
+    expect(attestor.cancel).not.toHaveBeenCalled();
+  });
+
+  it("ignores a refund with no row and no PDA", async () => {
+    const res = await POST(delivery("refunds/create", refund5, { id: "wh-r" }));
+    expect(res.status).toBe(200);
+    expect(events.has("wh-r")).toBe(true);
+    expect(attestor.cancel).not.toHaveBeenCalled();
   });
 
   it("does not touch the chain for an ignored decision", async () => {

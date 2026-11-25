@@ -19,7 +19,12 @@ export type Decision =
       subtotalUnits: bigint;
       amountUnits: bigint;
     }
-  | { kind: "cancel"; refundUnits: bigint }
+  | {
+      kind: "cancel";
+      refundUnits: bigint;
+      /** SPL Memo put on the cancel tx; makes a retried delivery detectable. */
+      memo: string;
+    }
   | { kind: "ignore"; reason: string };
 
 export type DecisionContext = {
@@ -29,7 +34,12 @@ export type DecisionContext = {
   commissionBps: number;
   /** The commission row already recorded for this order, if any. */
   existing?: CommissionRow;
+  /** Current time; a cancel/refund at or after `unlock_ts` is absorbed by the shop. */
+  now: Date;
 };
+
+/** Order financial states that never produced an `orders/paid` webhook. */
+const NEVER_PAID = new Set(["pending", "authorized", "voided", "expired"]);
 
 type Json = Record<string, unknown>;
 
@@ -105,12 +115,42 @@ function decidePaid(payload: Json, ctx: DecisionContext): Decision {
   return { kind: "lock", agentWallet: wallets[0], subtotalUnits, amountUnits };
 }
 
-/** Only a Locked commission can be reduced; everything else is left alone. */
-function cancellable(existing: CommissionRow | undefined): Decision | null {
+/**
+ * Whether a paid webhook for this order would have locked a commission
+ * (USD, paid, exactly one agent code, positive subtotal). Used to tell a
+ * cancel that beat its lock (retry later) from an unattributed order.
+ */
+export function expectsLock(
+  payload: unknown,
+  codes: Map<string, string>,
+): boolean {
+  if (!isObject(payload) || payload.currency !== "USD") return false;
+  if (
+    typeof payload.financial_status === "string" &&
+    NEVER_PAID.has(payload.financial_status)
+  ) {
+    return false;
+  }
+  if (agentWalletsUsed(payload, codes).length !== 1) return false;
+  const subtotal = moneyToUnits(payload.subtotal_price);
+  return subtotal !== null && subtotal > 0n;
+}
+
+/**
+ * Only a Locked commission still inside its hold window can be reduced. The
+ * window is over when either `now` or the event's own time (`timeField`) has
+ * reached `unlock_ts`; after that, late refunds are absorbed by the shop.
+ */
+function cancellable(
+  payload: Json,
+  ctx: DecisionContext,
+  timeField: "cancelled_at" | "created_at",
+): Decision | null {
+  const existing = ctx.existing;
   if (!existing) return { kind: "ignore", reason: "unknown order" };
   switch (existing.status) {
     case "Locked":
-      return null;
+      break;
     case "Released":
       return { kind: "ignore", reason: "after release, shop absorbs" };
     case "Cancelled":
@@ -120,13 +160,21 @@ function cancellable(existing: CommissionRow | undefined): Decision | null {
     default:
       return { kind: "ignore", reason: `unexpected status ${existing.status}` };
   }
+  const unlockMs = existing.unlock_ts ? Date.parse(existing.unlock_ts) : NaN;
+  if (Number.isNaN(unlockMs)) return null;
+  const eventTime = payload[timeField];
+  const eventMs = typeof eventTime === "string" ? Date.parse(eventTime) : NaN;
+  if (ctx.now.getTime() >= unlockMs || eventMs >= unlockMs) {
+    return { kind: "ignore", reason: "after hold window, shop absorbs" };
+  }
+  return null;
 }
 
 function refundUnits(payload: Json): bigint | null {
   const lines = Array.isArray(payload.refund_line_items)
     ? payload.refund_line_items
     : [];
-  let total = BigInt(0);
+  let total = 0n;
   for (const line of lines) {
     if (!isObject(line)) return null;
     const units = moneyToUnits(line.subtotal);
@@ -152,21 +200,30 @@ export function decideOrderEvent(
       return decidePaid(payload, ctx);
 
     case "orders/cancelled": {
-      const skip = cancellable(ctx.existing);
+      const skip = cancellable(payload, ctx, "cancelled_at");
       if (skip) return skip;
       return {
         kind: "cancel",
         refundUnits: BigInt(ctx.existing!.subtotal_units),
+        memo: `polliny:cancel:${ctx.existing!.shopify_order_id}`,
       };
     }
 
     case "refunds/create": {
-      const skip = cancellable(ctx.existing);
+      const skip = cancellable(payload, ctx, "created_at");
       if (skip) return skip;
+      const refundId = payload.id;
+      if (typeof refundId !== "number" && typeof refundId !== "string") {
+        return { kind: "ignore", reason: "missing refund id" };
+      }
       const refund = refundUnits(payload);
       if (refund === null) return { kind: "ignore", reason: "invalid refund" };
-      if (refund === BigInt(0)) return { kind: "ignore", reason: "zero refund" };
-      return { kind: "cancel", refundUnits: refund };
+      if (refund === 0n) return { kind: "ignore", reason: "zero refund" };
+      return {
+        kind: "cancel",
+        refundUnits: refund,
+        memo: `polliny:refund:${refundId}`,
+      };
     }
 
     default:

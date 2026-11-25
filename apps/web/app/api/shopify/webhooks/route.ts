@@ -3,6 +3,7 @@ import * as attestor from "@/lib/attestor";
 import {
   agentWalletsUsed,
   decideOrderEvent,
+  expectsLock,
   orderIdOf,
 } from "@/lib/shopify/events";
 import { verifyWebhookHmac } from "@/lib/shopify/hmac";
@@ -30,7 +31,21 @@ async function handleOrder(
   if (!orderId) return { result: "ignore", reason: "missing order id" };
 
   const ref = Buffer.from(orderRef(shop.shop_domain, orderId)).toString("hex");
-  const existing = (await getCommission(ref)) ?? undefined;
+  let existing = (await getCommission(ref)) ?? undefined;
+  if (!existing && topic !== "orders/paid") {
+    // Out of order: the lock may have landed without its row being saved yet.
+    existing =
+      (await attestor.syncCommissionFromChain({ shop, shopifyOrderId: orderId })) ??
+      undefined;
+    if (
+      !existing &&
+      topic === "orders/cancelled" &&
+      expectsLock(payload, await loadAgentCodes(shop.id))
+    ) {
+      // Its orders/paid lock is still pending: retry instead of dropping the cancel.
+      throw new Error(`Order ${orderId} has an agent code but no lock yet`);
+    }
+  }
   const codes =
     topic === "orders/paid" && !existing
       ? await loadAgentCodes(shop.id)
@@ -45,6 +60,7 @@ async function handleOrder(
     codes,
     commissionBps,
     existing,
+    now: new Date(),
   });
   switch (decision.kind) {
     case "ignore":
@@ -64,6 +80,7 @@ async function handleOrder(
         shop,
         orderRefHex: ref,
         refundUnits: decision.refundUnits,
+        memo: decision.memo,
       });
       return { result: "cancelled", orderId, signature };
     }

@@ -31,6 +31,16 @@ describe("classifyChainError", () => {
     ).toEqual({ kind: "permanent", name: "NotLocked" });
   });
 
+  it("treats the planned on-chain hold-window error as permanent", () => {
+    const err = Object.assign(new Error("Simulation failed."), {
+      logs: ["Program log: AnchorError occurred. Error Code: HoldWindowPassed."],
+    });
+    expect(classifyChainError(err)).toEqual({
+      kind: "permanent",
+      name: "HoldWindowPassed",
+    });
+  });
+
   it("treats RPC and unknown failures as transient", () => {
     expect(classifyChainError(new Error("fetch failed"))).toEqual({
       kind: "transient",
