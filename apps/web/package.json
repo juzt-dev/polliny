@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
+    "@anthropic-ai/sdk": "^1.14.0",
     "@noble/curves": "^1.9.7",
     "@polliny/chain": "workspace:*",
     "@solana/web3.js": "^1.98.4",

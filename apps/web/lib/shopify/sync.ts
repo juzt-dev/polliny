@@ -1,7 +1,38 @@
 import "server-only";
 import { getDb } from "@/lib/db";
 import type { Database } from "@/lib/database.types";
+import {
+  enrichProduct,
+  enrichmentEnabled,
+  mergeTags,
+  unionTags,
+} from "@/lib/enrich";
 import { shopifyGraphql } from "./client";
+
+const ENRICH_CONCURRENCY = 3;
+
+type ExistingProduct = {
+  shopify_product_id: string;
+  title: string;
+  description: string | null;
+  ai_summary: string | null;
+  tags: string[] | null;
+};
+
+/** Run `fn` over items with at most `limit` in flight. `fn` must not throw. */
+async function mapLimit<T>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await fn(items[next++]);
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+}
 
 type ProductInsert = Database["public"]["Tables"]["products"]["Insert"];
 
@@ -104,11 +135,76 @@ export async function syncProducts(shopId: string): Promise<number> {
     );
     const rows = page.products.nodes.map((n) => mapProduct(shopId, n));
     if (rows.length > 0) {
+      const { data: existingRows, error: existingError } = await db
+        .from("products")
+        .select("shopify_product_id, title, description, ai_summary, tags")
+        .eq("shop_id", shopId)
+        .in(
+          "shopify_product_id",
+          rows.map((r) => r.shopify_product_id),
+        );
+      if (existingError) {
+        throw new Error(`Failed to load existing products: ${existingError.message}`);
+      }
+      const existing = new Map(
+        ((existingRows ?? []) as ExistingProduct[]).map((e) => [
+          e.shopify_product_id,
+          e,
+        ]),
+      );
+
+      // Enrich new rows, rows never enriched, and rows whose text changed.
+      const targets = rows.filter((r) => {
+        const e = existing.get(r.shopify_product_id);
+        return (
+          !e ||
+          e.ai_summary == null ||
+          e.title !== r.title ||
+          (e.description ?? null) !== (r.description ?? null)
+        );
+      });
+      const targetIds = new Set(targets.map((r) => r.shopify_product_id));
+
+      // Keep AI tags already stored on enriched products that are not re-enriched.
+      const upsertRows = rows.map((r) => {
+        const e = existing.get(r.shopify_product_id);
+        if (!e || targetIds.has(r.shopify_product_id)) return r;
+        return { ...r, tags: unionTags(r.tags ?? [], e.tags ?? []) };
+      });
+
       const { error } = await db
         .from("products")
-        .upsert(rows, { onConflict: "shop_id,shopify_product_id" });
+        .upsert(upsertRows, { onConflict: "shop_id,shopify_product_id" });
       if (error) throw new Error(`Failed to upsert products: ${error.message}`);
       count += rows.length;
+
+      if (targets.length > 0 && enrichmentEnabled()) {
+        await mapLimit(targets, ENRICH_CONCURRENCY, async (r) => {
+          try {
+            const ai = await enrichProduct({
+              title: r.title,
+              description: r.description ?? "",
+              imageUrl: r.image_url ?? undefined,
+            });
+            const { error: updateError } = await db
+              .from("products")
+              .update({
+                tags: mergeTags(r.tags ?? [], ai.tags),
+                ai_summary: ai.summary,
+              })
+              .eq("shop_id", shopId)
+              .eq("shopify_product_id", r.shopify_product_id);
+            if (updateError) throw new Error(updateError.message);
+          } catch (err) {
+            // Non-fatal: product keeps Shopify tags and is retried next sync.
+            console.warn(
+              `Enrichment failed for product ${r.shopify_product_id}: ${
+                err instanceof Error ? err.message : "unknown error"
+              }`,
+            );
+          }
+        });
+      }
     }
     if (!page.products.pageInfo.hasNextPage) break;
     cursor = page.products.pageInfo.endCursor;
