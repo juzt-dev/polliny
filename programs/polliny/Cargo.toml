@@ -1,0 +1,45 @@
+[package]
+name = "polliny"
+version = "0.1.0"
+description = "Polliny: onchain affiliate commissions for AI agents"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+# tests/common.rs is a shared harness, not a test target; list each test file below.
+autotests = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "polliny"
+
+[[test]]
+name = "shop"
+path = "tests/shop.rs"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "1.2.2"
+# token_2022 is unused by the program but anchor-spl 1.2.2's idl-build needs it to compile.
+anchor-spl = { version = "1.2.2", default-features = false, features = ["token", "token_2022", "solana-v3"] }
+
+[dev-dependencies]
+# Cargo.lock pins LiteSVM's Rust-1.89-compatible dependency graph.
+litesvm = "0.15.0"
+litesvm-token = "0.15.0"
+solana-clock = "3"
+solana-message = "4"
+solana-transaction = "4"
+solana-signer = "3"
+solana-keypair = "3"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

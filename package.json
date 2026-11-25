@@ -1,0 +1,14 @@
+{
+  "name": "polliny",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@10.4.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:program": "anchor build",
+    "test:program": "anchor build && cargo test -p polliny"
+  }
+}
