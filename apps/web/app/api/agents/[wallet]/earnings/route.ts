@@ -29,7 +29,9 @@ async function refreshStatus(row: AgentCommission, now: number): Promise<AgentCo
 
 /**
  * `GET /api/agents/{wallet}/earnings` → the agent's commissions and USD totals
- * by status (Cancelled rows are listed but not totalled).
+ * by status (Cancelled rows are listed but not totalled). Each commission
+ * carries its shop's authority (base58) so the agent can derive the PDAs to
+ * release it on chain.
  */
 export async function GET(
   _request: Request,
@@ -59,6 +61,7 @@ export async function GET(
         unlockInSeconds:
           row.status === "Locked" ? Math.max(0, Math.ceil((unlockMs - now) / 1000)) : 0,
         explorer: row.lock_tx ? explorerTx(row.lock_tx) : null,
+        shopAuthority: row.shop_authority,
       };
     });
 

@@ -382,6 +382,7 @@ describe("GET /api/agents/[wallet]/earnings", () => {
       status: "Locked",
       amountUsd: "3.00",
       explorer: "https://explorer.solana.com/tx/sigLocked?cluster=devnet",
+      shopAuthority: "AuthA",
     });
     expect(locked.unlockInSeconds).toBeGreaterThan(590);
     expect(locked.unlockInSeconds).toBeLessThanOrEqual(600);
