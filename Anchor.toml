@@ -9,6 +9,9 @@ skip-lint = false
 [programs.localnet]
 polliny = "97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B"
 
+[programs.devnet]
+polliny = "97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B"
+
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"

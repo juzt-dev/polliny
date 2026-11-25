@@ -9,6 +9,20 @@
   },
   "scripts": {
     "build:program": "anchor build",
-    "test:program": "anchor build && cargo test -p polliny"
+    "test:program": "anchor build && cargo test -p polliny",
+    "init:devnet": "tsx scripts/init-devnet.ts",
+    "seed:demo-shop": "tsx scripts/seed-demo-shop.ts",
+    "typecheck:scripts": "tsc -p scripts/tsconfig.json"
+  },
+  "devDependencies": {
+    "@polliny/chain": "workspace:*",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2"
   }
 }
