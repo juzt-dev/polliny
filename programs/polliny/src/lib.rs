@@ -61,4 +61,8 @@ pub mod polliny {
     pub fn cancel_commission(ctx: Context<CancelCommission>, refund_amount: u64) -> Result<()> {
         instructions::commission::handle_cancel_commission(ctx, refund_amount)
     }
+
+    pub fn release(ctx: Context<Release>) -> Result<()> {
+        instructions::commission::handle_release(ctx)
+    }
 }

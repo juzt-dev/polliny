@@ -411,6 +411,38 @@ pub fn ix_cancel_commission(
     )
 }
 
+/// Permissionless: `payer` is any signer and pays for the agent's token account if missing.
+pub fn ix_release(
+    payer: &Pubkey,
+    shop: &Pubkey,
+    order_ref: [u8; 32],
+    agent_wallet: &Pubkey,
+    usdc_mint: &Pubkey,
+    treasury: &Pubkey,
+) -> Instruction {
+    ix(
+        polliny::accounts::Release {
+            payer: *payer,
+            config: config_pda(),
+            shop: *shop,
+            commission: commission_pda(shop, &order_ref),
+            agent_wallet: *agent_wallet,
+            agent: agent_pda(agent_wallet),
+            usdc_mint: *usdc_mint,
+            vault: vault_pda(shop),
+            agent_token: anchor_spl::associated_token::get_associated_token_address(
+                agent_wallet,
+                usdc_mint,
+            ),
+            treasury: *treasury,
+            token_program: spl_token::ID,
+            associated_token_program: anchor_spl::associated_token::ID,
+            system_program: system_program::ID,
+        },
+        polliny::instruction::Release {},
+    )
+}
+
 /// Anchor error code of a failed transaction (custom program error).
 pub fn error_code(res: TxResult) -> u32 {
     match res {

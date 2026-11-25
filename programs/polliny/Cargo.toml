@@ -24,6 +24,10 @@ path = "tests/lock.rs"
 name = "cancel"
 path = "tests/cancel.rs"
 
+[[test]]
+name = "release"
+path = "tests/release.rs"
+
 [features]
 default = []
 cpi = ["no-entrypoint"]
@@ -35,9 +39,9 @@ custom-heap = []
 custom-panic = []
 
 [dependencies]
-anchor-lang = "1.2.2"
+anchor-lang = { version = "1.2.2", features = ["init-if-needed"] }
 # token_2022 is unused by the program but anchor-spl 1.2.2's idl-build needs it to compile.
-anchor-spl = { version = "1.2.2", default-features = false, features = ["token", "token_2022", "solana-v3"] }
+anchor-spl = { version = "1.2.2", default-features = false, features = ["associated_token", "token", "token_2022", "solana-v3"] }
 
 [dev-dependencies]
 # Cargo.lock pins LiteSVM's Rust-1.89-compatible dependency graph.
