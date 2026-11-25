@@ -28,8 +28,24 @@ fn init_config_sets_fields() {
     assert_eq!(config.bump, bump);
 
     let again = ix_init_config(&admin.pubkey(), &mint, &treasury, &attestor, 300);
-    assert!(env.send(again, &[&admin]).is_err());
+    assert_account_in_use(env.send(again, &[&admin]));
     assert_eq!(env.config().fee_bps, 200);
+}
+
+#[test]
+fn init_config_requires_upgrade_authority() {
+    let mut env = TestEnv::new();
+    let (mint, treasury, attestor) = (env.usdc_mint, env.treasury, env.attestor.pubkey());
+
+    let squatter = env.funded_wallet();
+    let ix = ix_init_config(&squatter.pubkey(), &mint, &treasury, &attestor, 200);
+    assert_error(env.send(ix, &[&squatter]), PollinyError::Unauthorized);
+    assert!(env.svm.get_account(&config_pda()).is_none());
+
+    let admin = env.admin.insecure_clone();
+    let ix = ix_init_config(&admin.pubkey(), &mint, &treasury, &attestor, 200);
+    env.send(ix, &[&admin]).unwrap();
+    assert_eq!(env.config().admin, admin.pubkey());
 }
 
 #[test]

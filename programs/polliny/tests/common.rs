@@ -4,8 +4,8 @@
 
 use {
     anchor_lang::{
-        prelude::Pubkey,
-        solana_program::{instruction::Instruction, system_program},
+        prelude::{ProgramData, Pubkey},
+        solana_program::{bpf_loader_upgradeable, instruction::Instruction, system_program},
         AccountDeserialize, InstructionData, ToAccountMetas,
     },
     anchor_spl::token::spl_token,
@@ -47,6 +47,7 @@ impl TestEnv {
 
         let admin = Keypair::new();
         svm.airdrop(&admin.pubkey(), WALLET_LAMPORTS).unwrap();
+        set_upgrade_authority(&mut svm, &admin.pubkey());
         let usdc_mint = CreateMint::new(&mut svm, &admin)
             .decimals(USDC_DECIMALS)
             .send()
@@ -186,6 +187,28 @@ impl TestEnv {
     }
 }
 
+/// LiteSVM deploys through the upgradeable loader with no upgrade authority;
+/// rewrite the ProgramData header so `authority` is the upgrade authority, as
+/// the deployer is on a real cluster.
+fn set_upgrade_authority(svm: &mut LiteSVM, authority: &Pubkey) {
+    // bincode `UpgradeableLoaderState::ProgramData { slot, upgrade_authority_address }`:
+    // u32 variant tag (3) | u64 slot | u8 Option tag | 32-byte pubkey.
+    const OPTION_TAG: usize = 4 + 8;
+    let address = programdata_address();
+    let mut account = svm.get_account(&address).expect("program data account");
+    account.data[OPTION_TAG] = 1;
+    account.data[OPTION_TAG + 1..OPTION_TAG + 33].copy_from_slice(authority.as_ref());
+    svm.set_account(address, account).unwrap();
+
+    let account = svm.get_account(&address).unwrap();
+    let program_data = ProgramData::try_deserialize(&mut account.data.as_slice()).unwrap();
+    assert_eq!(program_data.upgrade_authority_address, Some(*authority));
+}
+
+pub fn programdata_address() -> Pubkey {
+    Pubkey::find_program_address(&[polliny::ID.as_ref()], &bpf_loader_upgradeable::ID).0
+}
+
 pub fn config_pda() -> Pubkey {
     Pubkey::find_program_address(&[Config::SEED], &polliny::ID).0
 }
@@ -215,6 +238,8 @@ pub fn ix_init_config(
             config: config_pda(),
             usdc_mint: *usdc_mint,
             treasury: *treasury,
+            program: polliny::ID,
+            program_data: programdata_address(),
             system_program: system_program::ID,
         },
         polliny::instruction::InitConfig {
@@ -338,4 +363,17 @@ pub fn error_code(res: TxResult) -> u32 {
 
 pub fn assert_error(res: TxResult, expected: impl Into<u32>) {
     assert_eq!(error_code(res), expected.into());
+}
+
+/// The transaction failed because an `init` target PDA already exists
+/// (system program `SystemError::AccountAlreadyInUse`, custom code 0).
+pub fn assert_account_in_use(res: TxResult) {
+    let failed = res.expect_err("expected the transaction to fail, it succeeded");
+    let logs = failed.meta.logs.join("\n");
+    assert_eq!(
+        failed.err,
+        TransactionError::InstructionError(0, InstructionError::Custom(0)),
+        "logs: {logs}"
+    );
+    assert!(logs.contains("already in use"), "logs: {logs}");
 }

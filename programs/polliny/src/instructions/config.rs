@@ -2,8 +2,11 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{Mint, TokenAccount};
 
 use crate::errors::PollinyError;
+use crate::program::Polliny;
 use crate::state::{Config, BPS_DENOMINATOR};
 
+/// Only the program's upgrade authority (the deployer) may create the Config,
+/// so nobody can front-run it after deploy and pick the attestor or treasury.
 #[derive(Accounts)]
 pub struct InitConfig<'info> {
     #[account(mut)]
@@ -19,6 +22,16 @@ pub struct InitConfig<'info> {
     pub usdc_mint: Account<'info, Mint>,
     #[account(token::mint = usdc_mint)]
     pub treasury: Account<'info, TokenAccount>,
+    #[account(
+        constraint = program.programdata_address()? == Some(program_data.key())
+            @ PollinyError::Unauthorized
+    )]
+    pub program: Program<'info, Polliny>,
+    #[account(
+        constraint = program_data.upgrade_authority_address == Some(admin.key())
+            @ PollinyError::Unauthorized
+    )]
+    pub program_data: Account<'info, ProgramData>,
     pub system_program: Program<'info, System>,
 }
 
