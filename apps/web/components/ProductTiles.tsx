@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- Shopify CDN images of any host; no optimizer config needed */
-import { dollars, usdc } from "@/lib/format";
+import { agentEarnUnits, dollars, usdc } from "@/lib/format";
 import type { ProductView } from "@/lib/views";
 
 /**
@@ -21,13 +21,9 @@ export function ProductTiles({
   return (
     <ul className="tiles">
       {products.map((p) => {
-        // cents → USDC units (×10_000), minus the discount, times bps / 10_000.
         const earn =
           p.priceCents !== null && commissionBps !== null
-            ? usdc(
-                (BigInt(p.priceCents) * 10_000n * BigInt(100 - buyerDiscountPct) * BigInt(commissionBps)) /
-                  1_000_000n,
-              )
+            ? usdc(agentEarnUnits(p.priceCents, commissionBps, buyerDiscountPct))
             : null;
         const body = (
           <>

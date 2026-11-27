@@ -242,6 +242,52 @@
   .pl .pl-form__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/*
+ * Switch: a styled checkbox (`<input type="checkbox" role="switch">`). 36x20 track, 16px knob.
+ * No `outline` here, so the keyboard ring from `.pl :focus-visible` in base.css still shows.
+ */
+.pl .pl-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--secondary-fill);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.pl .pl-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.pl .pl-switch:checked {
+  background: var(--pollen);
+}
+
+.pl .pl-switch:checked::before {
+  background: var(--on-pollen);
+  transform: translateX(16px);
+}
+
+.pl .pl-switch:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* Numbered setup list: pollen counters, hairline rows (landing Developers, dashboard Connect). */
 .pl .pl-setup {
   counter-reset: pl-setup;
