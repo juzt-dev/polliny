@@ -1,4 +1,9 @@
-# Polliny Research — pivot audit and plan (2026-11-28)
+# Polliny Research: pivot audit (2026-11-28)
+
+This file records the engineering audit made during the pivot, against the
+first research brief. The current brief, the security checklist and the open
+gaps live in [docs/product/polliny.md](../product/polliny.md). In code, the
+program's affiliate names map to research names in `apps/web/lib/escrow.ts`.
 
 Branch `feat/polliny-research`, cut from `a75a105` (= `feat/polliny-mvp` head,
 also on `origin`). The affiliate product stays intact on `feat/polliny-mvp`.
@@ -14,8 +19,8 @@ the shared local database and are not dropped).
 | Existing piece | Reuse in research |
 |---|---|
 | Anchor program `97tN…Rq4B` (devnet, Config fee 200 bps, attestor `Ag4P…gUX`) | **Unchanged, not upgraded.** Shop vault = sponsor's research budget (hold 0). Commission PDA seeded by `sha256("research:{campaign}:{wallet}")` = one reward per wallet per campaign, enforced on chain. `lock_commission` (attestor-only) = allocation after verified completion; `release` = payout. |
-| `@polliny/chain` ix builders, PDAs | Used as is (`ixLock`, `ixRelease`, `ixCreateShop`, `ixDeposit`, `ixRegisterAgent`). |
-| `lib/attestor.ts` key parsing, chain error classification | `parseSecretKey`, `classifyChainError` (idempotent "already in use"). |
+| `@polliny/chain` ix builders, PDAs | Wrapped under research names in `apps/web/lib/escrow.ts` (`allocateIx`, `payOutIx`, `openVaultIx`, `depositIx`, `registerParticipantIx`). |
+| Key parsing, chain error classification (now `lib/verifier.ts`) | `parseSecretKey`, `classifyChainError` (idempotent "already in use"). |
 | `lib/chain.ts` devnet-checked connection, shop/balance reads | Funding status, vault ledger. |
 | Wallet-signature session (was `/api/shop/session`) | Sponsor sign-in, now `/api/research/session`. |
 | `verifyWalletSignature` (ed25519) | Participant ownership proof. |
@@ -71,7 +76,7 @@ never sign or authorize transfers; transcripts never reach the settlement code.
 
 ## What runs (vertical slice)
 
-Detect → Investigate → Approve & fund → Verify → Interview → Reward & understand:
+Detect → Investigate → Interview → Reward → Understand, as endpoints:
 
 - `POST /api/research/analyze` → cohort snapshot (mainnet, read-only).
 - `POST /api/research/campaigns/generate` → Claude (structured output) proposal, clamped server-side.
@@ -103,4 +108,5 @@ Detect → Investigate → Approve & fund → Verify → Interview → Reward & 
 
 - Live ElevenLabs call and live Claude calls (need keys; see `docs/research/elevenlabs-agent.md`).
 - Deployment (Railway/Vercel + hosted Supabase), public repo, video, submission.
-- P1: per-campaign on-chain vault, text fallback, multilingual, realtime UX.
+- The gaps against the current brief: see "Gaps vs brief" in
+  [docs/product/polliny.md](../product/polliny.md).

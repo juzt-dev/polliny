@@ -10,7 +10,10 @@ program, and has Claude turn the transcripts into evidence-backed findings.
 
 > Blockchain knows what users do. AI discovers why. Polliny rewards them for sharing their experience.
 
-Loop: **Detect → Investigate → Approve & fund → Verify → Interview → Reward & understand.**
+Loop: **Detect → Investigate → Interview → Reward → Understand.**
+
+The product brief, the security checklist against the code and the open gaps
+are in [docs/product/polliny.md](docs/product/polliny.md).
 
 ## Hackathon status (Dev3pack)
 
@@ -32,13 +35,14 @@ participant ─ signs challenge ─► eligible? ─► slot reserved ─► Ele
             Claude insights ◄── transcript      objective completion check
             (quotes verified)                         │ verifier signs
                                                       ▼
-                                   lock_commission + release (devnet USDC, exact amount)
+                                   allocate + pay out (devnet USDC, exact amount)
 ```
 
 | Piece | Where |
 |---|---|
 | Escrow program (Anchor, devnet `97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`) | `programs/polliny` (unchanged by the pivot) |
-| Chain client | `packages/chain` |
+| Chain client (program names) | `packages/chain` |
+| Escrow adapter (program names to research names) | `apps/web/lib/escrow.ts` |
 | Research backend | `apps/web/lib/research/*`, `apps/web/app/api/research/*`, `apps/web/app/api/webhooks/elevenlabs` |
 | Research UI | `/` (landing with the live reward ledger), `/research` (sponsor console), `/research/:id` (report), `/s/:id` (participant) |
 | Design system | `apps/web/styles` (read `styles/README.md` first), primitives in `apps/web/components/ui` |
@@ -51,8 +55,10 @@ Settlement is **not trustless**. A backend verifier key (the program's
 completion criteria (ElevenLabs status `done`, minimum duration, minimum
 number of participant turns). On chain, that key can only move the sponsor's
 escrowed USDC to the verified wallet, at the campaign's fixed amount, once per
-wallet per campaign (the Commission PDA is seeded by
+wallet per campaign (the on-chain reward account is seeded by
 `sha256("research:{campaign}:{wallet}")`, so a second allocation fails).
+The program does not cap a single reward or a study's budget; see the gaps
+in the product doc.
 Claude and ElevenLabs never sign or authorize transfers. Rewards never depend
 on what a participant says. Wallet activity is not proof of identity or
 humanity; there is no Sybil resistance beyond one reward per wallet per study.
@@ -121,9 +127,13 @@ pnpm --filter web lint
 anchor build && cargo test -p polliny
 ```
 
+`programs/polliny/tests/research.rs` checks the program the way the research
+backend uses it (hold 0, grossed-up allocation, payout).
+
 ## Docs
 
-- [Pivot audit, challenged assumptions and plan](docs/research/pivot-plan.md)
+- [Product brief, security checklist and gaps](docs/product/polliny.md)
+- [Pivot audit and challenged assumptions](docs/research/pivot-plan.md)
 - [ElevenLabs agent setup](docs/research/elevenlabs-agent.md)
 
 ## License
