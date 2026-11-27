@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 
 /** One cell of a `pl-stats` band; render inside `<dl className="pl-stats">`. */
-export function Stat({ label, value, unit, tone }: { label: string; value: ReactNode; unit?: string; tone?: string }) {
+export function Stat({
+  label,
+  value,
+  unit,
+  tone,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  unit?: string;
+  tone?: string;
+}) {
   return (
     <div>
       <dt className="t-caption muted">{label}</dt>

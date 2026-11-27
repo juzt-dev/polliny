@@ -26,6 +26,119 @@
   padding: 64px 0 96px;
 }
 
+/* ---------- Overview: blocks, setup checklist, vault ---------- */
+
+/* A long shop domain has no break points; let it wrap inside its half of the head. */
+.pl-app__main .pl-head h1 {
+  overflow-wrap: anywhere;
+}
+
+/* Vertical rhythm between the stacked blocks of a page. */
+.pl .pl-block {
+  margin-top: 48px;
+}
+
+.pl-app__main .pl-sec.pl-block {
+  margin-top: 64px;
+  padding: 64px 0 0;
+}
+
+.pl .pl-checklist {
+  margin-top: 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Rows are label/value pairs in the shared `pl-rows`; here they hold counter, text and action. */
+.pl .pl-checklist li {
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.pl-checklist__text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Pollen counter: a ring with the step number, filled pollen with a check once done. */
+.pl .pl-check {
+  flex: none;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--pollen-text);
+  color: var(--pollen-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pl .pl-check.pl-check--done {
+  background: var(--pollen);
+  border-color: var(--pollen);
+  color: var(--on-pollen);
+}
+
+.pl-vault__terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.pl-vault__terms strong {
+  font-weight: 450;
+  color: var(--ink);
+}
+
+/* On the page's canvas the well would vanish (`.pl-well` is canvas-coloured); keep the card surface. */
+.pl .pl-card.pl-vault {
+  background: var(--surface);
+  padding: 24px 24px 12px;
+}
+
+.pl .pl-vault .pl-well__top {
+  flex-wrap: wrap;
+}
+
+.pl-vault__figs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 32px;
+}
+
+.pl-vault__figs > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pl-vault__figs dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-vault__figs dd {
+  overflow-wrap: anywhere;
+}
+
+/* Addresses wrap as a row of links under the meter, with room below inside the well. */
+.pl-vault__addrs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 16px 0 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-vault__addrs a {
+  color: var(--ink);
+}
+
 /* ---------- Nav: tabs and account ---------- */
 
 .pl-app__tabs {
@@ -96,6 +209,9 @@
 
 @media (max-width: 640px) {
   .pl-app__main { padding: 40px 0 64px; }
+  .pl .pl-block { margin-top: 40px; }
+  .pl-app__main .pl-sec.pl-block { margin-top: 48px; padding-top: 48px; }
+  .pl-vault__figs { grid-template-columns: minmax(0, 1fr); }
   .pl.pl-app .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
   /* The end group takes its own line below the logo: tag and demo link, then the account row. */
   .pl-app .pl-app__end {

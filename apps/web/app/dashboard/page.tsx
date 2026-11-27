@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { Reputation } from "@/components/Reputation";
+import { Button, SectionHead, Tag } from "@/components/ui";
 import { VaultMeter } from "@/components/VaultMeter";
 import { useShop } from "@/lib/client/shop";
 
@@ -37,46 +37,55 @@ export default function OverviewPage() {
   ];
 
   return (
-    <>
-      <div className="wrap">
-        <h1>{view.shop?.shopDomain ?? "Your shop"}</h1>
-        <p className="lede">
-          {steps.every((s) => s.done)
+    <div className="pl-wrap">
+      <SectionHead
+        id="overview-title"
+        as="h1"
+        title={view.shop?.shopDomain ?? "Your shop"}
+        second={
+          steps.every((s) => s.done)
             ? "Agents can find and sell your products. Commissions settle on chain."
-            : "A few steps before agents can sell for you."}
-        </p>
-        <section className="panel" aria-labelledby="setup-title">
-          <h2 id="setup-title">Setup</h2>
-          <ol className="checklist">
-            {steps.map((s, i) => (
-              <li key={s.title}>
-                <span className={`check ${s.done ? "check-done" : ""}`} aria-label={s.done ? "Done" : "To do"}>
-                  {s.done ? "✓" : i + 1}
-                </span>
-                <span>
-                  <strong>{s.title}</strong>
-                  <br />
-                  <span className="small muted">{s.detail}</span>
-                </span>
-                {!s.done && (
-                  <Link className="btn btn-quiet btn-small" href={s.href}>
-                    Open
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      </div>
-      <div style={{ marginTop: 40 }}>
+            : "A few steps before agents can sell for you."
+        }
+      />
+      <section className="pl-block" aria-labelledby="setup-title">
+        <h2 id="setup-title" className="t-small muted">
+          Setup
+        </h2>
+        <ul className="pl-rows pl-checklist">
+          {steps.map((s, i) => (
+            <li key={s.title}>
+              <span
+                className={s.done ? "pl-check pl-check--done" : "pl-check"}
+                role="img"
+                aria-label={s.done ? "Done" : "To do"}
+              >
+                {s.done ? "✓" : i + 1}
+              </span>
+              <div className="pl-checklist__text">
+                <p className="t-body">{s.title}</p>
+                <p className="t-small muted">{s.detail}</p>
+              </div>
+              {s.done ? (
+                <Tag tone="neutral">Done</Tag>
+              ) : (
+                <Button variant="secondary" size="xs" href={s.href}>
+                  Open
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="pl-block">
         <VaultMeter view={view} />
       </div>
-      <div className="wrap">
-        <section className="panel" aria-labelledby="rep-title">
-          <h2 id="rep-title">Track record agents see</h2>
+      <section className="pl-sec pl-block" aria-labelledby="rep-title">
+        <SectionHead id="rep-title" title="Track record agents see" />
+        <div className="pl-block">
           <Reputation chain={view.onchain} />
-        </section>
-      </div>
-    </>
+        </div>
+      </section>
+    </div>
   );
 }
