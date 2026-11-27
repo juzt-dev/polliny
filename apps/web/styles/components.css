@@ -47,6 +47,11 @@
   opacity: 1;
 }
 
+/* `.pl :focus-visible` (base.css) sets a 4px radius at (0,2,0), which beats `.pl-btn` (0,1,0); keep the pill. */
+.pl .pl-btn:focus-visible {
+  border-radius: var(--radius-pill);
+}
+
 .pl-btn--sm {
   height: 36px;
   padding: 0 16px;
@@ -156,11 +161,13 @@
 .pl .pl-input:focus-visible {
   outline: 2px solid var(--pollen);
   outline-offset: 2px;
+  border-radius: var(--radius-card);
 }
 
 /* The wrapper draws the ring around input plus unit; the inner input keeps no outline. */
 .pl .pl-input-suffix .pl-input:focus-visible {
   outline: none;
+  border-radius: 0;
 }
 
 .pl .pl-input::placeholder {
@@ -196,6 +203,16 @@
   padding: 0;
   border: 0;
   border-radius: 0;
+  background: transparent;
+}
+
+/* Inside a card the surface-coloured box would vanish; sit it on the canvas. The inner input of a suffix box stays transparent (one box, not two). */
+.pl .pl-card .pl-input,
+.pl .pl-card .pl-input-suffix {
+  background: var(--canvas);
+}
+
+.pl .pl-card .pl-input-suffix .pl-input {
   background: transparent;
 }
 
@@ -260,6 +277,11 @@
   background: var(--secondary-fill);
   cursor: pointer;
   transition: background-color 0.15s ease;
+}
+
+/* Keep the track shape under the base focus radius (4px). */
+.pl .pl-switch:focus-visible {
+  border-radius: 10px;
 }
 
 .pl .pl-switch::before {

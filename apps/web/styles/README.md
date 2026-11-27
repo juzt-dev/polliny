@@ -53,7 +53,7 @@ Pages and components read these names only. No new colour outside this file.
 | `--illo-2` | `#7b7b7b` | Illustration grey, mid. |
 | `--illo-3` | `#4a4a4a` | Illustration grey, darkest. |
 | `--positive` | `#3dd68c` | Success notices only. |
-| `--negative` | `#e5484d` | Error notices and form errors only. |
+| `--negative` | `#ef5b5f` | Error notices and form errors only. |
 | `--shadow-panel` | `0 30px 80px #0000008c` | The floating landing panel. |
 
 ### Type, shape, layout
@@ -149,7 +149,7 @@ row with 12px gap.
 ### Form fields and notices
 
 `pl-field` (+ `__label`, `__hint`, `__error`): label, optional hint, control, optional error.
-`pl-input`: 48px input on surface, hairline border, pollen border on focus.
+`pl-input`: 48px input on surface, hairline border, pollen border on focus. Inside a `pl-card`, `pl-input` and `pl-input-suffix` fill with `--canvas` instead (the inner input of a suffix box stays transparent).
 `pl-input-suffix`: wrapper that puts a unit (USDC, %) inside the same box as the input.
 `pl-form`: stacked form with 24px gap; `pl-form__row`: two columns from 640px.
 `pl-notice` + `--ok` / `--error` / `--pending`: left-ruled strip for results.
@@ -307,8 +307,7 @@ key the element on its value so it replays. Both are off under `prefers-reduced-
 
 Not shared, listed so you do not reinvent them: `pl-app` (page frame) with `pl-app__main`,
 `pl-block` (48px stack gap), `pl-checklist` / `pl-check`, `pl-vault*`, `dash-link` (underlined
-in-text link), `dash-cards` (two cards, one column at 900px), `dash-balances` (three-cell stat
-band), `dash-products*` (management list, `dash-products__empty` for its empty note),
+in-text link), `dash-cards` (two cards, one column at 900px), `dash-products*` (management list, `dash-products__empty` for its empty note),
 `dash-connect__note` (reason under a disabled button), `dash-feed*` (commission feed columns).
 Inside `pl-app`, `pl-setup` rows get a 16px gap (the landing keeps 6px).
 

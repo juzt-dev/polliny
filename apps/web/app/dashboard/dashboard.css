@@ -183,21 +183,6 @@
   gap: 16px;
 }
 
-/* Wallet and vault balances: three cells, not the landing's five. */
-.pl .pl-stats.dash-balances {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.pl .pl-stats.dash-balances > div {
-  border-bottom: 0;
-  border-right: 1px solid var(--hairline);
-  overflow-wrap: anywhere;
-}
-
-.pl .pl-stats.dash-balances > div:last-child {
-  border-right: 0;
-}
-
 /* Product rows: thumbnail, text block, switch. */
 .pl .dash-products {
   margin-top: 16px;
@@ -409,10 +394,6 @@
 }
 
 @media (max-width: 640px) {
-  /* Balances stack, with hairlines between them instead of beside them. */
-  .pl .pl-stats.dash-balances { grid-template-columns: minmax(0, 1fr); }
-  .pl .pl-stats.dash-balances > div { border-right: 0; border-bottom: 1px solid var(--hairline); }
-  .pl .pl-stats.dash-balances > div:last-child { border-bottom: 0; }
   /* Thumbnail and text share the first line; the switch takes its own line below. */
   .pl .dash-products li { grid-template-columns: 48px minmax(0, 1fr); }
   .pl .dash-products__offer { grid-column: 1 / -1; }

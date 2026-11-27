@@ -18,7 +18,7 @@ describe("design system tokens", () => {
     ["--fill-subtle", "#fcfcfc09"], ["--secondary-fill", "#ffffff14"],
     ["--secondary-fill-hover", "#ffffff24"], ["--pollen", "#f5b83d"],
     ["--pollen-soft", "#f5b83d38"], ["--pollen-text", "#f5b83d"], ["--on-pollen", "#000000"],
-    ["--positive", "#3dd68c"], ["--negative", "#e5484d"],
+    ["--positive", "#3dd68c"], ["--negative", "#ef5b5f"],
     ["--gutter", "80px"], ["--section-space", "96px"], ["--content-max", "1440px"],
   ])("defines %s as %s on :root", (name, value) => {
     expect(tokens).toMatch(new RegExp(`:root[^}]*${name}:\\s*${value};`, "s"));

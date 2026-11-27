@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { TxNotice, useTxRunner } from "@/components/TxNotice";
-import { Button, Field, SectionHead, Stat } from "@/components/ui";
+import { Button, Field, SectionHead } from "@/components/ui";
 import { VaultMeter } from "@/components/VaultMeter";
 import { shopTx } from "@/lib/client/chain";
 import { useShop } from "@/lib/client/shop";
@@ -47,7 +47,6 @@ export default function BudgetPage() {
 
   const walletUsdc = view.wallet ? BigInt(view.wallet.usdcUnits) : 0n;
   const free = BigInt(view.onchain.freeUnits);
-  const locked = BigInt(view.onchain.lockedUnits);
 
   return (
     <div className="pl-wrap">
@@ -57,11 +56,6 @@ export default function BudgetPage() {
         title="Budget"
         lead="Commissions are paid from USDC you deposit here. Locked USDC belongs to orders still in their hold window; only the free balance can be withdrawn."
       />
-      <dl className="pl-block pl-stats dash-balances">
-        <Stat label="In your wallet" value={usdc(walletUsdc)} unit="USDC" />
-        <Stat label="In the vault, free" value={usdc(free)} unit="USDC" />
-        <Stat label="In the vault, locked" value={usdc(locked)} unit="USDC" tone="pollen-text" />
-      </dl>
       <div className="pl-block">
         <VaultMeter view={view} />
       </div>
