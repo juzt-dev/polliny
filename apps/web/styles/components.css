@@ -608,7 +608,6 @@
 .pl .tile-img {
   aspect-ratio: 1 / 1;
   background: var(--fill-subtle);
-  /* Inherited from the legacy globals.css `.tile-img` today; kept here so the tiles survive its removal. */
   border-radius: 10px;
   border: 1px solid #d8dae6;
   overflow: hidden;
@@ -641,7 +640,6 @@
 
 .pl .tile-earn {
   color: var(--pollen-text);
-  /* Inherited from the legacy globals.css `.tile-earn` today. */
   font-weight: 600;
 }
 

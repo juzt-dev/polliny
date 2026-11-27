@@ -23,19 +23,20 @@ describe("design system tokens", () => {
     expect(tokens).toMatch(new RegExp(`:root[^}]*${name}:\\s*${value};`, "s"));
   });
 
-  it("legacy globals no longer define the shared token names", () => {
-    const legacy = read("app/globals.css");
-    for (const name of ["--ink", "--surface", "--pollen", "--line", "--muted", "--ground"]) {
-      expect(legacy).not.toMatch(new RegExp(`\\s${name}:`));
-    }
+  it("the legacy stylesheet is gone", () => {
+    expect(existsSync(new URL("../app/globals.css", import.meta.url))).toBe(false);
   });
 
-  it("layout loads legacy first, then tokens, base, components", () => {
+  it("layout imports only tokens, base, components, in that order", () => {
     const layout = read("app/layout.tsx");
-    const order = ["./globals.css", "@/styles/tokens.css", "@/styles/base.css", "@/styles/components.css"]
-      .map((s) => layout.indexOf(s));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const imports = [...layout.matchAll(/^import\s+"([^"]+\.css)";$/gm)].map((m) => m[1]);
+    expect(imports).toEqual(["@/styles/tokens.css", "@/styles/base.css", "@/styles/components.css"]);
+  });
+
+  it("layout drops the legacy fonts and puts pl on body", () => {
+    const layout = read("app/layout.tsx");
+    expect(layout).not.toMatch(/Bricolage_Grotesque|Public_Sans/);
+    expect(layout).toMatch(/<body className="pl">/);
   });
 });
 
@@ -73,6 +74,26 @@ describe("design system class coverage", () => {
     const used = usedTokens();
     expect(tsx.length).toBeGreaterThan(0);
     expect(used.has("pl-btn")).toBe(true);
+  });
+
+  it("uses no legacy class names", () => {
+    const legacy = new Set([
+      "wrap", "btn", "btn-quiet", "btn-small", "btn-pollen", "panel", "lede", "field", "form",
+      "form-row", "suffix-input", "notice", "notice-ok", "notice-error", "notice-pending", "stats",
+      "stat", "rows", "rows-head", "row", "badge", "vault", "topbar", "brand", "dash-nav",
+      "dash-main", "gate", "small", "checklist", "check", "check-done", "product-row",
+      "product-rows", "toggle", "hint", "balances", "empty", "ready", "hold-bar", "figure-label",
+      "figure-value",
+    ]);
+    const found: string[] = [];
+    for (const file of tsx) {
+      for (const match of read(file).matchAll(literal)) {
+        for (const token of match[2].split(/\s+/)) {
+          if (legacy.has(token)) found.push(`${token} (${file})`);
+        }
+      }
+    }
+    expect(found).toEqual([]);
   });
 
   it("defines every pl-* and t-* class used in markup", () => {

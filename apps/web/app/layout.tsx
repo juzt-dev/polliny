@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, JetBrains_Mono, Public_Sans } from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
-import "./globals.css";
 import "@/styles/tokens.css";
 import "@/styles/base.css";
 import "@/styles/components.css";
@@ -22,17 +21,6 @@ const neue = localFont({
   ],
 });
 
-const display = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
-  axes: ["wdth"],
-});
-
-const body = Public_Sans({
-  variable: "--font-public-sans",
-  subsets: ["latin"],
-});
-
 const code = JetBrains_Mono({
   variable: "--font-jetbrains",
   subsets: ["latin"],
@@ -46,8 +34,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${code.variable} ${neue.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={`${code.variable} ${neue.variable}`}>
+      <body className="pl">{children}</body>
     </html>
   );
 }
