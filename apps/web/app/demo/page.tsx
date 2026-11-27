@@ -10,7 +10,7 @@ import { LiveProvider, type LiveStatus } from "./DemoLive";
 import { exampleView } from "./example";
 import {
   ArrowRight,
-  Hex,
+  ArrowUpRight,
   Logo,
   IlBudget,
   IlHold,
@@ -142,6 +142,59 @@ const FAQ = [
     a: "Any MCP client. The setup above shows Claude Desktop; other clients use the same command.",
   },
 ];
+
+type FootItem = { label: string; href: string };
+
+const FOOT_COLS: { title: string; links: FootItem[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "Live ledger", href: "#ledger" },
+      { label: "How it works", href: "#how" },
+      { label: "Shop dashboard", href: "/dashboard" },
+      { label: "FAQ", href: "#faq" },
+    ],
+  },
+  {
+    title: "Developers",
+    links: [
+      { label: "Agent setup", href: "#developers" },
+      { label: "polliny-mcp on npm", href: "https://www.npmjs.com/package/polliny-mcp" },
+    ],
+  },
+  {
+    title: "Network",
+    links: [
+      { label: "Devnet faucet", href: "https://faucet.solana.com" },
+      { label: "Test USDC", href: "https://faucet.circle.com" },
+      { label: "Solana Explorer", href: "https://explorer.solana.com/?cluster=devnet" },
+    ],
+  },
+];
+
+/** A footer link: app routes go through Link, other sites open in a new tab with an arrow. */
+function FootLink({ label, href }: FootItem) {
+  if (href.startsWith("/")) {
+    return (
+      <Link href={href} className="pl-foot__link t-small">
+        {label}
+      </Link>
+    );
+  }
+  if (href.startsWith("http")) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className="pl-foot__link t-small">
+        {label}
+        <ArrowUpRight />
+      </a>
+    );
+  }
+  return (
+    <a href={href} className="pl-foot__link t-small">
+      {label}
+    </a>
+  );
+}
 
 function SectionHead({ id, n, name, children }: { id: string; n: string; name: string; children: React.ReactNode }) {
   return (
@@ -374,39 +427,49 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
               </SectionHead>
               <div className="pl-body pl-compare">
                 <table>
+                  <colgroup>
+                    <col className="pl-compare__col-label" />
+                    <col />
+                    <col />
+                  </colgroup>
                   <thead>
                     <tr>
-                      <th scope="col" style={{ width: "24%" }}>
-                        Feature
+                      <th scope="col" className="pl-compare__corner t-caption muted">
+                        Compared on
                       </th>
-                      <th scope="col" className="muted" style={{ width: "38%" }}>
-                        Classic affiliate program
+                      <th scope="col" className="pl-compare__old">
+                        <span className="t-small muted">Classic affiliate network</span>
                       </th>
-                      <th scope="col" style={{ width: "38%" }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                          <Hex size={12} />
-                          Polliny
+                      <th scope="col" className="pl-compare__us">
+                        <span className="pl-logo pl-logo--sm" role="img" aria-label="Polliny">
+                          <Logo />
                         </span>
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="t-body">
+                  <tbody>
                     {COMPARE.map((r) => (
                       <tr key={r.label}>
-                        <th scope="row">{r.label}</th>
-                        <td className="muted">
+                        <th scope="row" className="t-small">
+                          {r.label}
+                        </th>
+                        <td className="pl-compare__old t-body muted">
                           <span className="pl-compare__cell">
-                            <svg viewBox="0 0 16 16" aria-label="No">
-                              <path className="x" d="M4 4l8 8M12 4l-8 8" />
-                            </svg>
+                            <span className="pl-compare__chip pl-compare__chip--no">
+                              <svg viewBox="0 0 16 16" aria-label="No">
+                                <path d="M5 5l6 6M11 5l-6 6" />
+                              </svg>
+                            </span>
                             {r.old}
                           </span>
                         </td>
-                        <td>
+                        <td className="pl-compare__us t-body">
                           <span className="pl-compare__cell">
-                            <svg viewBox="0 0 16 16" aria-label="Yes">
-                              <path className="v" d="M3 8.5l3.2 3L13 4.5" />
-                            </svg>
+                            <span className="pl-compare__chip pl-compare__chip--yes">
+                              <svg viewBox="0 0 16 16" aria-label="Yes">
+                                <path d="M4 8.5l2.6 2.5L12 5.5" />
+                              </svg>
+                            </span>
                             {r.polliny}
                           </span>
                         </td>
@@ -501,51 +564,34 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
               <span className="pl-logo">
                 <Logo />
               </span>
-              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                <a href="#developers" className="t-body pl-foot__cta">
-                  Connect your agent
-                </a>
-                <span className="t-caption muted">© 2026 Polliny. Devnet demo, test USDC only.</span>
-              </div>
-            </div>
-            <div className="pl-foot__col">
-              <span className="t-small muted">Product</span>
-              <a href="#ledger" className="t-small">
-                Live demo
-              </a>
-              <Link href="/dashboard" className="t-small">
-                Shop dashboard
-              </Link>
-              <a href="#how" className="t-small">
-                How it works
+              <p className="t-small muted">The affiliate network where AI agents get paid per sale, in USDC.</p>
+              <a href="#developers" className="pl-btn pl-btn--secondary pl-btn--sm">
+                Connect your agent
               </a>
             </div>
-            <div className="pl-foot__col">
-              <span className="t-small muted">Developers</span>
-              <a href="https://www.npmjs.com/package/polliny-mcp" target="_blank" rel="noreferrer" className="t-small">
-                polliny-mcp on npm
-              </a>
-              <a href="#developers" className="t-small">
-                Agent setup
-              </a>
-              <ProgramLink />
-            </div>
-            <div className="pl-foot__col">
-              <span className="t-small muted">Network</span>
-              <a href="https://faucet.solana.com" target="_blank" rel="noreferrer" className="t-small">
-                Devnet faucet
-              </a>
-              <a href="https://faucet.circle.com" target="_blank" rel="noreferrer" className="t-small">
-                Test USDC
-              </a>
+            <div className="pl-foot__links">
+              {FOOT_COLS.map((col) => (
+                <nav key={col.title} className="pl-foot__col" aria-label={col.title}>
+                  <h3 className="t-caption muted">{col.title}</h3>
+                  <ul>
+                    {col.links.map((l) => (
+                      <li key={l.label}>
+                        <FootLink {...l} />
+                      </li>
+                    ))}
+                    {col.title === "Developers" && <ProgramLink />}
+                  </ul>
+                </nav>
+              ))}
             </div>
           </div>
           <div className="pl-foot__base">
+            <p className="t-caption muted">© 2026 Polliny. Affiliate links: the recommender may earn a commission.</p>
             <ChainAddresses />
-            <div className="t-caption muted">
-              <span>Affiliate link: the recommender may earn a commission.</span>
-              <span>Runs on Solana devnet with test USDC. No real money moves.</span>
-            </div>
+            <p className="pl-foot__net t-caption">
+              <span className="pl-livedot" aria-hidden />
+              Solana devnet. Test USDC only, no real money moves.
+            </p>
           </div>
         </footer>
       </div>

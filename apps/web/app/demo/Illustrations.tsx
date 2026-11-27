@@ -62,6 +62,15 @@ export function ArrowRight() {
   );
 }
 
+/** Marks a link that leaves the site. */
+export function ArrowUpRight() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 11l6-6M6 5h5v5" />
+    </svg>
+  );
+}
+
 /** 01: one agent sends one tagged link to a shop. */
 export function IlLink() {
   return (

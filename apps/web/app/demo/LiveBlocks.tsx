@@ -7,7 +7,7 @@ import { useNow } from "@/lib/client/useNow";
 import { clock, explorerAddress, holdWords, pct, shortAddr, usdc } from "@/lib/format";
 import type { CommissionView, ShopView } from "@/lib/views";
 import { useLive } from "./DemoLive";
-import { Hex } from "./Illustrations";
+import { ArrowUpRight, Hex } from "./Illustrations";
 
 const STATE_WORD: Record<CommissionView["status"], string> = {
   Locked: "locked",
@@ -384,11 +384,9 @@ export function Ledger() {
 /** Footer addresses, linked to Solana Explorer. */
 export function ChainAddresses() {
   const { view, status } = useLive();
-  if (!view || status === "example") {
-    return <div className="t-caption muted">Runs on Solana devnet with test USDC.</div>;
-  }
+  if (!view || status === "example") return null;
   return (
-    <div className="t-caption muted">
+    <div className="pl-foot__chain t-caption muted">
       <span>
         Program <Addr address={view.programId} />
       </span>
@@ -402,13 +400,16 @@ export function ChainAddresses() {
   );
 }
 
-/** "Program on Explorer" in the footer's developer column. */
+/** "Program on Explorer" in the footer's developer column, as a list item. */
 export function ProgramLink() {
   const { view, status } = useLive();
   if (!view || status === "example") return null;
   return (
-    <a className="t-small" href={explorerAddress(view.programId)} target="_blank" rel="noreferrer">
-      Program on Explorer
-    </a>
+    <li>
+      <a className="pl-foot__link t-small" href={explorerAddress(view.programId)} target="_blank" rel="noreferrer">
+        Program on Explorer
+        <ArrowUpRight />
+      </a>
+    </li>
   );
 }

@@ -1022,75 +1022,144 @@ body:has(.pl) {
 
 /* ---------- 04 Comparison ---------- */
 
-.pl-compare {
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  overflow-x: auto;
-}
-
+/*
+ * Flat like the rest of the page: hairline rows, one vertical rule before Polliny's column.
+ * Emphasis is colour only: the classic answers stay muted, Polliny's read in full ink with pollen marks.
+ */
 .pl-compare table {
   width: 100%;
-  min-width: 600px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
 }
 
-.pl-compare thead tr {
-  background: var(--surface);
-}
+.pl-compare__col-label { width: 22%; }
 
 .pl-compare th,
 .pl-compare td {
-  padding: 16px 24px;
-  vertical-align: top;
+  padding: 22px 28px;
+  vertical-align: middle;
+  font-weight: 450;
 }
 
 .pl-compare thead th {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 550;
-  letter-spacing: 0.14px;
+  padding-top: 28px;
+  padding-bottom: 22px;
 }
+
+.pl-compare__corner { padding-left: 0 !important; }
+.pl-compare tbody th { padding-left: 0; }
 
 .pl-compare tbody th,
 .pl-compare tbody td {
   border-top: 1px solid var(--hairline);
-  font-weight: 450;
 }
+
+.pl-compare tbody tr:last-child > * {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-compare .pl-compare__us {
+  border-left: 1px solid var(--hairline);
+}
+
+/* The lockup at table-header size: same proportions as the nav (mark = 2× cap height). */
+.pl-logo--sm { gap: 8px; }
+.pl-logo--sm .pl-mark { width: 19px; height: 22px; }
+.pl .pl-logo--sm .pl-wordmark { font-size: 16px; }
 
 .pl-compare__cell {
   display: flex;
+  align-items: center;
   gap: 12px;
 }
 
-.pl-compare__cell svg {
+.pl-compare__chip {
   flex: none;
-  width: 14px;
-  height: 14px;
-  margin-top: 5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
 }
 
-.pl-compare .x { fill: none; stroke: var(--negative); stroke-width: 1.6; stroke-linecap: round; }
-.pl-compare .v { fill: none; stroke: var(--positive); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pl-compare__chip svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pl-compare__chip--no { color: var(--ink-muted); }
+.pl-compare__chip--yes { color: var(--pollen); }
 
 /* ---------- 05 Developers ---------- */
 
+/* Setup steps on the left, the config card on the right, the five tools in one strip below. */
 .pl-dev {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
+  gap: 32px 64px;
   align-items: start;
 }
 
-.pl-dev__left {
+.pl .pl-setup {
+  counter-reset: pl-setup;
+  border-top: 1px solid var(--hairline);
+  min-width: 0;
+}
+
+.pl-setup li {
+  counter-increment: pl-setup;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  min-width: 0;
+  gap: 6px;
+  padding: 24px 0 24px 44px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-setup li::before {
+  content: counter(pl-setup, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 24px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--pollen-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pl .pl-setup h3 { font-weight: 450; }
+
+.pl-setup a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 4px;
+}
+
+.pl-cmd {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: var(--fill-subtle);
+  border: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink);
 }
 
 .pl-code {
   overflow: hidden;
+  min-width: 0;
 }
 
 .pl-code__bar {
@@ -1116,59 +1185,25 @@ body:has(.pl) {
 .pl-code .k { color: var(--ink); }
 .pl-code .s { color: var(--pollen-text); }
 
-.pl-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  counter-reset: pl-step;
-}
-
-.pl-steps li {
+/* Five cells split by hairlines (the 1px gaps show the hairline ground). */
+.pl .pl-tools {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 16px;
-  counter-increment: pl-step;
-}
-
-.pl-steps li::before {
-  content: counter(pl-step, decimal-leading-zero);
-  font-size: 14px;
-  line-height: 24px;
-  font-weight: 550;
-  color: var(--pollen-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.pl-steps code {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 16px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--fill-subtle);
-  border: 1px solid var(--hairline);
-  color: var(--ink);
-  word-break: break-all;
-}
-
-.pl-steps a {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.pl-tools {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--hairline);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 64px;
+  background: var(--hairline);
+  border-block: 1px solid var(--hairline);
 }
 
 .pl-tools > div {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--hairline);
+  gap: 8px;
+  padding: 24px 24px 28px;
+  background: var(--canvas);
 }
+
+.pl-tools > div:first-child { padding-left: 0; }
 
 /* ---------- 06 Why on chain ---------- */
 
@@ -1271,51 +1306,95 @@ body:has(.pl) {
   margin-top: 40px;
 }
 
+/* Brand on the left, the three link columns grouped on the right. */
 .pl-foot {
   border-top: 1px solid var(--hairline);
-  padding: 64px 0 48px;
-  display: grid;
-  grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
-  gap: 32px;
+  padding: 80px 0 96px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 56px 64px;
 }
 
 .pl-foot__brand {
+  flex: 1 1 240px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 40px;
-  min-height: 180px;
+  align-items: flex-start;
+  gap: 16px;
 }
 
-.pl-foot__cta {
-  align-self: flex-start;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--pollen);
+.pl .pl-foot__brand p {
+  max-width: 280px;
+}
+
+.pl-foot__brand .pl-btn {
+  margin-top: 16px;
+}
+
+.pl-foot__links {
+  display: grid;
+  grid-template-columns: repeat(3, 152px);
+  gap: 48px;
 }
 
 .pl-foot__col {
   display: flex;
   flex-direction: column;
+  gap: 16px;
+}
+
+.pl .pl-foot__col h3 {
+  font-weight: 550;
+}
+
+.pl .pl-foot__col ul {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
-.pl-foot__col > span {
-  margin-bottom: 4px;
+.pl .pl-foot__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-muted);
+  transition: color 0.15s ease;
+}
+
+.pl .pl-foot__link:hover {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.pl-foot__link svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
 }
 
 .pl-foot__base {
   border-top: 1px solid var(--hairline);
-  padding: 24px 0 32px;
+  padding: 24px 0 40px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 12px 32px;
 }
 
-.pl-foot__base > div {
+.pl-foot__chain {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
+}
+
+.pl .pl-foot__net {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
 }
 
 /* ---------- Responsive ---------- */
@@ -1348,12 +1427,34 @@ body:has(.pl) {
   .pl-feed { grid-template-columns: 104px minmax(0, 1fr) auto; }
   .pl-feed__detail,
   .pl-feed__links { grid-column: 2 / -1; justify-self: start; }
-  .pl-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pl-foot__brand { grid-column: 1 / -1; min-height: 0; }
+  .pl-foot { flex-direction: column; padding: 64px 0 72px; }
+  .pl-foot__brand { flex: none; }
+  .pl-foot__links { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; }
+  .pl .pl-tools { grid-template-columns: minmax(0, 1fr); margin-top: 48px; }
+  .pl-tools > div { gap: 4px; padding: 16px 0; }
 }
 
 @media (max-width: 640px) {
   .pl { --gutter: 16px; }
+  /* Comparison: each row becomes the label on top, then the two answers side by side. */
+  .pl-compare table,
+  .pl-compare thead,
+  .pl-compare tbody { display: block; }
+  .pl-compare colgroup,
+  .pl-compare__corner { display: none; }
+  .pl-compare tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pl-compare th,
+  .pl-compare td { padding: 12px 14px; }
+  .pl-compare tbody th { grid-column: 1 / -1; padding: 20px 0 4px; }
+  .pl-compare tr { gap: 0; }
+  .pl-compare tbody td,
+  .pl-compare tbody tr:last-child > td { border-top: 0; border-bottom: 0; padding-top: 4px; }
+  .pl-compare tbody tr:last-child > th { border-bottom: 0; }
+  .pl-compare tbody .pl-compare__old,
+  .pl-compare thead .pl-compare__old { padding-left: 0; }
+  .pl-compare__cell { align-items: flex-start; gap: 8px; }
+  .pl-compare__chip { margin-top: 2px; }
+  .pl .pl-compare td { font-size: 14px; line-height: 20px; }
   .pl-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pl-logos__cell { min-height: 88px; }
   .pl-logos__cell:nth-child(4) { border-left: 0; }
@@ -1370,4 +1471,7 @@ body:has(.pl) {
   .pl-shot--ledger { padding: 16px; }
   .pl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pl-side { padding: 24px; }
+  .pl-foot { padding: 48px 0 56px; gap: 48px; }
+  .pl-foot__links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; }
+  .pl-foot__base { flex-direction: column; align-items: flex-start; }
 }

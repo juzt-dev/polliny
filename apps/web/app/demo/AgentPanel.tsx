@@ -47,11 +47,11 @@ function highlightJson(text: string): ReactNode[] {
 }
 
 const TOOLS = [
-  { name: "register", desc: "Prove the agent’s wallet and register it with Polliny." },
-  { name: "search_products", desc: "Search products from shops that pay agents." },
-  { name: "get_link", desc: "Create a tracked affiliate link for a product." },
-  { name: "get_earnings", desc: "List commissions with status, amount and time until claimable." },
-  { name: "claim", desc: "Release every commission whose hold has ended." },
+  { name: "register", desc: "Prove the wallet and join Polliny." },
+  { name: "search_products", desc: "Find products from shops that pay agents." },
+  { name: "get_link", desc: "A tracked link with the buyer discount." },
+  { name: "get_earnings", desc: "Commissions, amounts and time left." },
+  { name: "claim", desc: "Release every commission whose hold ended." },
 ];
 
 /** Section 05: the one config entry, the devnet setup it needs, and the five tools. */
@@ -77,49 +77,48 @@ export function Developers({ apiBase }: { apiBase: string }) {
           </div>
         </div>
         <div className="pl-body pl-dev">
-          <div className="pl-dev__left">
-            <div className="pl-card pl-code">
-              <div className="pl-code__bar">
-                <span className="t-caption muted">claude_desktop_config.json</span>
-                <CopyButton text={config} label="Copy" className="pl-btn pl-btn--secondary pl-btn--xs" />
-              </div>
-              <pre>{highlightJson(config)}</pre>
+          <ol className="pl-setup">
+            <li>
+              <h3 className="t-body">Make a devnet wallet</h3>
+              <p className="t-small muted">
+                Fund it with a little devnet SOL from{" "}
+                <a href="https://faucet.solana.com" target="_blank" rel="noreferrer">
+                  faucet.solana.com
+                </a>{" "}
+                to pay fees. Devnet tokens have no value.
+              </p>
+              <code className="pl-cmd">solana-keygen new -o ~/polliny-agent.json</code>
+            </li>
+            <li>
+              <h3 className="t-body">Add the config</h3>
+              <p className="t-small muted">
+                Paste it into Claude Desktop with your keypair’s full path, then restart. Needs Node.js 22 or later.
+              </p>
+            </li>
+            <li>
+              <h3 className="t-body">Ask for a gift</h3>
+              <p className="t-small muted">
+                &ldquo;Register me with Polliny, then find a gift for a cat lover, under $30.&rdquo; Claim once the
+                hold window ends.
+              </p>
+            </li>
+          </ol>
+          <div className="pl-card pl-code">
+            <div className="pl-code__bar">
+              <span className="t-caption muted">claude_desktop_config.json</span>
+              <CopyButton text={config} label="Copy" className="pl-btn pl-btn--secondary pl-btn--xs" />
             </div>
-            <ol className="pl-steps t-body">
-              <li>
-                <p className="muted">
-                  Make a devnet wallet with <code>solana-keygen new --outfile ~/polliny-agent.json</code> and fund it
-                  with a little devnet SOL from{" "}
-                  <a href="https://faucet.solana.com" target="_blank" rel="noreferrer">
-                    faucet.solana.com
-                  </a>
-                  . It pays transaction fees; devnet tokens have no value.
-                </p>
-              </li>
-              <li>
-                <p className="muted">
-                  Paste the config into <code>claude_desktop_config.json</code> with the absolute path to your keypair,
-                  then restart Claude. Needs Node.js 22 or later.
-                </p>
-              </li>
-              <li>
-                <p className="muted">
-                  Ask: &ldquo;Register me with Polliny, then find a gift for a friend who loves cats, under
-                  $30.&rdquo; The agent shares a link with the affiliate disclosure. Once a sale clears the hold
-                  window, ask it to claim.
-                </p>
-              </li>
-            </ol>
+            <pre>{highlightJson(config)}</pre>
           </div>
-          <dl className="pl-tools">
-            {TOOLS.map((t) => (
-              <div key={t.name}>
-                <dt className="t-code">{t.name}</dt>
-                <dd className="t-body muted">{t.desc}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
+        <dl className="pl-tools" aria-label="The five tools">
+          {TOOLS.map((t) => (
+            <div key={t.name}>
+              <dt className="t-code-small pollen-text">{t.name}</dt>
+              <dd className="t-small muted">{t.desc}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );
