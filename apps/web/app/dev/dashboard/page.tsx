@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { type ComponentType, Suspense } from "react";
 import BudgetPage from "@/app/dashboard/budget/page";
 import CommissionsPage from "@/app/dashboard/commissions/page";
@@ -62,6 +63,7 @@ async function Preview({ searchParams }: { searchParams: SearchParams }) {
 
 /** The requested page and fixture, with timestamps relative to this request. */
 async function loadPreview(searchParams: SearchParams) {
+  await connection();
   const params = await searchParams;
   const pageKey = typeof params.page === "string" && Object.hasOwn(PAGES, params.page) ? params.page : "overview";
   const state = params.state === "new" ? "new" : "full";

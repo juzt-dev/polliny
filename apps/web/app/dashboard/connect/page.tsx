@@ -13,7 +13,7 @@ export default function ConnectPage() {
   const { view, refresh } = useShop();
   if (!view) return null;
   return (
-    <>
+    <div className="pl-wrap">
       <SectionHead
         id="connect-title"
         as="h1"
@@ -46,7 +46,7 @@ export default function ConnectPage() {
           />
         </li>
       </ol>
-    </>
+    </div>
   );
 }
 
