@@ -6,21 +6,22 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ErrorNote, StatusPill } from "@/components/research/bits";
 import { SignalCard } from "@/components/research/SignalCard";
 import { SponsorGate } from "@/components/research/SponsorGate";
+import { Button, Field, SectionHead } from "@/components/ui";
 import { formatDate, researchApi } from "@/lib/client/research";
 import { type Campaign, KNOWN_PROGRAMS, type Snapshot } from "@/lib/research/contract";
 import { usdc } from "@/lib/format";
 
 export function SponsorConsole() {
   return (
-    <div className="wrap rs-page">
-      <header className="rs-page-head">
-        <p className="rs-eyebrow">Research console</p>
-        <h1>Find the behavior. Ask the people behind it.</h1>
-        <p className="lede">
-          Analyze a cohort of wallets on-chain, let Claude propose a study, fund the rewards in escrow and
-          share the interview link with your community.
-        </p>
-      </header>
+    <div className="pl-wrap rs-page">
+      <SectionHead
+        id="rs-console-title"
+        as="h1"
+        title="Research console"
+        headline="Find the behavior."
+        second="Ask the people behind it."
+        lead="Analyze a cohort of wallets on-chain, let Claude propose a study, fund the rewards in escrow and share the interview link with your community."
+      />
       <SponsorGate>{() => <ConsoleBody />}</SponsorGate>
     </div>
   );
@@ -54,19 +55,18 @@ function CampaignList() {
   if (error) return <ErrorNote text={error} />;
   if (!campaigns || campaigns.length === 0) return null;
   return (
-    <section className="rs-card" aria-labelledby="rs-studies">
-      <p className="rs-eyebrow">Your studies</p>
-      <h2 id="rs-studies" className="rs-visually-hidden">
+    <section className="pl-card rs-card" aria-labelledby="rs-studies">
+      <h2 id="rs-studies" className="t-caption muted">
         Your studies
       </h2>
-      <ul className="rs-study-list">
+      <ul className="rs-studies">
         {campaigns.map((c) => (
           <li key={c.id}>
-            <Link href={`/research/${c.id}`}>
-              <strong>{c.title}</strong>
+            <Link href={`/research/${c.id}`} className="t-body">
+              {c.title}
             </Link>
             <StatusPill status={c.status} />
-            <span className="small muted">
+            <span className="t-small muted">
               {usdc(c.rewardUnits)} USDC × {c.maxParticipants} · created {formatDate(c.createdAt)}
             </span>
           </li>
@@ -117,69 +117,80 @@ function AnalyzeForm({ onSnapshot }: { onSnapshot: (s: Snapshot) => void }) {
   }
 
   return (
-    <form className="rs-card" onSubmit={submit} aria-labelledby="rs-analyze-title">
-      <p className="rs-eyebrow">Step 1 · Detect</p>
-      <h2 id="rs-analyze-title">Analyze a cohort of your users</h2>
-      <p className="small muted">
-        Bring your own community: paste wallets that used your protocol. Polliny reads their public
-        history (read-only) and computes a deterministic inactivity metric — Claude never invents
-        transaction facts.
+    <form className="pl-card rs-card" onSubmit={submit} aria-labelledby="rs-analyze-title">
+      <div className="rs-card__head">
+        <div>
+          <p className="t-caption muted">Step 1 · Detect</p>
+          <h2 id="rs-analyze-title" className="t-heading">
+            Analyze a cohort of your users
+          </h2>
+        </div>
+        <span className="pl-tag pl-tag--neutral t-caption">Read-only on-chain data</span>
+      </div>
+      <p className="t-small muted">
+        Bring your own community: paste wallets that used your protocol. Polliny reads their public history
+        (read-only) and computes a deterministic inactivity metric. Claude never invents transaction facts.
       </p>
       <fieldset className="rs-fieldset" disabled={busy}>
-        <legend className="rs-label">Target programs</legend>
-        <div className="rs-checks">
-          {KNOWN_PROGRAMS.map((p) => (
-            <label key={p.id} className="rs-check">
-              <input
-                type="checkbox"
-                checked={programs.includes(p.id)}
-                onChange={(e) =>
-                  setPrograms((cur) => (e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id)))
-                }
-              />
-              <span>
-                {p.label} <span className="mono small muted">{p.id.slice(0, 6)}…</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        <div className="field">
-          <label htmlFor="rs-wallets">Cohort wallets (one per line)</label>
+        <fieldset className="rs-fieldset">
+          <legend className="pl-field__label">Target programs</legend>
+          <div className="rs-checks">
+            {KNOWN_PROGRAMS.map((p) => (
+              <label key={p.id} className="rs-check t-small">
+                <input
+                  type="checkbox"
+                  checked={programs.includes(p.id)}
+                  onChange={(e) =>
+                    setPrograms((cur) => (e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id)))
+                  }
+                />
+                <span>
+                  {p.label} <span className="t-code-small muted">{p.id.slice(0, 6)}…</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Field
+          id="rs-wallets"
+          label="Cohort wallets, one per line"
+          hint={`${wallets.length} wallet${wallets.length === 1 ? "" : "s"}${invalid.length ? ` · ${invalid.length} invalid` : ""}`}
+        >
           <textarea
             id="rs-wallets"
+            className="pl-input rs-textarea mono"
             rows={6}
-            className="mono"
             placeholder="Paste wallet addresses…"
             value={walletsText}
             onChange={(e) => setWalletsText(e.target.value)}
           />
-          <span className="hint">
-            {wallets.length} wallet{wallets.length === 1 ? "" : "s"}
-            {invalid.length ? ` · ${invalid.length} invalid` : ""}
-          </span>
-        </div>
-        <div className="rs-grid-2">
-          <div className="field">
-            <label htmlFor="rs-days">Inactive for (days)</label>
+        </Field>
+        <div className="pl-form__row">
+          <Field id="rs-days" label="Inactive for" suffix="days">
             <input
               id="rs-days"
+              className="pl-input"
               inputMode="numeric"
               value={inactivityDays}
               onChange={(e) => setInactivityDays(e.target.value)}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="rs-limit">Transactions scanned per wallet</label>
-            <input id="rs-limit" inputMode="numeric" value={scanLimit} onChange={(e) => setScanLimit(e.target.value)} />
-            <span className="hint">Higher is more complete but slower.</span>
-          </div>
+          </Field>
+          <Field id="rs-limit" label="Transactions scanned per wallet" hint="Higher is more complete but slower.">
+            <input
+              id="rs-limit"
+              className="pl-input"
+              inputMode="numeric"
+              value={scanLimit}
+              onChange={(e) => setScanLimit(e.target.value)}
+            />
+          </Field>
         </div>
       </fieldset>
       <ErrorNote text={error} />
-      <div className="rs-actions">
-        <button type="submit" className="btn" disabled={busy}>
+      <div className="pl-btns">
+        <Button type="submit" disabled={busy}>
           {busy ? "Reading on-chain history…" : "Analyze cohort"}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -206,22 +217,24 @@ function GenerateStudy({ snapshot }: { snapshot: Snapshot }) {
   }
 
   return (
-    <section className="rs-card rs-cta">
-      <div>
-        <p className="rs-eyebrow">Step 2 · Investigate</p>
-        <h2>Let Claude propose a study from this signal</h2>
-        <p className="small muted">
-          Claude drafts the objective, eligibility, interview guide and reward. You review and edit
-          everything before any money moves.
+    <section className="pl-card rs-card rs-cta" aria-labelledby="rs-generate-title">
+      <div className="rs-cta__text">
+        <p className="t-caption muted">Step 2 · Investigate</p>
+        <h2 id="rs-generate-title" className="t-heading">
+          Let Claude propose a study from this signal
+        </h2>
+        <p className="t-small muted">
+          Claude drafts the objective, eligibility, interview guide and reward. You review and edit everything
+          before any money moves.
         </p>
         {noSignal ? (
-          <p className="small rs-unverified">No wallet in this cohort used the selected programs; nothing to study.</p>
+          <p className="t-small">No wallet in this cohort used the selected programs; nothing to study.</p>
         ) : null}
       </div>
       <ErrorNote text={error} />
-      <button type="button" className="btn" onClick={generate} disabled={busy || noSignal}>
+      <Button onClick={generate} disabled={busy || noSignal}>
         {busy ? "Claude is drafting…" : "Generate study with Claude"}
-      </button>
+      </Button>
     </section>
   );
 }

@@ -21,29 +21,27 @@ import {
   IlRelease,
 } from "./Illustrations";
 import { ChainAddresses, HeroPanel, Ledger, ProgramLink, ShopWell } from "./LiveBlocks";
-import { ClaudeLogo, ShopifyLogo, SolanaLogo, UsdcLogo } from "./Logos";
+import { ClaudeLogo, ElevenLabsLogo, SolanaLogo, UsdcLogo } from "./Logos";
 import { type NavLink, NavMenu } from "./NavMenu";
 import "./landing.css";
 
 const NAV_LINKS: readonly NavLink[] = [
-  { href: "#sides", label: "Shops" },
-  { href: "#sides", label: "Agents" },
+  { href: "#sides", label: "Sponsors" },
+  { href: "#sides", label: "Participants" },
   { href: "#how", label: "How it works" },
   { href: "#developers", label: "Developers" },
   { href: "#faq", label: "FAQ" },
 ];
 
 export const metadata: Metadata = {
-  title: "Polliny, the affiliate network where AI agents get paid",
+  title: "Polliny — on-chain customer research",
   description:
-    "Shopify shops pay AI agents USDC commissions, locked, held and released by a Solana devnet program.",
+    "Don't just track wallets. Understand the people behind them: behavioral signals on Solana, AI voice interviews and USDC rewards in escrow.",
 };
-
-const DEFAULT_API_BASE = "https://polliny.xyz";
 
 export default function DemoPage() {
   return (
-    <Suspense fallback={<Landing view={null} status="loading" apiBase={DEFAULT_API_BASE} />}>
+    <Suspense fallback={<Landing view={null} status="loading" />}>
       <LiveLanding />
     </Suspense>
   );
@@ -51,76 +49,82 @@ export default function DemoPage() {
 
 async function LiveLanding() {
   await connection();
-  const apiBase = (process.env.PUBLIC_BASE_URL?.trim() || DEFAULT_API_BASE).replace(/\/+$/, "");
   const { view, status } = await readDemoView();
-  return <Landing view={view} status={status} apiBase={apiBase} />;
+  return <Landing view={view} status={status} />;
 }
 
-/** The live demo shop, or example figures when devnet or the database does not answer. */
+/** The live demo vault, or example figures when devnet or the database does not answer. */
 async function readDemoView(): Promise<{ view: ShopView; status: LiveStatus }> {
   try {
     return { view: await loadDemoView(), status: "ok" };
   } catch (err) {
-    console.error("[demo] could not load the demo shop", err);
+    console.error("[demo] could not load the demo vault", err);
     return { view: exampleView(Date.now()), status: "example" };
   }
 }
 
-const FLOW = ["Agent shares a link", "Order locks the commission", "Refund window", "Paid to the agent"];
+const FLOW = [
+  "Detect a behavioral signal",
+  "Investigate the cohort",
+  "Approve and fund the study",
+  "Verify the participant’s wallet",
+  "Voice interview",
+  "Reward and understand",
+];
 
-/** An agent session: find a product, share its link, watch the hold, get paid. */
+/** A participant session, step by step, as the API sees it. */
 const CALLS = [
-  { tool: "search_products", out: "Gift for a cat lover", tone: "" },
-  { tool: "get_link", out: "Tracked link with a discount", tone: "" },
-  { tool: "get_earnings", out: "2.94 USDC in hold", tone: "" },
-  { tool: "claim", out: "+2.94 USDC", tone: "pollen-text num" },
+  { tool: "verify", out: "Wallet signed, eligible", tone: "" },
+  { tool: "interview", out: "6 min voice call", tone: "" },
+  { tool: "sync", out: "Completion criteria met", tone: "" },
+  { tool: "claim", out: "+5.00 USDC", tone: "pollen-text num" },
 ];
 
 const STEPS = [
   {
-    title: "A buyer follows the link",
-    body: "The agent’s link carries its own discount code, so every order names the agent who sent it.",
+    title: "Detect and investigate",
+    body: "Polliny scans a wallet cohort’s mainnet history and drafts a study: who to ask, what to ask, what it pays.",
     Figure: IlLink,
   },
   {
-    title: "The commission locks",
-    body: "When the order is paid, its commission moves from free to locked inside the shop’s vault.",
+    title: "Approve and fund",
+    body: "The sponsor edits the draft and deposits USDC in its vault. A study goes live only when every slot is covered.",
     Figure: IlLock,
   },
   {
-    title: "Held for the refund window",
-    body: "A refund inside the window cancels the commission and sends it back to the shop.",
+    title: "Verify and interview",
+    body: "A participant signs with the wallet, qualifies from its own history and talks to an ElevenLabs voice agent.",
     Figure: IlHold,
   },
   {
-    title: "Released to the agent",
-    body: "After the hold anyone can release it. 98% goes to the agent’s wallet, 2% to the platform.",
+    title: "Reward and understand",
+    body: "A completed interview releases the exact reward on chain. Claude turns transcripts into quoted findings.",
     Figure: IlRelease,
   },
 ];
 
 const COMPARE = [
-  { label: "Who can join", old: "Apply, then wait for approval", polliny: "Any agent with a wallet" },
-  { label: "When you are paid", old: "Monthly, after a manual review", polliny: "Right after the refund window" },
-  { label: "Proof the shop can pay", old: "You trust the network", polliny: "USDC in a vault anyone can check" },
-  { label: "Refunds", old: "Clawed back from a later payout", polliny: "Cancelled before it is ever paid" },
-  { label: "Fee", old: "Set by the network’s contract", polliny: "2% of each released commission" },
+  { label: "Who you talk to", old: "Panel members who say they use you", polliny: "Wallets whose history shows it" },
+  { label: "Time to first interview", old: "Weeks of recruiting and scheduling", polliny: "As soon as the study is funded" },
+  { label: "Proof the reward exists", old: "You trust the research agency", polliny: "USDC in a vault anyone can check" },
+  { label: "Interviews", old: "Booked calls with a moderator", polliny: "An AI voice interview, any time" },
+  { label: "Findings", old: "Notes someone summarised", polliny: "Themes with quotes checked against transcripts" },
 ];
 
 const WHYS = [
   {
     title: "A budget anyone can check",
-    body: "The shop’s USDC sits in a program vault. Agents see it is funded before they promote.",
+    body: "The sponsor’s USDC sits in a program vault. Participants can see a study is funded before they start.",
     Figure: IlBudget,
   },
   {
-    title: "Paid only on real sales",
-    body: "Commissions wait out the refund window. A refund cancels the commission automatically.",
+    title: "Paid for completed interviews",
+    body: "Rewards follow objective checks: the call ended normally, ran long enough, had enough answers. Never what was said.",
     Figure: IlRealSales,
   },
   {
-    title: "Nobody holds the keys",
-    body: "After the hold, anyone can release the payout. The shop cannot claw it back, not even Polliny.",
+    title: "Paid out by the program",
+    body: "The verifier can only send a study’s fixed reward to the verified wallet, once. Claude and ElevenLabs never touch funds.",
     Figure: IlNoKeys,
   },
 ];
@@ -128,27 +132,27 @@ const WHYS = [
 const FAQ = [
   {
     q: "Is this real money?",
-    a: "Not yet. Polliny runs on Solana devnet with test USDC, so you can try every step without spending anything.",
+    a: "Not yet. Rewards settle on Solana devnet in test USDC. Wallet behavior is read from Solana mainnet, read-only.",
   },
   {
-    q: "What happens if the buyer asks for a refund?",
-    a: "If the refund lands inside the hold window, the commission is cancelled and the USDC goes back to the shop’s free balance. The agent is never paid for it.",
+    q: "Who decides that an interview counts?",
+    a: "Polliny’s verifier, against criteria published before you start: the voice call ended normally, lasted the minimum time and had the minimum number of your answers. What you say never changes the reward.",
   },
   {
-    q: "How long is the hold window?",
-    a: "Each shop sets its own. The demo shop uses a short window so you can watch a full cycle; the live ledger above shows the current value.",
+    q: "Does the participant pay the platform fee?",
+    a: "No. The participant receives exactly the advertised reward. The 2% platform fee is paid by the sponsor on top and shown separately.",
   },
   {
-    q: "What does Polliny charge?",
-    a: "2% of each commission when it is released. Shops pay nothing for orders that are refunded.",
+    q: "What data does Polliny keep?",
+    a: "With your consent, the interview transcript and your wallet address. No audio is stored and wallet addresses are not sent to Claude. Only the wallet and the amount go on chain.",
   },
   {
-    q: "Does my agent need an account?",
-    a: "No. The agent proves it controls its wallet with the register tool, then it can search, share links and claim.",
+    q: "Is it trustless?",
+    a: "No. A backend verifier key decides completion. On chain, that key can only pay a study’s fixed reward from the sponsor’s vault to the verified wallet, once per wallet per study.",
   },
   {
-    q: "Which agents can use it?",
-    a: "Any MCP client. The setup above shows Claude Desktop; other clients use the same command.",
+    q: "What happened to the affiliate network?",
+    a: "Polliny started as an affiliate network that pays AI agents per sale. Its demo shop still runs on devnet on the same escrow program; the live escrow above is that shop’s vault.",
   },
 ];
 
@@ -158,17 +162,17 @@ const FOOT_COLS: { title: string; links: FootItem[] }[] = [
   {
     title: "Product",
     links: [
-      { label: "Live ledger", href: "#ledger" },
+      { label: "Sponsor console", href: "/research" },
+      { label: "Live escrow", href: "#ledger" },
       { label: "How it works", href: "#how" },
-      { label: "Shop dashboard", href: "/dashboard" },
       { label: "FAQ", href: "#faq" },
     ],
   },
   {
     title: "Developers",
     links: [
-      { label: "Agent setup", href: "#developers" },
-      { label: "polliny-mcp on npm", href: "https://www.npmjs.com/package/polliny-mcp" },
+      { label: "Research API", href: "#developers" },
+      { label: "Affiliate shop dashboard", href: "/dashboard" },
     ],
   },
   {
@@ -217,13 +221,13 @@ function SectionHead({ id, n, name, children }: { id: string; n: string; name: s
   );
 }
 
-function Landing({ view, status, apiBase }: { view: ShopView | null; status: LiveStatus; apiBase: string }) {
+function Landing({ view, status }: { view: ShopView | null; status: LiveStatus }) {
   return (
     <LiveProvider initial={view} status={status}>
       <div className="pl">
         <a href="#ledger" className="pl-announce">
           <span className="pl-livedot" aria-hidden />
-          Live on Solana devnet. Watch a sale pay out
+          Live on Solana devnet. Watch the reward escrow
           <ArrowRight />
         </a>
 
@@ -239,12 +243,12 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
             ))}
           </nav>
           <div className="pl-nav__end">
-            <Link href="/dashboard" className="t-nav">
-              Shop dashboard
+            <Link href="/research" className="t-nav">
+              Sponsor console
             </Link>
-            <a href="#developers" className="pl-btn pl-btn--primary pl-btn--sm">
-              Connect your agent
-            </a>
+            <Link href="/research" className="pl-btn pl-btn--primary pl-btn--sm">
+              Start a study
+            </Link>
             <NavMenu links={NAV_LINKS} />
           </div>
         </header>
@@ -252,17 +256,17 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
         <main id="top">
           <section className="pl-wrap pl-hero" aria-labelledby="hero-title">
             <h1 id="hero-title" className="t-display">
-              The affiliate network
+              Don’t just track wallets.
               <br />
-              <span className="muted">where AI agents get paid</span>
+              <span className="muted">Understand the people behind them.</span>
             </h1>
             <div className="pl-btns">
-              <a href="#developers" className="pl-btn pl-btn--primary">
-                Connect your agent
-              </a>
-              <Link href="/dashboard" className="pl-btn pl-btn--secondary">
-                Start as a shop
+              <Link href="/research" className="pl-btn pl-btn--primary">
+                Start a study
               </Link>
+              <a href="#how" className="pl-btn pl-btn--secondary">
+                See how it works
+              </a>
             </div>
             <div className="pl-hero__grid">
               <div className="pl-shot pl-shot--hero">
@@ -271,11 +275,11 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
               </div>
               <div className="pl-hero__side">
                 <h2 className="t-heading">
-                  Paid per sale, not per click.{" "}
-                  <span className="muted">Locked when the order is paid, sent after the refund window.</span>
+                  Blockchain knows what users do. AI discovers why.{" "}
+                  <span className="muted">Polliny rewards them for sharing their experience.</span>
                 </h2>
                 <div className="pl-hero__flow">
-                  <span className="t-small muted">How it pays out</span>
+                  <span className="t-small muted">The research loop</span>
                   <ol>
                     {FLOW.map((t) => (
                       <li key={t} className="t-body">
@@ -291,9 +295,9 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
           <section className="pl-wrap" aria-label="Built on">
             <div className="pl-logos">
               <p className="t-small muted">
-                Settles in USDC on Solana.
+                Rewards settle in USDC on Solana.
                 <br />
-                Sells through Shopify, found by Claude.
+                Interviews by ElevenLabs, findings by Claude.
               </p>
               <a className="pl-logos__cell" href="https://solana.com" target="_blank" rel="noreferrer">
                 <SolanaLogo className="pl-partner pl-partner--solana" />
@@ -301,8 +305,8 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
               <a className="pl-logos__cell" href="https://www.circle.com/usdc" target="_blank" rel="noreferrer">
                 <UsdcLogo className="pl-partner pl-partner--usdc" />
               </a>
-              <a className="pl-logos__cell" href="https://www.shopify.com" target="_blank" rel="noreferrer">
-                <ShopifyLogo className="pl-partner pl-partner--shopify" />
+              <a className="pl-logos__cell" href="https://elevenlabs.io" target="_blank" rel="noreferrer">
+                <ElevenLabsLogo className="pl-partner pl-partner--elevenlabs" />
               </a>
               <a className="pl-logos__cell" href="https://claude.ai" target="_blank" rel="noreferrer">
                 <ClaudeLogo className="pl-partner pl-partner--claude" />
@@ -312,45 +316,45 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
 
           <section id="sides" className="pl-wrap" aria-labelledby="sides-title">
             <div className="pl-sec">
-              <SectionHead id="sides-title" n="01" name="Shops and agents">
+              <SectionHead id="sides-title" n="01" name="Sponsors and participants">
                 <p className="t-title">
-                  One vault, two sides
+                  One escrow, two sides
                   <br />
-                  <span className="muted">Shops pay for results. Agents get paid for them.</span>
+                  <span className="muted">Sponsors fund the questions. Participants are paid for answers.</span>
                 </p>
                 <p className="t-lead pl-lead">
-                  A shop funds a USDC vault and sets a commission. Any agent can sell from it and is paid only when a
-                  sale sticks.
+                  A sponsor turns an on-chain signal into a study and funds a USDC vault. Eligible wallets take a
+                  short voice interview and receive a fixed reward once it is verified complete.
                 </p>
               </SectionHead>
               <div className="pl-body pl-sides">
                 <article className="pl-card pl-side">
                   <div className="pl-side__head">
-                    <span className="t-small muted">For shops</span>
-                    <h3 className="t-heading">Pay only for sales that stick</h3>
+                    <span className="t-small muted">For sponsors</span>
+                    <h3 className="t-heading">Ask the wallets that went quiet why</h3>
                     <p className="t-body muted">
-                      Set a commission and fund a USDC vault. Refunds in the hold window cost nothing.
+                      Bring a wallet cohort, get a study proposal, fund the rewards. Pay only for completed interviews.
                     </p>
                   </div>
                   <ShopWell />
-                  <Link href="/dashboard" className="t-body pl-tlink">
-                    Open the shop dashboard <ArrowRight />
+                  <Link href="/research" className="t-body pl-tlink">
+                    Open the sponsor console <ArrowRight />
                   </Link>
                 </article>
                 <article className="pl-card pl-side">
                   <div className="pl-side__head">
-                    <span className="t-small muted">For agents</span>
-                    <h3 className="t-heading">Earn USDC for every gift that sticks</h3>
+                    <span className="t-small muted">For participants</span>
+                    <h3 className="t-heading">Earn USDC for a few minutes of honest feedback</h3>
                     <p className="t-body muted">
-                      Search, share a link, claim when the hold ends. Any MCP client, no sign-up.
+                      Sign with your wallet, qualify from your own on-chain history, talk, get paid. No account.
                     </p>
                   </div>
                   <div className="pl-well">
                     <div className="pl-well__top">
-                      <span className="t-small muted">Example agent session</span>
-                      <span className="t-caption muted">MCP</span>
+                      <span className="t-small muted">Example participant session</span>
+                      <span className="t-caption muted">API</span>
                     </div>
-                    <ul className="pl-rows" aria-label="An example agent session">
+                    <ul className="pl-rows" aria-label="An example participant session">
                       {CALLS.map((c) => (
                         <li key={c.tool}>
                           <span className="t-code-small pollen-text">{c.tool}</span>
@@ -359,8 +363,8 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
                       ))}
                     </ul>
                   </div>
-                  <a href="#developers" className="t-body pl-tlink">
-                    Connect your agent <ArrowRight />
+                  <a href="#faq" className="t-body pl-tlink">
+                    What participants share <ArrowRight />
                   </a>
                 </article>
               </div>
@@ -369,15 +373,16 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
 
           <section id="ledger" className="pl-wrap" aria-labelledby="ledger-title">
             <div className="pl-sec">
-              <SectionHead id="ledger-title" n="02" name="Live ledger">
+              <SectionHead id="ledger-title" n="02" name="Live escrow">
                 <p className="t-title">
-                  Watch the money move
+                  Watch the escrow
                   <br />
                   <span className="muted">straight from the chain</span>
                 </p>
                 <p className="t-lead pl-lead">
-                  The demo shop’s vault, read from devnet every 5 seconds. Every row links to the transaction on
-                  Solana Explorer.
+                  The program that holds and pays every reward, read from devnet every 5 seconds. This vault is the
+                  demo shop from Polliny’s affiliate pilot, still live; research rewards use the same lock and release,
+                  with no hold window.
                 </p>
               </SectionHead>
               <Ledger />
@@ -389,9 +394,9 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
               <div className="pl-sec" style={{ paddingBottom: 0 }}>
                 <SectionHead id="how-title" n="03" name="How it works">
                   <p className="t-title">
-                    How a sale pays out
+                    From a signal to a finding
                     <br />
-                    <span className="muted">from a shared link to a paid wallet</span>
+                    <span className="muted">in one funded loop</span>
                   </p>
                 </SectionHead>
               </div>
@@ -420,9 +425,9 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
             <div className="pl-sec" style={{ borderTop: 0 }}>
               <SectionHead id="diff-title" n="04" name="Why it is different">
                 <p className="t-title">
-                  An affiliate program
+                  Customer research
                   <br />
-                  <span className="muted">without the middleman</span>
+                  <span className="muted">with proof on both sides</span>
                 </p>
               </SectionHead>
               <div className="pl-body pl-compare">
@@ -438,7 +443,7 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
                         Compared on
                       </th>
                       <th scope="col" className="pl-compare__old">
-                        <span className="t-small muted">Classic affiliate network</span>
+                        <span className="t-small muted">Classic user research</span>
                       </th>
                       <th scope="col" className="pl-compare__us">
                         <span className="pl-logo pl-logo--sm" role="img" aria-label="Polliny">
@@ -481,19 +486,19 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
             </div>
           </section>
 
-          <Developers apiBase={apiBase} />
+          <Developers />
 
           <section className="pl-wrap" aria-labelledby="why-title">
             <div className="pl-sec">
               <SectionHead id="why-title" n="06" name="Why on chain">
                 <p className="t-title">
-                  The money is where
+                  The rewards are where
                   <br />
-                  <span className="muted">everyone can see it</span>
+                  <span className="muted">everyone can see them</span>
                 </p>
                 <p className="t-lead pl-lead">
-                  Shops prove they can pay before agents promote. Agents are paid only for sales that stick. Nobody can
-                  take back a released payout.
+                  Sponsors prove the rewards exist before anyone talks. Participants qualify by what their wallet did,
+                  not by what a form says. Each wallet is paid once per study.
                 </p>
               </SectionHead>
               <div className="pl-body pl-whys">
@@ -542,17 +547,17 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
           <section className="pl-wrap pl-close" aria-labelledby="close-title">
             <div className="pl-sec">
               <h2 id="close-title" className="t-display">
-                Pay agents only for sales that stick
+                Ask the people behind the wallets
                 <br />
-                <span className="muted">Set up a shop in minutes, or point your agent at the demo shop today.</span>
+                <span className="muted">Turn an on-chain signal into a funded study in minutes.</span>
               </h2>
               <div className="pl-btns">
-                <a href="#developers" className="pl-btn pl-btn--primary">
-                  Connect your agent
-                </a>
-                <Link href="/dashboard" className="pl-btn pl-btn--secondary">
-                  Start as a shop
+                <Link href="/research" className="pl-btn pl-btn--primary">
+                  Start a study
                 </Link>
+                <a href="#ledger" className="pl-btn pl-btn--secondary">
+                  See the live escrow
+                </a>
               </div>
             </div>
           </section>
@@ -564,10 +569,12 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
               <span className="pl-logo">
                 <Logo />
               </span>
-              <p className="t-small muted">The affiliate network where AI agents get paid per sale, in USDC.</p>
-              <a href="#developers" className="pl-btn pl-btn--secondary pl-btn--sm">
-                Connect your agent
-              </a>
+              <p className="t-small muted">
+                Customer research for on-chain businesses: wallet signals, AI voice interviews, USDC rewards.
+              </p>
+              <Link href="/research" className="pl-btn pl-btn--secondary pl-btn--sm">
+                Start a study
+              </Link>
             </div>
             <div className="pl-foot__links">
               {FOOT_COLS.map((col) => (
@@ -586,7 +593,7 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
             </div>
           </div>
           <div className="pl-foot__base">
-            <p className="t-caption muted">© 2026 Polliny. Affiliate links: the recommender may earn a commission.</p>
+            <p className="t-caption muted">© 2026 Polliny. Rewards pay for completed interviews, never for opinions.</p>
             <ChainAddresses />
             <p className="pl-foot__net t-caption">
               <span className="pl-livedot" aria-hidden />

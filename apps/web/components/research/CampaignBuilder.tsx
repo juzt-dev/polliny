@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { ErrorNote, Figure, SourceChip, StatusPill } from "@/components/research/bits";
+import { Button, Field } from "@/components/ui";
 import { researchApi, unitsToUsd, usdToUnits } from "@/lib/client/research";
 import { type Campaign, MAX_PARTICIPANTS, MAX_REWARD_USD } from "@/lib/research/contract";
 import { pct, usdc } from "@/lib/format";
@@ -54,7 +55,7 @@ function intIn(value: string, min: number, max: number): number | null {
 export function CostSummary({ campaign }: { campaign: Campaign }) {
   const feeUnits = BigInt(campaign.grossBudgetUnits) - BigInt(campaign.budgetUnits);
   return (
-    <dl className="rs-figures rs-figures-tight">
+    <dl className="rs-stats">
       <Figure
         label="Participant rewards"
         value={`${usdc(campaign.budgetUnits)} USDC`}
@@ -63,7 +64,7 @@ export function CostSummary({ campaign }: { campaign: Campaign }) {
       <Figure
         label="Platform fee"
         value={`${usdc(feeUnits)} USDC`}
-        note={`${pct(campaign.feeBps)} on-chain fee, paid by the sponsor on top — never deducted from rewards`}
+        note={`${pct(campaign.feeBps)} on-chain fee, paid by the sponsor on top; never deducted from rewards`}
       />
       <Figure
         label="Vault must hold"
@@ -138,81 +139,85 @@ export function CampaignBuilder({
   }
 
   return (
-    <form className="rs-card rs-builder" onSubmit={save}>
-      <div className="rs-card-head">
+    <form className="pl-card rs-card" onSubmit={save} aria-labelledby="rs-builder-title">
+      <div className="rs-card__head">
         <div>
-          <p className="rs-eyebrow">Study proposal · drafted by Claude, edited by you</p>
-          <h2>{campaign.title}</h2>
+          <p className="t-caption muted">Study proposal · drafted by Claude, edited by you</p>
+          <h2 id="rs-builder-title" className="t-heading">
+            {campaign.title}
+          </h2>
         </div>
         <StatusPill status={campaign.status} />
       </div>
 
       {campaign.rationale ? (
         <div className="rs-rationale">
-          <p className="rs-eyebrow">Why this study (Claude&apos;s reasoning from the signal)</p>
-          <p>{campaign.rationale}</p>
+          <p className="t-caption muted">Why this study (Claude&apos;s reasoning from the signal)</p>
+          <p className="t-small">{campaign.rationale}</p>
         </div>
       ) : null}
 
       <fieldset disabled={!editable || saving} className="rs-fieldset">
-        <div className="field">
-          <label htmlFor="rs-title">Title</label>
-          <input id="rs-title" value={draft.title} onChange={(e) => set("title", e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="rs-objective">Objective</label>
+        <Field id="rs-title" label="Title">
+          <input id="rs-title" className="pl-input" value={draft.title} onChange={(e) => set("title", e.target.value)} />
+        </Field>
+        <Field id="rs-objective" label="Objective">
           <textarea
             id="rs-objective"
+            className="pl-input rs-textarea"
             rows={3}
             value={draft.objective}
             onChange={(e) => set("objective", e.target.value)}
           />
-        </div>
+        </Field>
 
-        <h3 className="rs-subhead">Eligibility (checked on-chain for every participant)</h3>
-        <p className="small muted">
-          {campaign.eligibility.programLabel} on {campaign.eligibility.network}
-          {" · "}
+        <h3 className="t-body rs-subhead">Eligibility, checked on-chain for every participant</h3>
+        <div className="rs-tags t-small muted">
+          <span>
+            {campaign.eligibility.programLabel} on {campaign.eligibility.network}
+          </span>
           <SourceChip kind="data" network={campaign.eligibility.network} />
-        </p>
-        <div className="rs-grid-2">
-          <div className="field">
-            <label htmlFor="rs-inactive">Inactive for at least (days)</label>
+        </div>
+        <div className="pl-form__row">
+          <Field id="rs-inactive" label="Inactive for at least" suffix="days">
             <input
               id="rs-inactive"
+              className="pl-input"
               inputMode="numeric"
               value={draft.minInactiveDays}
               onChange={(e) => set("minInactiveDays", e.target.value)}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="rs-interactions">Past interactions at least</label>
+          </Field>
+          <Field id="rs-interactions" label="Past interactions, at least">
             <input
               id="rs-interactions"
+              className="pl-input"
               inputMode="numeric"
               value={draft.minInteractions}
               onChange={(e) => set("minInteractions", e.target.value)}
             />
-          </div>
+          </Field>
         </div>
 
-        <h3 className="rs-subhead">Interview guide</h3>
-        <div className="field">
-          <label htmlFor="rs-opening">Opening question</label>
+        <h3 className="t-body rs-subhead">Interview guide</h3>
+        <Field
+          id="rs-opening"
+          label="Opening question"
+          hint="The interviewer adds the verified wallet context, e.g. how many days since the last interaction."
+        >
           <textarea
             id="rs-opening"
+            className="pl-input rs-textarea rs-textarea--short"
             rows={2}
             value={draft.openingQuestion}
             onChange={(e) => set("openingQuestion", e.target.value)}
           />
-          <span className="hint">
-            The interviewer adds the verified wallet context, e.g. how many days since the last interaction.
-          </span>
-        </div>
-        <ol className="rs-question-list">
+        </Field>
+        <ol className="rs-questions" aria-label="Questions">
           {draft.questions.map((q, i) => (
             <li key={i}>
               <textarea
+                className="pl-input rs-textarea rs-textarea--short"
                 aria-label={`Question ${i + 1}`}
                 rows={2}
                 value={q}
@@ -223,103 +228,108 @@ export function CampaignBuilder({
                   )
                 }
               />
-              <button
-                type="button"
-                className="btn btn-quiet btn-small"
+              <Button
+                variant="secondary"
+                size="xs"
                 onClick={() => set("questions", draft.questions.filter((_, j) => j !== i))}
                 disabled={draft.questions.length <= 1}
                 aria-label={`Remove question ${i + 1}`}
               >
                 Remove
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
-        <button
-          type="button"
-          className="btn btn-quiet btn-small"
-          onClick={() => set("questions", [...draft.questions, ""])}
-          disabled={draft.questions.length >= 8}
-        >
-          Add question
-        </button>
-        <div className="rs-grid-2">
-          <div className="field">
-            <label htmlFor="rs-followups">Follow-up rules (one per line)</label>
+        <div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => set("questions", [...draft.questions, ""])}
+            disabled={draft.questions.length >= 8}
+          >
+            Add question
+          </Button>
+        </div>
+        <div className="pl-form__row">
+          <Field id="rs-followups" label="Follow-up rules" hint="One per line.">
             <textarea
               id="rs-followups"
+              className="pl-input rs-textarea"
               rows={4}
               value={draft.followUpRules}
               onChange={(e) => set("followUpRules", e.target.value)}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="rs-avoid">The interviewer must avoid (one per line)</label>
-            <textarea id="rs-avoid" rows={4} value={draft.avoid} onChange={(e) => set("avoid", e.target.value)} />
-          </div>
+          </Field>
+          <Field id="rs-avoid" label="The interviewer must avoid" hint="One per line.">
+            <textarea
+              id="rs-avoid"
+              className="pl-input rs-textarea"
+              rows={4}
+              value={draft.avoid}
+              onChange={(e) => set("avoid", e.target.value)}
+            />
+          </Field>
         </div>
 
-        <h3 className="rs-subhead">Completion criteria (published to participants)</h3>
-        <div className="rs-grid-2">
-          <div className="field">
-            <label htmlFor="rs-duration">Minimum call length (seconds)</label>
+        <h3 className="t-body rs-subhead">Completion criteria, published to participants</h3>
+        <div className="pl-form__row">
+          <Field id="rs-duration" label="Minimum call length" suffix="seconds">
             <input
               id="rs-duration"
+              className="pl-input"
               inputMode="numeric"
               value={draft.minDurationSecs}
               onChange={(e) => set("minDurationSecs", e.target.value)}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="rs-turns">Minimum participant answers</label>
+          </Field>
+          <Field id="rs-turns" label="Minimum participant answers">
             <input
               id="rs-turns"
+              className="pl-input"
               inputMode="numeric"
               value={draft.minUserTurns}
               onChange={(e) => set("minUserTurns", e.target.value)}
             />
-          </div>
+          </Field>
         </div>
-        <p className="small muted">
-          Rewards never depend on sentiment, criticism or what the participant says.
-        </p>
+        <p className="t-small muted">Rewards never depend on sentiment, criticism or what the participant says.</p>
 
-        <h3 className="rs-subhead">Reward and budget</h3>
-        <div className="rs-grid-2">
-          <div className="field">
-            <label htmlFor="rs-reward">Reward per completed interview (USDC)</label>
+        <h3 className="t-body rs-subhead">Reward and budget</h3>
+        <div className="pl-form__row">
+          <Field id="rs-reward" label="Reward per completed interview" suffix="USDC">
             <input
               id="rs-reward"
+              className="pl-input"
               inputMode="decimal"
               value={draft.rewardUsd}
               onChange={(e) => set("rewardUsd", e.target.value)}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="rs-max">Participants</label>
+          </Field>
+          <Field id="rs-max" label="Participants">
             <input
               id="rs-max"
+              className="pl-input"
               inputMode="numeric"
               value={draft.maxParticipants}
               onChange={(e) => set("maxParticipants", e.target.value)}
             />
-          </div>
+          </Field>
         </div>
       </fieldset>
 
       <CostSummary campaign={campaign} />
-      <p className="small muted">Cost lines reflect the last saved version.</p>
+      <p className="t-caption muted">Cost lines reflect the last saved version.</p>
 
       <ErrorNote text={error} />
       {editable ? (
-        <div className="rs-actions">
-          <button type="submit" className="btn" disabled={saving}>
+        <div className="pl-btns">
+          <Button type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
-          </button>
-          {savedAt ? <span className="small muted">Saved</span> : null}
+          </Button>
+          {savedAt ? <span className="t-small muted">Saved</span> : null}
         </div>
       ) : (
-        <p className="small muted">Published studies are read-only.</p>
+        <p className="t-small muted">Published studies are read-only.</p>
       )}
     </form>
   );

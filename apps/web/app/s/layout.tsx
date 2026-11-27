@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ResearchShell } from "@/components/research/Shell";
-import "../research.css";
+import "../research/research.css";
 
 export const metadata: Metadata = {
   title: "Polliny study · paid interview",
@@ -9,9 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function StudyLayout({ children }: LayoutProps<"/s">) {
-  return (
-    <ResearchShell>
-      <main>{children}</main>
-    </ResearchShell>
-  );
+  return <ResearchShell>{children}</ResearchShell>;
 }

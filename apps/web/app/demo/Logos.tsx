@@ -47,6 +47,15 @@ export function ClaudeLogo({ className }: { className?: string }) {
   );
 }
 
+/** A plain text wordmark set in the site's own type, not the vendor's logo artwork. */
+export function ElevenLabsLogo({ className }: { className?: string }) {
+  return (
+    <span className={className} role="img" aria-label="ElevenLabs">
+      ElevenLabs
+    </span>
+  );
+}
+
 export function ShopifyLogo({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 -2 614 182" fill="currentColor" role="img" aria-label="Shopify">

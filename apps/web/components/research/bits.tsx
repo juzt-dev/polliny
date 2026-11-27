@@ -2,45 +2,52 @@
 
 import type { ReactNode } from "react";
 import { TxLink } from "@/components/Addr";
+import { Tag } from "@/components/ui";
 import type { RewardView } from "@/lib/research/contract";
 import { usdc } from "@/lib/format";
 
-/** A labeled figure in a stat strip. */
+/** One cell of an `rs-stats` band (any number of cells, wraps by width). */
 export function Figure({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return (
-    <div className="rs-figure">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-      {note ? <p className="rs-figure-note">{note}</p> : null}
+    <div>
+      <dt className="t-caption muted">{label}</dt>
+      <dd className="t-num-lg">{value}</dd>
+      {note ? <p className="t-caption muted rs-stat__note">{note}</p> : null}
     </div>
   );
 }
 
-/** Network provenance chip: behavioral data vs. rewards. */
+/** Network provenance: behavioral data is read-only; rewards are devnet test USDC. */
 export function SourceChip({ kind, network }: { kind: "data" | "rewards"; network: string }) {
-  return (
-    <span className={`rs-chip ${kind === "data" ? "rs-chip-data" : "rs-chip-rewards"}`}>
-      {kind === "data" ? `Read-only data · ${network}` : `Test USDC rewards · ${network}`}
-    </span>
+  return kind === "data" ? (
+    <Tag tone="neutral">Read-only data · {network}</Tag>
+  ) : (
+    <Tag>Test USDC rewards · {network}</Tag>
   );
 }
 
+/** States that read as done or healthy take the pollen tag; the rest stay neutral. */
+const POLLEN_STATES = new Set(["live", "paid", "completed", "allocated"]);
+
 export function StatusPill({ status }: { status: string }) {
-  return <span className={`rs-pill rs-pill-${status}`}>{status.replace("_", " ")}</span>;
+  const label = status.replace("_", " ");
+  return POLLEN_STATES.has(status) ? <Tag>{label}</Tag> : <Tag tone="neutral">{label}</Tag>;
 }
 
 /** Reward state with its devnet transactions. */
 export function RewardLine({ reward }: { reward: RewardView }) {
   return (
-    <div className="rs-reward-line">
+    <div className="rs-reward t-small">
       <StatusPill status={reward.status} />
-      <strong>{usdc(reward.amountUnits)} USDC</strong>
-      <span className="small muted">(devnet test token)</span>
-      {reward.lockTx ? (
-        <TxLink signature={reward.lockTx}>Allocation tx ↗</TxLink>
+      <span className="t-small-strong num">{usdc(reward.amountUnits)} USDC</span>
+      <span className="muted">devnet test token</span>
+      {reward.lockTx ? <TxLink signature={reward.lockTx}>Allocation tx</TxLink> : null}
+      {reward.releaseTx ? <TxLink signature={reward.releaseTx}>Payout tx</TxLink> : null}
+      {reward.error ? (
+        <p className="pl-notice pl-notice--error" role="alert">
+          {reward.error}
+        </p>
       ) : null}
-      {reward.releaseTx ? <TxLink signature={reward.releaseTx}>Payout tx ↗</TxLink> : null}
-      {reward.error ? <span className="rs-error-text">{reward.error}</span> : null}
     </div>
   );
 }
@@ -48,7 +55,7 @@ export function RewardLine({ reward }: { reward: RewardView }) {
 export function ErrorNote({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <p className="notice notice-error" role="alert">
+    <p className="pl-notice pl-notice--error" role="alert">
       {text}
     </p>
   );

@@ -8,6 +8,7 @@ import { ErrorNote, StatusPill } from "@/components/research/bits";
 import { InsightsView, LedgerView } from "@/components/research/ReportParts";
 import { SignalCard } from "@/components/research/SignalCard";
 import { SponsorGate } from "@/components/research/SponsorGate";
+import { Button } from "@/components/ui";
 import { formatDate, researchApi } from "@/lib/client/research";
 import type { WalletState } from "@/lib/client/wallet";
 import type { Campaign, Report } from "@/lib/research/contract";
@@ -16,9 +17,11 @@ const POLL_MS = 5_000;
 
 export function CampaignView({ id }: { id: string }) {
   return (
-    <div className="wrap rs-page">
-      <p className="small">
-        <Link href="/research">← All studies</Link>
+    <div className="pl-wrap rs-page">
+      <p className="t-small">
+        <Link href="/research" className="rs-back">
+          ← All studies
+        </Link>
       </p>
       <SponsorGate>{({ wallet }) => <CampaignBody id={id} wallet={wallet} />}</SponsorGate>
     </div>
@@ -62,7 +65,7 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
   }, [live, load]);
 
   if (!report) {
-    return error ? <ErrorNote text={error} /> : <p className="muted">Loading study…</p>;
+    return error ? <ErrorNote text={error} /> : <p className="t-body muted">Loading study…</p>;
   }
 
   const { campaign } = report;
@@ -82,13 +85,20 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
 
   return (
     <>
-      <header className="rs-page-head">
-        <p className="rs-eyebrow">
-          Study · <StatusPill status={campaign.status} />
-          {campaign.publishedAt ? <span className="muted"> · published {formatDate(campaign.publishedAt)}</span> : null}
-        </p>
-        <h1>{campaign.title}</h1>
-        <p className="lede">{campaign.objective}</p>
+      <header className="pl-head">
+        <div className="rs-page-title">
+          <p className="t-caption muted">
+            Study
+            {campaign.publishedAt ? ` · published ${formatDate(campaign.publishedAt)}` : ""}
+          </p>
+          <h1 className="t-title">{campaign.title}</h1>
+          <div className="rs-tags">
+            <StatusPill status={campaign.status} />
+          </div>
+        </div>
+        <div className="pl-head__r">
+          <p className="t-lead pl-lead">{campaign.objective}</p>
+        </div>
       </header>
       <ErrorNote text={error} />
 
@@ -107,29 +117,26 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
         </>
       ) : (
         <>
-          <section className="rs-card">
+          <section className="pl-card rs-card" aria-label="Share and budget">
             <ShareLink campaignId={campaign.id} />
             <CostSummary campaign={campaign} />
           </section>
           <LedgerView ledger={report.ledger} />
-          <section className="rs-card rs-cta">
-            <div>
-              <p className="rs-eyebrow">Understand</p>
-              <h2>Turn transcripts into evidence-backed findings</h2>
-              <p className="small muted">
-                Claude reads only completed transcripts. Every quote is checked against the stored
-                transcript; unmatched quotes are flagged, never silently kept.
+          <section className="pl-card rs-card rs-cta" aria-labelledby="rs-understand-title">
+            <div className="rs-cta__text">
+              <p className="t-caption muted">Understand</p>
+              <h2 id="rs-understand-title" className="t-heading">
+                Turn transcripts into evidence-backed findings
+              </h2>
+              <p className="t-small muted">
+                Claude reads only completed transcripts. Every quote is checked against the stored transcript;
+                unmatched quotes are flagged, never silently kept.
               </p>
             </div>
             <ErrorNote text={regenError} />
-            <button
-              type="button"
-              className="btn"
-              onClick={regenerate}
-              disabled={regenerating || report.ledger.completedSessions === 0}
-            >
+            <Button onClick={regenerate} disabled={regenerating || report.ledger.completedSessions === 0}>
               {regenerating ? "Analyzing…" : report.insights ? "Regenerate insights" : "Generate insights"}
-            </button>
+            </Button>
           </section>
           {report.insights ? <InsightsView insights={report.insights} /> : null}
           {report.snapshot ? <SignalCard snapshot={report.snapshot} /> : null}
@@ -143,20 +150,21 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
 function GuideSummary({ campaign }: { campaign: Campaign }) {
   const g = campaign.interviewGuide;
   return (
-    <details className="rs-card rs-details">
+    <details className="pl-card rs-card rs-details">
       <summary>Published interview guide and rules</summary>
-      <p>
-        <strong>Opening:</strong> {g.openingQuestion}
+      <p className="t-small">
+        <span className="muted">Opening: </span>
+        {g.openingQuestion}
       </p>
-      <ol className="rs-bullets">
+      <ol className="rs-list t-small">
         {g.questions.map((q) => (
           <li key={q}>{q}</li>
         ))}
       </ol>
-      <p className="small muted">
+      <p className="t-small muted">
         Eligible: {campaign.eligibility.programLabel} on {campaign.eligibility.network}, at least{" "}
-        {campaign.eligibility.minInteractions} interaction(s), last one {campaign.eligibility.minInactiveDays}+
-        days ago. Complete: call of {campaign.completion.minDurationSecs}s+ with{" "}
+        {campaign.eligibility.minInteractions} interaction(s), last one {campaign.eligibility.minInactiveDays}+ days
+        ago. Complete: a call of {campaign.completion.minDurationSecs}s or more with{" "}
         {campaign.completion.minUserTurns}+ answers.
       </p>
     </details>

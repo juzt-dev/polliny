@@ -2,21 +2,24 @@
 
 import { TxLink } from "@/components/Addr";
 import { Figure, SourceChip, StatusPill } from "@/components/research/bits";
+import { Tag } from "@/components/ui";
 import { formatDate } from "@/lib/client/research";
 import type { Insights, Report, Theme } from "@/lib/research/contract";
 import { shortAddr, usdc } from "@/lib/format";
 
 export function LedgerView({ ledger }: { ledger: Report["ledger"] }) {
   return (
-    <section className="rs-card" aria-labelledby="rs-ledger-title">
-      <div className="rs-card-head">
+    <section className="pl-card rs-card" aria-labelledby="rs-ledger-title">
+      <div className="rs-card__head">
         <div>
-          <p className="rs-eyebrow">Rewards ledger</p>
-          <h2 id="rs-ledger-title">Funded, reserved and paid</h2>
+          <p className="t-caption muted">Rewards ledger</p>
+          <h2 id="rs-ledger-title" className="t-heading">
+            Funded, reserved and paid
+          </h2>
         </div>
         <SourceChip kind="rewards" network="devnet" />
       </div>
-      <dl className="rs-figures">
+      <dl className="rs-stats">
         <Figure label="Vault free" value={ledger.vaultFreeUnits === null ? "—" : `${usdc(ledger.vaultFreeUnits)} USDC`} />
         <Figure
           label="Vault allocated"
@@ -28,7 +31,7 @@ export function LedgerView({ ledger }: { ledger: Report["ledger"] }) {
         <Figure label="Platform fees" value={`${usdc(ledger.feeUnits)} USDC`} />
       </dl>
       {ledger.rows.length === 0 ? (
-        <p className="muted">No rewards yet.</p>
+        <p className="t-small muted">No rewards yet.</p>
       ) : (
         <div className="rs-table-scroll">
           <table className="rs-table">
@@ -44,20 +47,22 @@ export function LedgerView({ ledger }: { ledger: Report["ledger"] }) {
             <tbody>
               {ledger.rows.map((row) => (
                 <tr key={`${row.wallet}-${row.createdAt}`}>
-                  <td className="mono" title={row.wallet}>
+                  <td className="t-code-small" title={row.wallet}>
                     {shortAddr(row.wallet)}
                   </td>
                   <td>
                     <StatusPill status={row.status} />
-                    {row.error ? <div className="rs-error-text small">{row.error}</div> : null}
+                    {row.error ? <div className="t-caption muted">{row.error}</div> : null}
                   </td>
-                  <td>{usdc(row.amountUnits)} USDC</td>
-                  <td className="rs-tx-cell">
-                    {row.lockTx ? <TxLink signature={row.lockTx}>allocate ↗</TxLink> : null}
-                    {row.releaseTx ? <TxLink signature={row.releaseTx}>payout ↗</TxLink> : null}
-                    {!row.lockTx && !row.releaseTx ? "—" : null}
+                  <td className="num">{usdc(row.amountUnits)} USDC</td>
+                  <td>
+                    <span className="rs-txs">
+                      {row.lockTx ? <TxLink signature={row.lockTx}>allocate</TxLink> : null}
+                      {row.releaseTx ? <TxLink signature={row.releaseTx}>payout</TxLink> : null}
+                      {!row.lockTx && !row.releaseTx ? <span className="muted">—</span> : null}
+                    </span>
                   </td>
-                  <td>{formatDate(row.createdAt)}</td>
+                  <td className="muted">{formatDate(row.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -72,26 +77,24 @@ function ThemeCard({ theme }: { theme: Theme }) {
   const unverified = theme.evidence.filter((e) => !e.verified).length;
   return (
     <article className="rs-theme">
-      <header>
-        <span className={`rs-kind rs-kind-${theme.kind}`}>
-          {theme.kind === "self_reported" ? "Self-reported" : "Hypothesis"}
-        </span>
-        <h4>{theme.title}</h4>
-        <span className="small muted">
+      <div className="rs-theme__head">
+        {theme.kind === "self_reported" ? <Tag>Self-reported</Tag> : <Tag tone="neutral">Hypothesis</Tag>}
+        <h4 className="t-body">{theme.title}</h4>
+        <span className="t-caption muted">
           {theme.participantCount} participant{theme.participantCount === 1 ? "" : "s"} with verified quotes
         </span>
-      </header>
-      <p>{theme.description}</p>
+      </div>
+      <p className="t-small muted">{theme.description}</p>
       {theme.evidence.length > 0 ? (
         <ul className="rs-quotes">
           {theme.evidence.map((e, i) => (
-            <li key={i} className={e.verified ? "rs-quote" : "rs-quote rs-quote-unverified"}>
-              <blockquote>“{e.quote}”</blockquote>
-              <span className="small">
+            <li key={i} className={e.verified ? "rs-quote" : "rs-quote rs-quote--unverified"}>
+              <blockquote className="t-small">“{e.quote}”</blockquote>
+              <span className="t-caption">
                 {e.verified ? (
-                  <span className="rs-verified">✓ Found verbatim in transcript</span>
+                  <span className="pollen-text">✓ Found verbatim in transcript</span>
                 ) : (
-                  <span className="rs-unverified">⚠ Not found in transcript — do not rely on it</span>
+                  <span className="muted">⚠ Not found in any transcript, do not rely on it</span>
                 )}{" "}
                 <span className="muted mono">session {e.sessionId.slice(0, 8)}</span>
               </span>
@@ -100,7 +103,7 @@ function ThemeCard({ theme }: { theme: Theme }) {
         </ul>
       ) : null}
       {unverified > 0 ? (
-        <p className="small rs-unverified">{unverified} quote(s) could not be matched to a transcript.</p>
+        <p className="t-caption muted">{unverified} quote(s) could not be matched to a transcript.</p>
       ) : null}
     </article>
   );
@@ -110,64 +113,76 @@ export function InsightsView({ insights }: { insights: Insights }) {
   const reported = insights.themes.filter((t) => t.kind === "self_reported");
   const hypotheses = insights.themes.filter((t) => t.kind === "hypothesis");
   return (
-    <section className="rs-card rs-insights" aria-labelledby="rs-insights-title">
-      <div className="rs-card-head">
+    <section className="pl-card rs-card" aria-labelledby="rs-insights-title">
+      <div className="rs-card__head">
         <div>
-          <p className="rs-eyebrow">Research findings · analyzed by Claude</p>
-          <h2 id="rs-insights-title">What participants told us</h2>
+          <p className="t-caption muted">Research findings · analyzed by Claude</p>
+          <h2 id="rs-insights-title" className="t-heading">
+            What participants told us
+          </h2>
         </div>
-        <span className="small muted">
+        <span className="t-caption muted">
           {insights.transcriptCount} transcript{insights.transcriptCount === 1 ? "" : "s"} ·{" "}
           {formatDate(insights.generatedAt)} · <span className="mono">{insights.model}</span>
         </span>
       </div>
-      <p className="rs-summary">{insights.summary}</p>
+      <p className="t-lead">{insights.summary}</p>
 
-      <div className="rs-evidence-cols">
-        <div>
-          <h3 className="rs-subhead">Observed on-chain facts</h3>
-          {insights.observedFacts.length ? (
-            <ul className="rs-bullets">
-              {insights.observedFacts.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted small">None listed.</p>
-          )}
-        </div>
+      <div>
+        <h3 className="t-body rs-subhead">Observed on-chain facts</h3>
+        {insights.observedFacts.length ? (
+          <ul className="rs-list t-small">
+            {insights.observedFacts.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="t-small muted">None listed.</p>
+        )}
       </div>
 
-      <h3 className="rs-subhead">Self-reported reasons</h3>
-      {reported.length ? reported.map((t) => <ThemeCard key={t.title} theme={t} />) : <p className="muted small">None yet.</p>}
+      <div>
+        <h3 className="t-body rs-subhead">Self-reported reasons</h3>
+        {reported.length ? (
+          reported.map((t) => <ThemeCard key={t.title} theme={t} />)
+        ) : (
+          <p className="t-small muted">None yet.</p>
+        )}
+      </div>
 
-      <h3 className="rs-subhead">Hypotheses (need validation)</h3>
-      {hypotheses.length ? (
-        hypotheses.map((t) => <ThemeCard key={t.title} theme={t} />)
-      ) : (
-        <p className="muted small">None.</p>
-      )}
+      <div>
+        <h3 className="t-body rs-subhead">Hypotheses, need validation</h3>
+        {hypotheses.length ? (
+          hypotheses.map((t) => <ThemeCard key={t.title} theme={t} />)
+        ) : (
+          <p className="t-small muted">None.</p>
+        )}
+      </div>
 
-      <h3 className="rs-subhead">Recommendations</h3>
-      {insights.recommendations.length ? (
-        <ol className="rs-bullets rs-recs">
-          {insights.recommendations.map((r) => (
-            <li key={r.text}>
-              {r.text}
-              {r.themeTitles.length ? <span className="small muted"> — from: {r.themeTitles.join(", ")}</span> : null}
-            </li>
+      <div>
+        <h3 className="t-body rs-subhead">Recommendations</h3>
+        {insights.recommendations.length ? (
+          <ol className="rs-list t-small">
+            {insights.recommendations.map((r) => (
+              <li key={r.text}>
+                {r.text}
+                {r.themeTitles.length ? <span className="muted"> (from: {r.themeTitles.join(", ")})</span> : null}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="t-small muted">None.</p>
+        )}
+      </div>
+
+      <div>
+        <h3 className="t-body rs-subhead">Limitations</h3>
+        <ul className="rs-list t-small">
+          {insights.limitations.map((l) => (
+            <li key={l}>{l}</li>
           ))}
-        </ol>
-      ) : (
-        <p className="muted small">None.</p>
-      )}
-
-      <h3 className="rs-subhead">Limitations</h3>
-      <ul className="rs-bullets">
-        {insights.limitations.map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
+        </ul>
+      </div>
     </section>
   );
 }

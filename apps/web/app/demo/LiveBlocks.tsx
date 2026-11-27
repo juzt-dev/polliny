@@ -27,8 +27,8 @@ function LiveMessage() {
   return (
     <p className="pl-panel__msg t-body">
       {status === "loading"
-        ? "Reading the shop vault from devnet…"
-        : "The demo shop is unreachable right now. Devnet or the database did not answer; retrying every 5 seconds."}
+        ? "Reading the escrow vault from devnet…"
+        : "The demo vault is unreachable right now. Devnet or the database did not answer; retrying every 5 seconds."}
     </p>
   );
 }
@@ -53,7 +53,7 @@ function nextRelease(commissions: CommissionView[], now: number | null): number 
 function Chart({ commissions }: { commissions: CommissionView[] }) {
   const ordered = [...commissions].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (ordered.length < 2) {
-    return <p className="t-caption muted">The chart fills in after the second agent sale.</p>;
+    return <p className="t-caption muted">The chart fills in after the second allocation.</p>;
   }
   const series = ordered.reduce<{ released: bigint; locked: bigint }[]>((acc, c) => {
     const prev = acc[acc.length - 1] ?? { released: 0n, locked: 0n };
@@ -126,13 +126,13 @@ function HeroBody({ view, now }: { view: ShopView; now: number | null }) {
       <div className="pl-panel__col">
         <div className="pl-split">
           <div className="pl-stat">
-            <span className="pl-stat__label">Agent orders</span>
+            <span className="pl-stat__label">Allocations</span>
             <span key={chain?.ordersLocked} className="t-num-lg pl-tick">
               {chain ? chain.ordersLocked : view.commissions.length}
             </span>
           </div>
           <div className="pl-stat">
-            <span className="pl-stat__label">Paid to agents, USDC</span>
+            <span className="pl-stat__label">Paid out, USDC</span>
             <span key={chain?.amountReleasedUnits} className="t-num-lg pl-tick">
               {chain ? usdc(chain.amountReleasedUnits) : "—"}
             </span>
@@ -146,7 +146,7 @@ function HeroBody({ view, now }: { view: ShopView; now: number | null }) {
               <span className={statusTone(c.status)}>{usdc(c.amountUnits)}</span>
             </li>
           ))}
-          {view.commissions.length === 0 && <li className="t-small muted">No agent sales yet.</li>}
+          {view.commissions.length === 0 && <li className="t-small muted">No payouts yet.</li>}
         </ul>
         <div className="pl-next">
           <span>Next release</span>
@@ -195,14 +195,14 @@ export function ShopWell() {
   const total = free + locked;
   const freeGrow = total > 0n ? Number((free * 1000n) / total) : 0;
   const rows = [
-    { key: "free", label: "Free for new sales", value: chain ? usdc(free) : "—", tone: "" },
-    { key: "locked", label: "Locked in the hold window", value: chain ? usdc(locked) : "—", tone: "pollen-text" },
-    { key: "rate", label: "Commission per sale", value: chain ? pct(chain.commissionBps) : "—", tone: "" },
+    { key: "free", label: "Free, not yet allocated", value: chain ? usdc(free) : "—", tone: "" },
+    { key: "locked", label: "Allocated, not yet released", value: chain ? usdc(locked) : "—", tone: "pollen-text" },
+    { key: "rate", label: "Demo shop commission rate", value: chain ? pct(chain.commissionBps) : "—", tone: "" },
   ];
   return (
     <div className="pl-well">
       <div className="pl-well__top">
-        <span className="t-small muted">{status === "example" ? "Example vault" : "Demo shop vault"}</span>
+        <span className="t-small muted">{status === "example" ? "Example vault" : "Live demo vault"}</span>
         <span className="t-body num">{chain ? `${usdc(total)} USDC` : "Reading devnet…"}</span>
       </div>
       <div
@@ -273,7 +273,7 @@ export function Ledger() {
             <LiveMessage />
           ) : commissions.length === 0 ? (
             <p className="pl-feed__empty t-body">
-              No agent sales yet. Connect an agent below and ask it for a gift idea.
+              No payouts from this vault yet.
             </p>
           ) : (
             <ul>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { TxNotice, useTxRunner } from "@/components/TxNotice";
 import { ErrorNote, Figure, SourceChip } from "@/components/research/bits";
+import { Button } from "@/components/ui";
 import { shopTx } from "@/lib/client/chain";
 import { researchApi, unitsToUsd, useHydrated } from "@/lib/client/research";
 import type { WalletState } from "@/lib/client/wallet";
@@ -55,9 +56,9 @@ export function FundingPanel({
 
   if (!funding) {
     return (
-      <section className="rs-card">
-        <p className="rs-eyebrow">Fund and publish</p>
-        {loadError ? <ErrorNote text={loadError} /> : <p className="muted">Reading the vault on devnet…</p>}
+      <section className="pl-card rs-card">
+        <p className="t-caption muted">Fund and publish</p>
+        {loadError ? <ErrorNote text={loadError} /> : <p className="t-small muted">Reading the vault on devnet…</p>}
       </section>
     );
   }
@@ -81,20 +82,22 @@ export function FundingPanel({
   }
 
   return (
-    <section className="rs-card" aria-labelledby="rs-funding-title">
-      <div className="rs-card-head">
+    <section className="pl-card rs-card" aria-labelledby="rs-funding-title">
+      <div className="rs-card__head">
         <div>
-          <p className="rs-eyebrow">Fund and publish</p>
-          <h2 id="rs-funding-title">Escrow the reward budget on Solana</h2>
+          <p className="t-caption muted">Fund and publish</p>
+          <h2 id="rs-funding-title" className="t-heading">
+            Escrow the reward budget on Solana
+          </h2>
         </div>
         <SourceChip kind="rewards" network="devnet" />
       </div>
-      <p className="small muted">
-        You sign each transaction. Polliny&apos;s verifier can only allocate the published reward to a
-        wallet that completed the interview; it cannot move funds anywhere else.
+      <p className="t-small muted">
+        You sign each transaction. Polliny&apos;s verifier can only allocate the published reward to a wallet
+        that completed the interview; it cannot move funds anywhere else.
       </p>
 
-      <dl className="rs-figures rs-figures-tight">
+      <dl className="rs-stats">
         <Figure label="Vault free" value={`${usdc(funding.vaultFreeUnits)} USDC`} />
         <Figure label="Vault allocated" value={`${usdc(funding.vaultLockedUnits)} USDC`} />
         <Figure label="This study needs" value={`${usdc(funding.requiredUnits)} USDC`} />
@@ -106,85 +109,78 @@ export function FundingPanel({
       </dl>
 
       {wrongWallet ? (
-        <p className="notice notice-error">
+        <p className="pl-notice pl-notice--error" role="alert">
           Connect the sponsor wallet <span className="mono">{campaign.sponsorWallet}</span> to fund this study.
         </p>
       ) : null}
 
-      <ol className="rs-steps">
-        <li className={funding.shopExists ? "rs-step-done" : ""}>
-          <div>
-            <strong>Open a reward vault</strong>
-            <p className="small muted">Creates your program account and USDC vault (one-time, ~0.004 SOL rent).</p>
+      <ol className="pl-setup rs-steps">
+        <li>
+          <div className="rs-steps__text">
+            <h3 className={`t-body${funding.shopExists ? " rs-steps__done" : ""}`}>Open a reward vault</h3>
+            <p className="t-small muted">Creates your program account and USDC vault (one-time, about 0.004 SOL rent).</p>
           </div>
           {funding.shopExists ? (
-            <span className="rs-done">Done</span>
+            <span className="t-small pollen-text">Done</span>
           ) : (
-            <button
-              type="button"
-              className="btn btn-small"
+            <Button
+              size="sm"
               disabled={tx.busy || wrongWallet}
-              onClick={() =>
-                tx.run("Creating the vault…", "Vault created.", () => shopTx.createShop(wallet, 0, 0))
-              }
+              onClick={() => tx.run("Creating the vault…", "Vault created.", () => shopTx.createShop(wallet, 0, 0))}
             >
               Create vault
-            </button>
+            </Button>
           )}
         </li>
         {funding.shopExists && funding.holdSeconds !== 0 ? (
           <li>
-            <div>
-              <strong>Set the hold to 0 seconds</strong>
-              <p className="small muted">
-                Research rewards are paid right after verification. Warning: this wallet already has a
-                shop with a {funding.holdSeconds}s hold — changing it also changes affiliate commissions
-                on this wallet. Prefer a dedicated sponsor wallet.
+            <div className="rs-steps__text">
+              <h3 className="t-body">Set the hold to 0 seconds</h3>
+              <p className="t-small muted">
+                Research rewards are paid right after verification. Warning: this wallet already has a shop
+                with a {funding.holdSeconds}s hold, and changing it also changes affiliate commissions on this
+                wallet. Prefer a dedicated sponsor wallet.
               </p>
             </div>
-            <button
-              type="button"
-              className="btn btn-small"
+            <Button
+              size="sm"
               disabled={tx.busy || wrongWallet}
-              onClick={() =>
-                tx.run("Updating the hold…", "Hold set to 0.", () => shopTx.updateShop(wallet, 0, 0))
-              }
+              onClick={() => tx.run("Updating the hold…", "Hold set to 0.", () => shopTx.updateShop(wallet, 0, 0))}
             >
               Set hold to 0
-            </button>
+            </Button>
           </li>
         ) : null}
-        <li className={funding.shopExists && !needDeposit ? "rs-step-done" : ""}>
-          <div>
-            <strong>Deposit {needDeposit ? `${usdc(shortfall)} USDC` : "the budget"}</strong>
-            <p className="small muted">
+        <li>
+          <div className="rs-steps__text">
+            <h3 className={`t-body${funding.shopExists && !needDeposit ? " rs-steps__done" : ""}`}>
+              Deposit {needDeposit ? `${usdc(shortfall)} USDC` : "the budget"}
+            </h3>
+            <p className="t-small muted">
               {walletShort
                 ? "Your wallet has too little devnet USDC. Get test USDC from faucet.circle.com (Solana devnet)."
                 : "Moves devnet USDC from your wallet into the vault."}
             </p>
           </div>
           {needDeposit ? (
-            <button
-              type="button"
-              className="btn btn-small"
+            <Button
+              size="sm"
               disabled={tx.busy || wrongWallet || !funding.shopExists || walletShort}
               onClick={() =>
-                tx.run("Depositing…", "Deposit confirmed.", () =>
-                  shopTx.deposit(wallet, unitsToUsd(shortfall)),
-                )
+                tx.run("Depositing…", "Deposit confirmed.", () => shopTx.deposit(wallet, unitsToUsd(shortfall)))
               }
             >
               Deposit
-            </button>
+            </Button>
           ) : (
-            <span className="rs-done">{funding.shopExists ? "Funded" : "—"}</span>
+            <span className="t-small pollen-text">{funding.shopExists ? "Funded" : "—"}</span>
           )}
         </li>
       </ol>
       <TxNotice status={tx.status} />
 
       {funding.problems.length > 0 ? (
-        <ul className="rs-problems">
+        <ul className="rs-list t-small muted">
           {funding.problems.map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -192,18 +188,13 @@ export function FundingPanel({
       ) : null}
 
       <ErrorNote text={publishError} />
-      <div className="rs-actions">
-        <button
-          type="button"
-          className="btn"
-          disabled={!funding.ready || publishing || campaign.status !== "draft"}
-          onClick={publish}
-        >
+      <div className="pl-btns">
+        <Button disabled={!funding.ready || publishing || campaign.status !== "draft"} onClick={publish}>
           {publishing ? "Publishing…" : "Approve and publish study"}
-        </button>
-        <button type="button" className="btn btn-quiet btn-small" onClick={() => void load()}>
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => void load()}>
           Refresh vault
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -215,13 +206,11 @@ export function ShareLink({ campaignId }: { campaignId: string }) {
   const url = `${hydrated ? window.location.origin : ""}/s/${campaignId}`;
   return (
     <div className="rs-share">
-      <p className="rs-eyebrow">Share with your community</p>
-      <div className="rs-share-row">
-        <a className="mono rs-wrap" href={`/s/${campaignId}`}>
-          {url}
-        </a>
-        <CopyButton text={url} label="Copy link" />
-      </div>
+      <p className="t-caption muted">Share with your community</p>
+      <a className="t-code-small" href={`/s/${campaignId}`}>
+        {url}
+      </a>
+      <CopyButton text={url} label="Copy link" />
     </div>
   );
 }

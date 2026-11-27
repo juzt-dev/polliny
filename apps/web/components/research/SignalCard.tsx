@@ -10,12 +10,13 @@ const pctText = (rate: number | null) => (rate === null ? "—" : `${Math.round(
 /** The deterministic behavioral signal with its full provenance. */
 export function SignalCard({ snapshot, compact = false }: { snapshot: Snapshot; compact?: boolean }) {
   const m = snapshot.metrics;
+  const titleId = `signal-${snapshot.id}`;
   return (
-    <section className="rs-card rs-signal" aria-labelledby={`signal-${snapshot.id}`}>
-      <div className="rs-card-head">
+    <section className="pl-card rs-card" aria-labelledby={titleId}>
+      <div className="rs-card__head">
         <div>
-          <p className="rs-eyebrow">Behavioral signal</p>
-          <h2 id={`signal-${snapshot.id}`}>
+          <p className="t-caption muted">Behavioral signal</p>
+          <h2 id={titleId} className="t-heading">
             {m.inactiveWallets} of {m.walletsWithActivity} {m.programLabel} users inactive for{" "}
             {m.inactivityDays}+ days
           </h2>
@@ -23,7 +24,7 @@ export function SignalCard({ snapshot, compact = false }: { snapshot: Snapshot; 
         <SourceChip kind="data" network={m.network} />
       </div>
 
-      <dl className="rs-figures">
+      <dl className="rs-stats">
         <Figure label="Inactive rate" value={pctText(m.inactiveRate)} />
         <Figure label="Cohort submitted" value={m.cohortSize} />
         <Figure label="With target activity" value={m.walletsWithActivity} />
@@ -33,29 +34,29 @@ export function SignalCard({ snapshot, compact = false }: { snapshot: Snapshot; 
         />
       </dl>
 
-      <dl className="rs-provenance">
+      <dl className="rs-facts t-small">
         <div>
-          <dt>Definition</dt>
+          <dt className="muted">Definition</dt>
           <dd>{m.definition}</dd>
         </div>
         <div>
-          <dt>Programs</dt>
-          <dd className="mono rs-wrap">{m.programIds.join(", ")}</dd>
+          <dt className="muted">Programs</dt>
+          <dd className="t-code-small">{m.programIds.join(", ")}</dd>
         </div>
         <div>
-          <dt>Source</dt>
+          <dt className="muted">Source</dt>
           <dd>
-            {m.network} via <span className="mono">{m.rpcHost}</span>, up to {m.scanLimitPerWallet}{" "}
-            most recent transactions per wallet
+            {m.network} via <span className="mono">{m.rpcHost}</span>, up to {m.scanLimitPerWallet} most
+            recent transactions per wallet
           </dd>
         </div>
         <div>
-          <dt>Computed</dt>
+          <dt className="muted">Computed</dt>
           <dd>{formatDate(m.computedAt)}</dd>
         </div>
         {m.walletsWithErrors > 0 ? (
           <div>
-            <dt>Scan errors</dt>
+            <dt className="muted">Scan errors</dt>
             <dd>{m.walletsWithErrors} wallet(s) could not be read and are excluded</dd>
           </div>
         ) : null}
@@ -78,15 +79,15 @@ export function SignalCard({ snapshot, compact = false }: { snapshot: Snapshot; 
               <tbody>
                 {snapshot.wallets.map((w) => (
                   <tr key={w.wallet}>
-                    <td className="mono" title={w.wallet}>
+                    <td className="t-code-small" title={w.wallet}>
                       {shortAddr(w.wallet)}
                     </td>
-                    <td>{w.error ? "—" : w.interactionCount}</td>
-                    <td>{w.error ? <span className="rs-error-text">{w.error}</span> : formatDate(w.lastInteractionAt)}</td>
-                    <td>{w.daysSinceLast ?? "—"}</td>
-                    <td>
+                    <td className="num">{w.error ? "—" : w.interactionCount}</td>
+                    <td>{w.error ? <span className="muted">{w.error}</span> : formatDate(w.lastInteractionAt)}</td>
+                    <td className="num">{w.daysSinceLast ?? "—"}</td>
+                    <td className="num">
                       {w.scannedTxs}
-                      {w.historyComplete ? " (full history)" : ""}
+                      {w.historyComplete ? <span className="muted"> (full history)</span> : null}
                     </td>
                   </tr>
                 ))}

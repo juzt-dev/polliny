@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ResearchShell } from "@/components/research/Shell";
-import "../research.css";
+import "./research.css";
 
 export const metadata: Metadata = {
   title: "Polliny research console",
@@ -11,8 +11,14 @@ export const metadata: Metadata = {
 
 export default function ResearchLayout({ children }: LayoutProps<"/research">) {
   return (
-    <ResearchShell nav={<Link href="/research">Studies</Link>}>
-      <main>{children}</main>
+    <ResearchShell
+      nav={
+        <Link href="/research" className="t-nav">
+          Studies
+        </Link>
+      }
+    >
+      {children}
     </ResearchShell>
   );
 }

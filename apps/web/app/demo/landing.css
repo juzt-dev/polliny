@@ -91,6 +91,7 @@
 .pl-partner--usdc { height: 30px; }
 .pl-partner--shopify { height: 32px; }
 .pl-partner--claude { height: 26px; }
+.pl-partner--elevenlabs { font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -0.4px; }
 .pl-partner .cut { fill: var(--canvas); }
 
 /* ---------- Product shots and the floating panel ---------- */

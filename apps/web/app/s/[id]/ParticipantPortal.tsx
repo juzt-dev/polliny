@@ -5,6 +5,7 @@ import { ixRegisterAgent } from "@polliny/chain";
 import { useEffect, useRef, useState } from "react";
 import { TxLink } from "@/components/Addr";
 import { ErrorNote, RewardLine, SourceChip, StatusPill } from "@/components/research/bits";
+import { Button } from "@/components/ui";
 import { describeTxError, sendInstructions } from "@/lib/client/chain";
 import {
   ApiError,
@@ -51,17 +52,19 @@ export function ParticipantPortal({ id }: { id: string }) {
 
   if (!campaign) {
     return (
-      <div className="wrap rs-page rs-narrow">
-        {loadError ? <ErrorNote text={loadError} /> : <p className="muted">Loading study…</p>}
+      <div className="pl-wrap rs-page rs-narrow">
+        {loadError ? <ErrorNote text={loadError} /> : <p className="t-body muted">Loading study…</p>}
       </div>
     );
   }
 
   return (
-    <div className="wrap rs-page rs-narrow">
+    <div className="pl-wrap rs-page rs-narrow">
       <StudyCard campaign={campaign} />
       {campaign.status !== "live" ? (
-        <p className="notice notice-error">This study is not accepting participants right now.</p>
+        <p className="pl-notice pl-notice--error" role="alert">
+          This study is not accepting participants right now.
+        </p>
       ) : !participant ? (
         <JoinStep campaign={campaign} onVerified={setParticipant} />
       ) : (
@@ -79,25 +82,30 @@ export function ParticipantPortal({ id }: { id: string }) {
 function StudyCard({ campaign }: { campaign: PublicCampaign }) {
   const e = campaign.eligibility;
   return (
-    <section className="rs-card rs-study">
-      <div className="rs-card-head">
+    <section className="pl-card rs-card" aria-labelledby="rs-study-title">
+      <div className="rs-card__head">
         <div>
-          <p className="rs-eyebrow">Research study · paid interview</p>
-          <h1>{campaign.title}</h1>
+          <p className="t-caption muted">Research study · paid interview</p>
+          <h1 id="rs-study-title" className="t-title">
+            {campaign.title}
+          </h1>
         </div>
         <StatusPill status={campaign.status} />
       </div>
-      <p className="lede">{campaign.objective}</p>
-      <dl className="rs-study-facts">
+      <p className="t-lead muted">{campaign.objective}</p>
+      <dl className="rs-facts t-small">
         <div>
-          <dt>Reward</dt>
+          <dt className="muted">Reward</dt>
           <dd>
-            <strong>{usdc(campaign.rewardUnits)} USDC</strong> <SourceChip kind="rewards" network="devnet" />
-            <span className="small muted"> Devnet test token, no real value.</span>
+            <div className="rs-tags">
+              <strong className="t-small-strong num">{usdc(campaign.rewardUnits)} USDC</strong>
+              <SourceChip kind="rewards" network="devnet" />
+            </div>
+            <span className="muted">Devnet test token, no real value.</span>
           </dd>
         </div>
         <div>
-          <dt>Who can join</dt>
+          <dt className="muted">Who can join</dt>
           <dd>
             Wallets with at least {e.minInteractions} interaction{e.minInteractions === 1 ? "" : "s"} with{" "}
             {e.programLabel} on {e.network}, the last one {e.minInactiveDays}+ days ago (checked from the
@@ -105,16 +113,19 @@ function StudyCard({ campaign }: { campaign: PublicCampaign }) {
           </dd>
         </div>
         <div>
-          <dt>What counts as complete</dt>
+          <dt className="muted">What counts as complete</dt>
           <dd>
             A voice conversation of at least {campaign.completion.minDurationSecs} seconds in which you answer
             at least {campaign.completion.minUserTurns} questions. Your opinions never affect the reward.
           </dd>
         </div>
         <div>
-          <dt>Places left</dt>
+          <dt className="muted">Places left</dt>
           <dd>
-            {campaign.slotsLeft} of {campaign.maxParticipants} · one reward per wallet
+            <span className="num">
+              {campaign.slotsLeft} of {campaign.maxParticipants}
+            </span>{" "}
+            · one reward per wallet
           </dd>
         </div>
       </dl>
@@ -162,13 +173,19 @@ function JoinStep({
   }
 
   return (
-    <section className="rs-card" aria-labelledby="rs-join">
-      <p className="rs-eyebrow">Step 1 · Consent and verify</p>
-      <h2 id="rs-join">Before you start</h2>
+    <section className="pl-card rs-card" aria-labelledby="rs-join">
+      <div className="rs-card__head">
+        <div>
+          <p className="t-caption muted">Step 1 · Consent and verify</p>
+          <h2 id="rs-join" className="t-heading">
+            Before you start
+          </h2>
+        </div>
+      </div>
       <ul className="rs-consent">
         {campaign.consentText.map((text, i) => (
           <li key={i}>
-            <label className="rs-check">
+            <label className="rs-check t-small">
               <input
                 type="checkbox"
                 checked={agreed[i]}
@@ -179,29 +196,30 @@ function JoinStep({
           </li>
         ))}
       </ul>
-      <p className="small muted">Consent version {campaign.consentVersion}.</p>
+      <p className="t-caption muted">Consent version {campaign.consentVersion}.</p>
 
-      <p className="small muted">
+      <p className="t-small muted">
         Signing proves you own the wallet. It is a free message signature, not a transaction, and Polliny
         never sees your private key.
       </p>
       {!wallet.walletName ? (
-        <p className="notice notice-error">Install Phantom (or another Solana wallet) to take part.</p>
-      ) : !wallet.address ? (
-        <button
-          type="button"
-          className="btn"
-          onClick={() => void wallet.connect()}
-          disabled={!allAgreed || wallet.connecting}
-        >
-          {wallet.connecting ? "Connecting…" : `Connect ${wallet.walletName}`}
-        </button>
+        <p className="pl-notice pl-notice--error" role="alert">
+          Install Phantom (or another Solana wallet) to take part.
+        </p>
       ) : (
-        <button type="button" className="btn" onClick={verify} disabled={!allAgreed || busy}>
-          {busy ? "Checking your wallet on-chain…" : `Sign and check eligibility (${shortAddr(wallet.address)})`}
-        </button>
+        <div className="pl-btns">
+          {!wallet.address ? (
+            <Button onClick={() => void wallet.connect()} disabled={!allAgreed || wallet.connecting}>
+              {wallet.connecting ? "Connecting…" : `Connect ${wallet.walletName}`}
+            </Button>
+          ) : (
+            <Button onClick={verify} disabled={!allAgreed || busy}>
+              {busy ? "Checking your wallet on-chain…" : `Sign and check eligibility (${shortAddr(wallet.address)})`}
+            </Button>
+          )}
+        </div>
       )}
-      {!allAgreed ? <p className="small muted">Tick every item to continue.</p> : null}
+      {!allAgreed ? <p className="t-caption muted">Tick every item to continue.</p> : null}
       <ErrorNote text={error} />
     </section>
   );
@@ -211,10 +229,16 @@ function VerifiedCard({ participant, onReset }: { participant: StoredParticipant
   const v = participant.verify;
   const a = v.activity;
   return (
-    <section className={`rs-card ${v.eligible ? "rs-ok" : "rs-bad"}`}>
-      <p className="rs-eyebrow">Step 1 · Wallet verified</p>
-      <h2>{v.eligible ? "You are eligible" : "This wallet is not eligible"}</h2>
-      <p>
+    <section className={`pl-card rs-card ${v.eligible ? "rs-card--ok" : "rs-card--off"}`} aria-labelledby="rs-verified">
+      <div className="rs-card__head">
+        <div>
+          <p className="t-caption muted">Step 1 · Wallet verified</p>
+          <h2 id="rs-verified" className="t-heading">
+            {v.eligible ? "You are eligible" : "This wallet is not eligible"}
+          </h2>
+        </div>
+      </div>
+      <p className="t-body">
         Wallet <span className="mono">{shortAddr(participant.wallet)}</span>:{" "}
         {a.error
           ? `could not read its history (${a.error}).`
@@ -223,15 +247,17 @@ function VerifiedCard({ participant, onReset }: { participant: StoredParticipant
             : `no interaction found in the ${a.scannedTxs} most recent transactions.`}
       </p>
       {v.reasons.length ? (
-        <ul className="rs-bullets small">
+        <ul className="rs-list t-small muted">
           {v.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
       ) : null}
-      <button type="button" className="btn btn-quiet btn-small" onClick={onReset}>
-        Use a different wallet
-      </button>
+      <div className="pl-btns">
+        <Button variant="secondary" size="sm" onClick={onReset}>
+          Use a different wallet
+        </Button>
+      </div>
     </section>
   );
 }
@@ -254,47 +280,60 @@ function InterviewStep({ campaign, participant }: { campaign: PublicCampaign; pa
 
   return (
     <>
-      <section className="rs-card rs-call" aria-labelledby="rs-call-title">
-        <p className="rs-eyebrow">Step 2 · Voice interview</p>
-        <h2 id="rs-call-title">A short conversation about your experience</h2>
-        <p className="small muted">
+      <section className="pl-card rs-card" aria-labelledby="rs-call-title">
+        <div className="rs-card__head">
+          <div>
+            <p className="t-caption muted">Step 2 · Voice interview</p>
+            <h2 id="rs-call-title" className="t-heading">
+              A short conversation about your experience
+            </h2>
+          </div>
+        </div>
+        <p className="t-small muted">
           The interviewer knows only your verified on-chain context. Speak freely; there are no right
           answers. Aim for at least {campaign.completion.minDurationSecs} seconds.
         </p>
 
         {phase === "idle" || phase === "error" ? (
           finished ? null : (
-            <button type="button" className="btn" onClick={() => void interview.begin()}>
-              Start interview (uses your microphone)
-            </button>
+            <div className="pl-btns">
+              <Button onClick={() => void interview.begin()}>Start interview (uses your microphone)</Button>
+            </div>
           )
         ) : null}
 
-        {phase === "starting" ? <p className="muted">Reserving your place and connecting…</p> : null}
+        {phase === "starting" ? (
+          <p className="pl-notice pl-notice--pending" role="status">
+            Reserving your place and connecting…
+          </p>
+        ) : null}
 
         {phase === "live" || phase === "ending" ? (
           <div className="rs-live">
-            <div className={`rs-orb ${interview.mode === "speaking" ? "rs-orb-speaking" : "rs-orb-listening"}`} aria-hidden />
-            <p role="status" className="rs-live-status">
+            <div
+              className={`rs-orb ${interview.mode === "speaking" ? "rs-orb--speaking" : "rs-orb--listening"}`}
+              aria-hidden
+            />
+            <p role="status" className="t-small-strong">
               {interview.mode === "speaking" ? "Interviewer is speaking…" : "Listening — your turn"}
             </p>
-            <button type="button" className="btn" onClick={() => void interview.end()} disabled={phase === "ending"}>
+            <Button onClick={() => void interview.end()} disabled={phase === "ending"}>
               {phase === "ending" ? "Ending…" : "End interview"}
-            </button>
+            </Button>
           </div>
         ) : null}
 
         {interview.start && (phase === "live" || phase === "starting") ? (
-          <p className="small muted">
+          <p className="t-caption muted">
             Your reward slot is reserved until {new Date(interview.start.reservationExpiresAt).toLocaleTimeString()}.
           </p>
         ) : null}
 
         {interview.lines.length > 0 ? (
-          <ol className="rs-transcript" aria-label="Live transcript">
+          <ol className="rs-transcript t-small" aria-label="Live transcript">
             {interview.lines.map((l) => (
-              <li key={`${l.role}-${l.id}`} className={`rs-line rs-line-${l.role}`}>
-                <span className="rs-line-role">{l.role === "agent" ? "Interviewer" : "You"}</span>
+              <li key={`${l.role}-${l.id}`} className={l.role === "user" ? "rs-line--user" : undefined}>
+                <span className="rs-line__role t-caption">{l.role === "agent" ? "Interviewer" : "You"}</span>
                 <span>{l.text}</span>
               </li>
             ))}
@@ -302,7 +341,7 @@ function InterviewStep({ campaign, participant }: { campaign: PublicCampaign; pa
         ) : null}
 
         {phase === "verifying" ? (
-          <p className="muted" role="status">
+          <p className="pl-notice pl-notice--pending" role="status">
             Verifying the completed conversation with ElevenLabs…
           </p>
         ) : null}
@@ -415,17 +454,24 @@ function ResultCard({
   }
 
   return (
-    <section className={`rs-card ${session.status === "completed" ? "rs-ok" : "rs-bad"}`} aria-labelledby="rs-result">
-      <p className="rs-eyebrow">Step 3 · Verified completion and reward</p>
-      <h2 id="rs-result">
-        {session.status === "completed"
-          ? "Interview complete"
-          : session.status === "expired"
-            ? "Reservation expired"
-            : "The interview did not meet the published criteria"}
-      </h2>
+    <section
+      className={`pl-card rs-card ${session.status === "completed" ? "rs-card--ok" : "rs-card--off"}`}
+      aria-labelledby="rs-result"
+    >
+      <div className="rs-card__head">
+        <div>
+          <p className="t-caption muted">Step 3 · Verified completion and reward</p>
+          <h2 id="rs-result" className="t-heading">
+            {session.status === "completed"
+              ? "Interview complete"
+              : session.status === "expired"
+                ? "Reservation expired"
+                : "The interview did not meet the published criteria"}
+          </h2>
+        </div>
+      </div>
       {check ? (
-        <ul className="rs-criteria">
+        <ul className="rs-criteria t-small">
           <li className={check.durationSecs >= campaign.completion.minDurationSecs ? "rs-pass" : "rs-fail"}>
             Call length {check.durationSecs}s (needs {campaign.completion.minDurationSecs}s)
           </li>
@@ -439,7 +485,7 @@ function ResultCard({
           ))}
         </ul>
       ) : null}
-      <p className="small muted">
+      <p className="t-caption muted">
         Verified server-side from ElevenLabs; the browser&apos;s own &ldquo;finished&rdquo; signal is not trusted.
       </p>
 
@@ -447,31 +493,32 @@ function ResultCard({
         <>
           {reward ? <RewardLine reward={reward} /> : null}
           {registerTx ? (
-            <p className="small">
-              Registration: <TxLink signature={registerTx}>devnet tx ↗</TxLink>
+            <p className="rs-reward t-small">
+              <span className="muted">Registration</span>
+              <TxLink signature={registerTx}>devnet tx ↗</TxLink>
             </p>
           ) : null}
           {busy ? (
-            <p className="notice notice-pending" role="status">
+            <p className="pl-notice pl-notice--pending" role="status">
               {busy}
             </p>
           ) : null}
           {duplicate ? (
-            <p className="notice rs-duplicate" role="status">
+            <p className="pl-notice pl-notice--ok" role="status">
               Duplicate claim rejected: {duplicate}
             </p>
           ) : null}
           <ErrorNote text={error} />
-          <div className="rs-actions">
+          <div className="pl-btns">
             {!reward || reward.status === "failed" ? (
-              <button type="button" className="btn" onClick={claim} disabled={Boolean(busy)}>
+              <Button onClick={claim} disabled={Boolean(busy)}>
                 Claim {usdc(campaign.rewardUnits)} USDC
-              </button>
+              </Button>
             ) : null}
             {reward && reward.status !== "failed" ? (
-              <button type="button" className="btn btn-quiet" onClick={claimAgain} disabled={Boolean(busy)}>
+              <Button variant="secondary" onClick={claimAgain} disabled={Boolean(busy)}>
                 Try claiming again
-              </button>
+              </Button>
             ) : null}
           </div>
         </>

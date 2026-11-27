@@ -33,7 +33,7 @@ export function ArrowUpRight() {
 /** 01: one agent sends one tagged link to a shop. */
 export function IlLink() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="One agent sends one tagged link to a shop">
+    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A signal travels from a wallet cohort to a study">
       <path className="g3" d="M22 38 A22 22 0 0 1 22 82" />
       <path className="g3 dash" d="M22 28 A32 32 0 0 1 22 92" />
       <line className="g2 flow" x1="28" y1="60" x2="89" y2="60" />
@@ -53,7 +53,7 @@ export function IlLink() {
 /** 02: a commission moves from the vault's free ring into its locked core. */
 export function IlLock() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A commission moves from the outer free ring of the vault into its locked core">
+    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="Funding moves from the outer free ring of the vault into its locked core">
       <polygon className="g2" points="60.0,26.0 89.4,43.0 89.4,77.0 60.0,94.0 30.6,77.0 30.6,43.0" />
       <line className="g3" x1="60" y1="26" x2="60" y2="40" />
       <line className="g3" x1="89.4" y1="43" x2="77.3" y2="50" />
@@ -89,7 +89,7 @@ const TICKS: [number, number, number, number][] = [
 /** 03: a countdown ring around the held commission, with a refund branch. */
 export function IlHold() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A countdown ring around the held commission, with a branch that returns a refund">
+    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A timer ring around the interview, with a branch for wallets that do not qualify">
       {TICKS.map(([x1, y1, x2, y2]) => (
         <line key={`${x1}-${y1}`} className="g2" x1={x1} y1={y1} x2={x2} y2={y2} />
       ))}
@@ -106,7 +106,7 @@ export function IlHold() {
 /** 04: one payout splits into a wide stream to the agent and a thin one to the platform. */
 export function IlRelease() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="One payout splits into a wide stream to the agent and a thin one to the platform">
+    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="One payout splits into a wide stream to the participant and a thin one to the platform">
       <path className="g1" d="M52.5 59 C70 59 70 36 90.5 36" />
       <path className="g3" d="M52.5 61 C70 61 70 84 96 84" />
       <line className="g1" x1="23.2" y1="60" x2="47.5" y2="60" />
@@ -179,7 +179,7 @@ function hexPoints(cx: number, cy: number): string {
 /** Why 2: a honeycomb of orders; most are kept, one refunded cell stays empty. */
 export function IlRealSales() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A honeycomb of orders: most are kept, one refunded cell stays empty">
+    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A honeycomb of interviews: most complete, one empty cell is never paid">
       {COMB.map(([cx, cy, kind]) => (
         <polygon
           key={`${cx}-${cy}`}

@@ -1,0 +1,647 @@
+/*
+ * Research-only layout: the sponsor console (/research), the study report (/research/[id]) and
+ * the participant portal (/s/[id]). Imported by both route layouts. Shared pieces (nav, logo,
+ * buttons, tags, cards, fields, notices, setup list, footer row) come from styles/components.css;
+ * every rule here targets an `rs-` class so it cannot restyle other pages after navigation.
+ */
+
+/* ---------- Frame (mirrors the dashboard's pl-app frame) ---------- */
+
+.rs-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* Full width inside the flex column so the nav never widens past a phone screen. */
+.rs-app > .pl-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.rs-app__main {
+  flex: 1 0 auto;
+  min-width: 0;
+  padding: 64px 0 96px;
+}
+
+.rs-app__nav {
+  flex-grow: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+}
+
+.pl .rs-app__nav a.t-nav {
+  color: var(--ink-muted);
+}
+
+.pl .rs-app__nav a.t-nav:hover {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.rs-app__end {
+  flex-wrap: wrap;
+}
+
+.rs-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ---------- Page stack ---------- */
+
+.pl .rs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+
+.pl .rs-narrow {
+  max-width: 880px;
+}
+
+.pl .rs-back {
+  color: var(--ink-muted);
+}
+
+.rs-page-title {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A long study title has no break points on phones otherwise. */
+.pl .rs-page h1,
+.pl .rs-page h2 {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Cards ---------- */
+
+.pl .rs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 32px;
+}
+
+.rs-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 24px;
+}
+
+.rs-card__head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rs-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A result card: pollen rule when it passed, hairline when it did not. */
+.pl .rs-card--ok {
+  box-shadow: inset 2px 0 0 var(--pollen);
+}
+
+.pl .rs-card--off {
+  box-shadow: inset 2px 0 0 var(--hairline);
+}
+
+/* A call-to-action card: text left, button right; stacks on phones. */
+.pl .rs-cta {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rs-cta__text {
+  flex: 1 1 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pl .rs-cta > .pl-notice {
+  flex-basis: 100%;
+}
+
+/* ---------- Stat band inside a card (any number of cells) ---------- */
+
+.pl .rs-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1px;
+  background: var(--hairline);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.pl .rs-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 20px;
+  background: var(--surface);
+}
+
+.pl .rs-stats dd {
+  overflow-wrap: anywhere;
+}
+
+.rs-stat__note {
+  margin-top: -4px;
+}
+
+/* ---------- Provenance and facts: label left, text right ---------- */
+
+.pl .rs-facts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl .rs-facts > div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl .rs-facts dd {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Tables ---------- */
+
+.rs-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.pl .rs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.14px;
+}
+
+.pl .rs-table th,
+.pl .rs-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl .rs-table th {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  letter-spacing: 0.24px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.pl .rs-table a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 4px;
+}
+
+.rs-txs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* ---------- Disclosure ---------- */
+
+.pl .rs-details > summary {
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  letter-spacing: 0.14px;
+}
+
+.pl .rs-details[open] > summary {
+  margin-bottom: 16px;
+}
+
+/* ---------- Lists ---------- */
+
+.pl .rs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.pl ol.rs-list {
+  list-style: decimal;
+}
+
+.pl .rs-list li::marker {
+  color: var(--ink-muted);
+}
+
+/* Sponsor's studies: hairline rows. */
+.pl .rs-studies {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl .rs-studies li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl .rs-studies a {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Forms ---------- */
+
+.pl .rs-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pl .rs-fieldset legend {
+  padding: 0;
+  margin-bottom: 12px;
+}
+
+/* A multi-line `pl-input`: same box, natural height. */
+.pl .pl-input.rs-textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 16px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.pl .pl-input.rs-textarea--short {
+  min-height: 64px;
+}
+
+/* Checkbox rows (target programs, consent). */
+.pl .rs-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+
+.pl .rs-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.pl .rs-check:has(input:checked) {
+  border-color: var(--pollen);
+}
+
+.pl .rs-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--pollen);
+}
+
+.pl .rs-check > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pl .rs-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Editable interview questions: numbered textarea rows with a remove button. */
+.pl .rs-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  counter-reset: rs-q;
+}
+
+.pl .rs-questions li {
+  counter-increment: rs-q;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.pl .rs-questions li::before {
+  content: counter(rs-q, decimal-leading-zero);
+  padding-top: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--pollen-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pl .rs-questions .pl-btn {
+  margin-top: 6px;
+}
+
+/* Claude's reasoning: inset quote on the card. */
+.pl .rs-rationale {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border-left: 2px solid var(--pollen);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  background: var(--canvas);
+}
+
+.rs-subhead {
+  padding-top: 8px;
+}
+
+/* ---------- Funding steps (shared pl-setup with an action on the right) ---------- */
+
+.pl .rs-steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.rs-steps__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pl .rs-steps .rs-steps__done::after {
+  content: " ✓";
+  color: var(--pollen-text);
+}
+
+/* ---------- Share link ---------- */
+
+.rs-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.pl .rs-share a {
+  flex: 1 1 240px;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Insights ---------- */
+
+.pl .rs-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.rs-theme__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+
+.pl .rs-quotes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pl .rs-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 16px;
+  border-left: 2px solid var(--pollen);
+}
+
+.pl .rs-quote blockquote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A quote the server could not find verbatim in a transcript: kept visible, struck and muted. */
+.pl .rs-quote--unverified {
+  border-left-color: var(--hairline);
+}
+
+.pl .rs-quote--unverified blockquote {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-muted);
+}
+
+/* ---------- Participant: live call ---------- */
+
+.rs-live {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+}
+
+.rs-orb {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--ink) 0, var(--pollen) 45%, var(--pollen-soft) 100%);
+  box-shadow: 0 0 0 8px var(--pollen-soft);
+}
+
+.rs-orb--speaking {
+  animation: rs-pulse 1.1s ease-in-out infinite;
+}
+
+.rs-orb--listening {
+  opacity: 0.6;
+}
+
+@keyframes rs-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-orb--speaking {
+    animation: none;
+  }
+}
+
+.pl .rs-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 16px 20px;
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.pl .rs-transcript li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.rs-line__role {
+  color: var(--ink-muted);
+}
+
+.rs-line--user .rs-line__role {
+  color: var(--pollen-text);
+}
+
+/* Completion criteria: pass in pollen, not met in muted. */
+.pl .rs-criteria {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl .rs-criteria li::before {
+  display: inline-block;
+  width: 20px;
+}
+
+.pl .rs-criteria .rs-pass::before {
+  content: "✓";
+  color: var(--pollen-text);
+}
+
+.pl .rs-criteria .rs-fail {
+  color: var(--ink-muted);
+}
+
+.pl .rs-criteria .rs-fail::before {
+  content: "✕";
+}
+
+.rs-reward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pl .rs-reward a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 4px;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 640px) {
+  .rs-app__main {
+    padding: 40px 0 64px;
+  }
+
+  .pl .rs-card {
+    padding: 20px;
+  }
+
+  .pl .rs-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pl .rs-steps li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pl .rs-questions li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .pl .rs-questions li > .pl-btn {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 0;
+  }
+
+  .pl .rs-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rs-app__nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .pl .rs-app .pl-nav {
+    gap: 12px 16px;
+    min-height: 0;
+    padding-top: 16px;
+    padding-bottom: 8px;
+  }
+}

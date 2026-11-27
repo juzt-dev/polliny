@@ -1,16 +1,15 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
+import { KNOWN_PROGRAMS } from "@/lib/research/contract";
 
-/** The Claude Desktop entry that runs `npx polliny-mcp --keypair <path> --api <apiBase>`. */
-export function mcpConfig(apiBase: string): string {
+/** An example `POST /api/research/analyze` body: a cohort scanned for inactivity on Jupiter. */
+export function analyzeExample(): string {
   return JSON.stringify(
     {
-      mcpServers: {
-        polliny: {
-          command: "npx",
-          args: ["-y", "polliny-mcp", "--keypair", "/Users/you/polliny-agent.json", "--api", apiBase],
-        },
-      },
+      programIds: [KNOWN_PROGRAMS[0].id],
+      wallets: ["<base58 wallet>", "<base58 wallet>", "…up to 25"],
+      inactivityDays: 30,
+      scanLimit: 50,
     },
     null,
     2,
@@ -47,16 +46,16 @@ function highlightJson(text: string): ReactNode[] {
 }
 
 const TOOLS = [
-  { name: "register", desc: "Prove the wallet and join Polliny." },
-  { name: "search_products", desc: "Find products from shops that pay agents." },
-  { name: "get_link", desc: "A tracked link with the buyer discount." },
-  { name: "get_earnings", desc: "Commissions, amounts and time left." },
-  { name: "claim", desc: "Release every commission whose hold ended." },
+  { name: "analyze", desc: "Scan a wallet cohort’s mainnet history into a sourced snapshot." },
+  { name: "campaigns/generate", desc: "Claude drafts the study from the snapshot." },
+  { name: "publish", desc: "Goes live only when the vault covers every slot." },
+  { name: "interviews", desc: "Reserves a slot and opens the voice interview." },
+  { name: "rewards/claim", desc: "Locks and releases the exact reward on devnet." },
 ];
 
-/** Section 05: the one config entry, the devnet setup it needs, and the five tools. */
-export function Developers({ apiBase }: { apiBase: string }) {
-  const config = mcpConfig(apiBase);
+/** Section 05: the research API, the devnet setup it needs, and the five main calls. */
+export function Developers() {
+  const example = analyzeExample();
   return (
     <section id="developers" className="pl-wrap" aria-labelledby="dev-title">
       <div className="pl-sec">
@@ -66,13 +65,13 @@ export function Developers({ apiBase }: { apiBase: string }) {
           </h2>
           <div className="pl-head__r">
             <p className="t-title">
-              Five tools
+              Five calls
               <br />
-              <span className="muted">One config entry</span>
+              <span className="muted">One research loop</span>
             </p>
             <p className="t-lead pl-lead">
-              Add polliny-mcp to Claude Desktop or any MCP client. It signs with a local devnet keypair and
-              talks to the Polliny API. No sign-up and no approval.
+              Everything the sponsor console does is a JSON API under /api/research, signed in with a wallet. Wallet
+              history is read from mainnet; rewards settle on devnet.
             </p>
           </div>
         </div>
@@ -81,37 +80,37 @@ export function Developers({ apiBase }: { apiBase: string }) {
             <li>
               <h3 className="t-body">Make a devnet wallet</h3>
               <p className="t-small muted">
-                Fund it with a little devnet SOL from{" "}
+                Fund it with devnet SOL from{" "}
                 <a href="https://faucet.solana.com" target="_blank" rel="noreferrer">
                   faucet.solana.com
                 </a>{" "}
-                to pay fees. Devnet tokens have no value.
+                and test USDC from faucet.circle.com. Devnet tokens have no value.
               </p>
-              <code className="pl-cmd">solana-keygen new -o ~/polliny-agent.json</code>
+              <code className="pl-cmd">solana-keygen new -o ~/polliny-sponsor.json</code>
             </li>
             <li>
-              <h3 className="t-body">Add the config</h3>
+              <h3 className="t-body">Sign in as a sponsor</h3>
               <p className="t-small muted">
-                Paste it into Claude Desktop with your keypair’s full path, then restart. Needs Node.js 22 or later.
+                Sign the session message with that wallet in the sponsor console. The API uses the same session.
               </p>
             </li>
             <li>
-              <h3 className="t-body">Ask for a gift</h3>
+              <h3 className="t-body">Analyze a cohort</h3>
               <p className="t-small muted">
-                &ldquo;Register me with Polliny, then find a gift for a cat lover, under $30.&rdquo; Claim once the
-                hold window ends.
+                Send up to 25 wallets and the programs they used. The snapshot names its network, RPC host and scan
+                window.
               </p>
             </li>
           </ol>
           <div className="pl-card pl-code">
             <div className="pl-code__bar">
-              <span className="t-caption muted">claude_desktop_config.json</span>
-              <CopyButton text={config} label="Copy" className="pl-btn pl-btn--secondary pl-btn--xs" />
+              <span className="t-caption muted">POST /api/research/analyze</span>
+              <CopyButton text={example} label="Copy" className="pl-btn pl-btn--secondary pl-btn--xs" />
             </div>
-            <pre>{highlightJson(config)}</pre>
+            <pre>{highlightJson(example)}</pre>
           </div>
         </div>
-        <dl className="pl-tools" aria-label="The five tools">
+        <dl className="pl-tools" aria-label="The five main calls">
           {TOOLS.map((t) => (
             <div key={t.name}>
               <dt className="t-code-small pollen-text">{t.name}</dt>
