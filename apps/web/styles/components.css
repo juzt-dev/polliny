@@ -1,3 +1,509 @@
 /*
- * Polliny shared components (buttons, tables, forms, panels, ...). Filled in by later tasks.
+ * Polliny shared components (buttons, cards, nav, wells, ledger rows, stat band, code card,
+ * footer base row, product tiles, ...). Moved here from the landing so every screen can use them;
+ * later tasks add tables, forms and panels.
  */
+
+.pl-card {
+  background: var(--surface);
+  border-radius: 12px;
+}
+
+.pl-tlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+}
+
+.pl-tlink svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Buttons ---------- */
+
+.pl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 1000px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  letter-spacing: 0.14px;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, filter 0.15s ease;
+}
+
+.pl .pl-btn:hover {
+  opacity: 1;
+}
+
+.pl-btn--sm {
+  height: 36px;
+  padding: 0 16px;
+}
+
+.pl-btn--xs {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Scoped under .pl so `.pl a { color: inherit }` cannot turn the label white. */
+.pl .pl-btn--primary {
+  background: var(--pollen);
+  color: var(--on-pollen);
+}
+
+.pl .pl-btn--primary:hover {
+  filter: brightness(1.06);
+}
+
+.pl .pl-btn--primary:active {
+  filter: brightness(0.94);
+}
+
+.pl .pl-btn--secondary {
+  background: var(--secondary-fill);
+  color: var(--ink);
+}
+
+.pl .pl-btn--secondary:hover {
+  background: var(--secondary-fill-hover);
+}
+
+.pl-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ---------- Announcement and navigation ---------- */
+
+.pl-announce {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 550;
+  letter-spacing: 0.24px;
+  text-align: center;
+}
+
+.pl-announce svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.pl-livedot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 1000px;
+  background: var(--pollen);
+  box-shadow: 0 0 0 3px var(--pollen-soft);
+}
+
+.pl-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 40px;
+  min-height: 72px;
+}
+
+/* Lockup: mark is twice the wordmark's cap height, with one cap height of space between. */
+.pl-logo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.pl-mark {
+  flex: none;
+}
+
+.pl .pl-wordmark {
+  font-size: 23px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  /* Lift the text so its cap height, not its x-height, centres on the mark. */
+  padding-bottom: 1px;
+}
+
+.pl-nav__links {
+  flex-grow: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+}
+
+.pl-nav__end {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.pl-nav a.t-nav {
+  color: #fff;
+}
+
+/* The lockup at table-header size: same proportions as the nav (mark = 2× cap height). */
+.pl-logo--sm { gap: 8px; }
+.pl-logo--sm .pl-mark { width: 19px; height: 22px; }
+.pl .pl-logo--sm .pl-wordmark { font-size: 16px; }
+
+/* ---------- Tags, side-card wells, rows, dots, meter ---------- */
+
+.pl-tag {
+  padding: 2px 8px;
+  border-radius: 1000px;
+  background: var(--pollen-soft);
+  color: var(--pollen-text);
+}
+
+.pl .pl-well {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 8px;
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.pl-well__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+/* Label-left, value-right rows split by hairlines; shared by both side cards. */
+.pl .pl-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.pl-rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-rows li > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.pl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.pl-dot--free { background: var(--ink); }
+.pl-dot--locked { background: var(--pollen); }
+
+.pl-meter {
+  display: flex;
+  height: 6px;
+  gap: 2px;
+  border-radius: 1000px;
+  overflow: hidden;
+  background: var(--fill-subtle);
+}
+
+.pl-meter span:first-child {
+  background: var(--ink);
+}
+
+.pl-meter span:last-child {
+  background: var(--pollen);
+}
+
+/* ---------- Ledger feed rows ---------- */
+
+.pl-feed {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 120px minmax(0, 1.4fr) 96px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.14px;
+}
+
+.pl-feed__kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 550;
+}
+
+.pl-feed__kind i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1000px;
+  background: var(--ink);
+}
+
+.pl-feed__kind i.Locked { background: var(--pollen); }
+.pl-feed__kind i.Cancelled,
+.pl-feed__kind i.Unfunded { background: var(--ink-muted); }
+
+.pl-feed__amt {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.pl-feed__links {
+  justify-self: end;
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.pl-feed__empty {
+  padding: 24px;
+  color: var(--ink-muted);
+}
+
+/* ---------- Stat band ---------- */
+
+.pl-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.pl-stats > div {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-right: 1px solid var(--hairline);
+}
+
+.pl-stats > div:last-child {
+  border-right: 0;
+}
+
+/* ---------- Product tiles (markup from components/ProductTiles) ---------- */
+
+.pl .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.pl .tile {
+  background: var(--surface);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.pl .tile a {
+  display: block;
+  height: 100%;
+}
+
+.pl .tile-img {
+  aspect-ratio: 1 / 1;
+  background: var(--fill-subtle);
+  /* Inherited from the legacy globals.css `.tile-img` today; kept here so the tiles survive its removal. */
+  border-radius: 10px;
+  border: 1px solid #d8dae6;
+  overflow: hidden;
+}
+
+.pl .tile-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pl .tile h3 {
+  padding: 16px 16px 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 450;
+}
+
+.pl .tile-meta {
+  padding: 4px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pl .tile-earn {
+  color: var(--pollen-text);
+  /* Inherited from the legacy globals.css `.tile-earn` today. */
+  font-weight: 600;
+}
+
+/* ---------- Step band ---------- */
+
+.pl-band {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pl-cell {
+  --cellbg: var(--canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding: 32px;
+  border-right: 1px solid var(--hairline);
+  min-width: 0;
+}
+
+.pl-cell:first-child {
+  --cellbg: var(--surface);
+  border-left: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.pl-cell__text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl-cell__fig {
+  display: flex;
+  justify-content: center;
+}
+
+/* ---------- Code card ---------- */
+
+.pl-cmd {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: var(--fill-subtle);
+  border: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink);
+}
+
+.pl-code {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.pl-code__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 24px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-code pre {
+  margin: 0;
+  padding: 24px;
+  overflow-x: auto;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--ink-muted);
+}
+
+.pl-code .k { color: var(--ink); }
+.pl-code .s { color: var(--pollen-text); }
+
+/* ---------- Footer base row ---------- */
+
+.pl-foot__base {
+  border-top: 1px solid var(--hairline);
+  padding: 24px 0 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 32px;
+}
+
+.pl-foot__chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.pl .pl-foot__net {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1200px) {
+  .pl-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-cell { border-bottom: 1px solid var(--hairline); }
+  .pl-cell:nth-child(3) { border-left: 1px solid var(--hairline); }
+  .pl-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pl-stats > div { border-bottom: 1px solid var(--hairline); }
+}
+
+@media (max-width: 900px) {
+  .pl-feed { grid-template-columns: 104px minmax(0, 1fr) auto; }
+  .pl-feed__detail,
+  .pl-feed__links { grid-column: 2 / -1; justify-self: start; }
+}
+
+@media (max-width: 640px) {
+  .pl-nav__links { display: none; }
+  .pl-band { grid-template-columns: minmax(0, 1fr); }
+  .pl-cell { border-left: 1px solid var(--hairline); }
+  .pl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-foot__base { flex-direction: column; align-items: flex-start; }
+}

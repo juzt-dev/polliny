@@ -5,6 +5,7 @@ import { secondsLeft } from "@/components/CommissionList";
 import { ProductTiles } from "@/components/ProductTiles";
 import { useNow } from "@/lib/client/useNow";
 import { clock, explorerAddress, holdWords, pct, shortAddr, usdc } from "@/lib/format";
+import { statusTone } from "@/lib/statusTone";
 import type { CommissionView, ShopView } from "@/lib/views";
 import { useLive } from "./DemoLive";
 import { ArrowUpRight, Hex } from "./Illustrations";
@@ -14,13 +15,6 @@ const STATE_WORD: Record<CommissionView["status"], string> = {
   Released: "released",
   Cancelled: "cancelled",
   Unfunded: "unfunded",
-};
-
-const AMOUNT_TONE: Record<CommissionView["status"], string> = {
-  Locked: "pollen-text",
-  Released: "",
-  Cancelled: "muted",
-  Unfunded: "muted",
 };
 
 function orderLabel(c: CommissionView): string {
@@ -149,7 +143,7 @@ function HeroBody({ view, now }: { view: ShopView; now: number | null }) {
             <li className={`pl-minirow pl-row-in pl-row-in--${c.status}`} key={`${c.orderRef}-${c.status}`}>
               <span className="t-code-small">{orderLabel(c)}</span>
               <span>{STATE_WORD[c.status]}</span>
-              <span className={AMOUNT_TONE[c.status]}>{usdc(c.amountUnits)}</span>
+              <span className={statusTone(c.status)}>{usdc(c.amountUnits)}</span>
             </li>
           ))}
           {view.commissions.length === 0 && <li className="t-small muted">No agent sales yet.</li>}
@@ -292,7 +286,7 @@ export function Ledger() {
                   <span>
                     Order <span className="t-code-small">{orderLabel(c)}</span>
                   </span>
-                  <span className={`pl-feed__amt ${AMOUNT_TONE[c.status]}`}>{usdc(c.amountUnits)} USDC</span>
+                  <span className={`pl-feed__amt ${statusTone(c.status)}`}>{usdc(c.amountUnits)} USDC</span>
                   <span className="pl-feed__detail muted">{feedDetail(c, now)}</span>
                   <span className="pl-feed__links">
                     {c.lockTx && <TxLink signature={c.lockTx}>Lock</TxLink>}
