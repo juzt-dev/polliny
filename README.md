@@ -16,8 +16,9 @@ Loop: **Detect → Investigate → Approve & fund → Verify → Interview → R
 
 - Behavioral data: read-only from **Solana mainnet** (public RPC by default).
 - Rewards: **Solana devnet** with Circle's devnet test USDC. No real money moves.
-- The affiliate product this repo started as (Shopify shops paying AI agents)
-  is preserved on branch `feat/polliny-mvp` and still runs here at `/demo` and `/dashboard`.
+- The escrow program was first built for an earlier affiliate pilot; that
+  product (its app, API and MCP server) lives on branch `feat/polliny-mvp` and
+  is not part of this branch.
 
 ## How it works
 
@@ -39,7 +40,8 @@ participant ─ signs challenge ─► eligible? ─► slot reserved ─► Ele
 | Escrow program (Anchor, devnet `97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`) | `programs/polliny` (unchanged by the pivot) |
 | Chain client | `packages/chain` |
 | Research backend | `apps/web/lib/research/*`, `apps/web/app/api/research/*`, `apps/web/app/api/webhooks/elevenlabs` |
-| Research UI | `/research` (sponsor console), `/research/:id` (report), `/s/:id` (participant) |
+| Research UI | `/` (landing with the live reward ledger), `/research` (sponsor console), `/research/:id` (report), `/s/:id` (participant) |
+| Design system | `apps/web/styles` (read `styles/README.md` first), primitives in `apps/web/components/ui` |
 | Schema | `apps/web/supabase/migrations/0003_research.sql` |
 
 ### Trust boundary (read this)
@@ -123,7 +125,6 @@ anchor build && cargo test -p polliny
 
 - [Pivot audit, challenged assumptions and plan](docs/research/pivot-plan.md)
 - [ElevenLabs agent setup](docs/research/elevenlabs-agent.md)
-- Original affiliate design: `docs/superpowers/specs/2026-11-26-polliny-design.md`
 
 ## License
 

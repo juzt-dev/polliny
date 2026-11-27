@@ -1,8 +1,13 @@
 # Polliny Research — pivot audit and plan (2026-11-28)
 
 Branch `feat/polliny-research`, cut from `a75a105` (= `feat/polliny-mvp` head,
-also on `origin`). The affiliate product stays intact on `feat/polliny-mvp` and
-keeps working on this branch (`/demo`, `/dashboard`, agent API, MCP).
+also on `origin`). The affiliate product stays intact on `feat/polliny-mvp`.
+On 2026-11-28 the owner chose to remove it from this branch entirely: its
+pages (`/dashboard`, `/r/:token`), APIs (shop, Shopify, agents, links,
+products, demo), `lib/shopify`, the shop/agent stores and the `polliny-mcp`
+package are gone here. The program, `@polliny/chain` and the DB migrations
+0001/0002 are kept (the program is unchanged; the migrations already ran on
+the shared local database and are not dropped).
 
 ## Audit: what was reused
 
@@ -12,12 +17,18 @@ keeps working on this branch (`/demo`, `/dashboard`, agent API, MCP).
 | `@polliny/chain` ix builders, PDAs | Used as is (`ixLock`, `ixRelease`, `ixCreateShop`, `ixDeposit`, `ixRegisterAgent`). |
 | `lib/attestor.ts` key parsing, chain error classification | `parseSecretKey`, `classifyChainError` (idempotent "already in use"). |
 | `lib/chain.ts` devnet-checked connection, shop/balance reads | Funding status, vault ledger. |
-| Wallet-signature session (`/api/shop/session`) | Sponsor sign-in. |
+| Wallet-signature session (was `/api/shop/session`) | Sponsor sign-in, now `/api/research/session`. |
 | `verifyWalletSignature` (ed25519) | Participant ownership proof. |
 | Wallet Standard client, `sendInstructions` | Sponsor funding and participant `register_agent` in the browser. |
 | Supabase (RLS deny-all, service key server-side) | New tables in migration `0003_research.sql`. |
 
-Kept out of the research path: Shopify, discount codes, product search, MCP.
+Not carried over: Shopify, discount codes, product search, MCP (all removed from this branch).
+
+The landing (`/`) shows a public, read-only research ledger
+(`GET /api/research/ledger`): the featured study's sponsor vault read from
+devnet, its rewards (short wallet, amount, lock/release tx) and totals. It
+exposes no transcripts, participant ids or full wallet addresses, and shows a
+labeled empty state when no study is published.
 
 ## Assumptions in the brief that were challenged
 
