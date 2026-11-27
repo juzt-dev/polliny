@@ -10,8 +10,19 @@
   flex-direction: column;
 }
 
+/*
+ * Header and footer are `.pl-wrap` (auto side margins) inside the flex column, so they would
+ * size to their content, and the tab row's nowrap content would widen the header past a phone's
+ * screen. Full width (capped by .pl-wrap's max-width) restores block behaviour.
+ */
+.pl-app > .pl-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
 .pl-app__main {
   flex: 1 0 auto;
+  min-width: 0;
   padding: 64px 0 96px;
 }
 
@@ -19,6 +30,7 @@
 
 .pl-app__tabs {
   flex-grow: 1;
+  min-width: 0;
   display: flex;
   gap: 4px 32px;
 }
