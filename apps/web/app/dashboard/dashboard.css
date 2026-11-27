@@ -239,6 +239,77 @@
   color: var(--ink-muted);
 }
 
+/* ---------- Commissions ---------- */
+
+/* Block body under its small heading: stacked, with room between notice, list and note. */
+.dash-commissions__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* The landing's ledger row on the page canvas: no panel padding, five columns. */
+.dash-feed {
+  --dash-feed-cols: 112px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr);
+  min-width: 0;
+}
+
+.dash-feed__head {
+  display: grid;
+  grid-template-columns: var(--dash-feed-cols);
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.dash-feed__head span:last-child {
+  text-align: right;
+}
+
+.pl .dash-feed .pl-feed {
+  grid-template-columns: var(--dash-feed-cols);
+  padding: 16px 0;
+  align-items: start;
+}
+
+.pl .dash-feed .pl-feed > * {
+  min-width: 0;
+}
+
+.dash-feed__amt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.dash-feed__agent {
+  overflow-wrap: anywhere;
+}
+
+.dash-feed__when {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tx links and the Release button wrap and sit right; the shared rule is `justify-self: end`. */
+.pl .dash-feed .dash-feed__links {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+
+/* Status tag: Released reads in ink, Cancelled and Unfunded stay muted (the neutral tag's own colour). */
+.pl .dash-feed .pl-tag--neutral {
+  color: var(--ink);
+}
+
+.pl .dash-feed .pl-tag--neutral.muted {
+  color: var(--ink-muted);
+}
+
 /* ---------- Nav: tabs and account ---------- */
 
 .pl-app__tabs {
@@ -309,6 +380,11 @@
 
 @media (max-width: 900px) {
   .dash-cards { grid-template-columns: minmax(0, 1fr); }
+  /* Rows stack as in the landing feed: status beside the amount, the rest under it. */
+  .dash-feed__head { display: none; }
+  .pl .dash-feed .pl-feed { grid-template-columns: 104px minmax(0, 1fr); }
+  .pl .dash-feed .pl-feed > :nth-child(n + 3) { grid-column: 2; justify-self: start; }
+  .pl .dash-feed .dash-feed__links { justify-content: flex-start; }
 }
 
 @media (max-width: 640px) {

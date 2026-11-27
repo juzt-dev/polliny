@@ -547,6 +547,23 @@
   color: var(--ink-muted);
 }
 
+/* ---------- Hold bar: how much of a commission's hold window has passed ---------- */
+
+.pl .pl-holdbar {
+  height: 2px;
+  margin-top: 8px;
+  border-radius: 1000px;
+  background: var(--secondary-fill);
+  overflow: hidden;
+}
+
+.pl .pl-holdbar > span {
+  display: block;
+  height: 100%;
+  background: var(--pollen);
+  transition: width 1s linear;
+}
+
 /* ---------- Stat band ---------- */
 
 .pl-stats {

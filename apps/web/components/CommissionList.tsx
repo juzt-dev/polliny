@@ -2,8 +2,10 @@
 
 import type { ReactNode } from "react";
 import { Addr, TxLink } from "@/components/Addr";
+import { Tag } from "@/components/ui";
 import { useNow } from "@/lib/client/useNow";
 import { clock, usdc } from "@/lib/format";
+import { statusTone } from "@/lib/statusTone";
 import type { CommissionView } from "@/lib/views";
 
 const STATUS_NOTE: Record<CommissionView["status"], string> = {
@@ -23,15 +25,15 @@ function When({ c, holdSeconds, now }: { c: CommissionView; holdSeconds: number;
   if (c.status !== "Locked") return <span className="muted">{STATUS_NOTE[c.status]}</span>;
   const left = secondsLeft(c, now);
   if (left === null) return <span className="muted">Held in the vault</span>;
-  if (left === 0) return <span className="ready">Hold over, ready to release</span>;
+  if (left === 0) return <span className="pollen-text">Hold over, ready to release</span>;
   const done = holdSeconds > 0 ? Math.min(1, Math.max(0, 1 - left / holdSeconds)) : 1;
   return (
     <>
       <span>
-        Releasable in <strong>{clock(left)}</strong>
+        Releasable in <span className="t-small-strong num">{clock(left)}</span>
       </span>
       <div
-        className="hold-bar"
+        className="pl-holdbar"
         role="progressbar"
         aria-label="Hold window elapsed"
         aria-valuemin={0}
@@ -61,38 +63,36 @@ export function CommissionList({
 }) {
   const now = useNow();
   if (commissions.length === 0) {
-    return (
-      <div className="rows">
-        <p className="empty">{emptyText}</p>
-      </div>
-    );
+    return <p className="t-body muted">{emptyText}</p>;
   }
   return (
-    <div className="rows">
-      <div className="rows-head" aria-hidden>
+    <div className="dash-feed">
+      <div className="dash-feed__head t-caption muted" aria-hidden>
         <span>Status</span>
         <span>Commission</span>
         <span>Agent</span>
         <span>Hold window</span>
-        <span style={{ textAlign: "right" }}>On Explorer</span>
+        <span>On Explorer</span>
       </div>
-      <ul style={{ listStyle: "none" }}>
+      <ul>
         {commissions.map((c) => (
-          <li className="row" key={c.orderRef}>
-            <span className="row-status">
-              <span className={`badge badge-${c.status}`}>{c.status}</span>
+          <li className="pl-feed" key={c.orderRef}>
+            <span>
+              <Tag tone={c.status === "Locked" ? "pollen" : "neutral"} className={statusTone(c.status)}>
+                {c.status}
+              </Tag>
             </span>
-            <span className="row-amount">
-              {usdc(c.amountUnits)}
-              <small>USDC on a {usdc(c.subtotalUnits)} order</small>
+            <span className="dash-feed__amt">
+              <span className="t-num-lg">{usdc(c.amountUnits)}</span>
+              <span className="t-caption muted">USDC on a {usdc(c.subtotalUnits)} order</span>
             </span>
-            <span className="row-agent small">
+            <span className="t-small dash-feed__agent">
               <Addr address={c.agentWallet} label="Agent" />
             </span>
-            <span className="row-when">
+            <span className="t-small dash-feed__when">
               <When c={c} holdSeconds={holdSeconds} now={now} />
             </span>
-            <span className="row-txs">
+            <span className="pl-feed__links dash-feed__links">
               {c.lockTx && <TxLink signature={c.lockTx}>Lock</TxLink>}
               {c.cancelTx && <TxLink signature={c.cancelTx}>Cancel</TxLink>}
               {c.releaseTx && <TxLink signature={c.releaseTx}>Release</TxLink>}

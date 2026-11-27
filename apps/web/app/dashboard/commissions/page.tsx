@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { CommissionList } from "@/components/CommissionList";
 import { Reputation } from "@/components/Reputation";
 import { TxNotice, useTxRunner } from "@/components/TxNotice";
+import { Button, SectionHead } from "@/components/ui";
 import { shopTx } from "@/lib/client/chain";
 import { useShop } from "@/lib/client/shop";
 import { useWallet } from "@/lib/client/wallet";
@@ -30,31 +31,37 @@ export default function CommissionsPage() {
   const treasury = view.treasury;
 
   return (
-    <div className="wrap">
-      <h1>Commissions</h1>
-      <p className="lede">
-        Every order an agent brought in. A refund inside the hold window returns the commission to
-        your vault; after it, anyone can release the payout to the agent.
-      </p>
+    <div className="pl-wrap">
+      <SectionHead
+        id="commissions-title"
+        as="h1"
+        title="Commissions"
+        lead="Every order an agent brought in. A refund inside the hold window returns the commission to your vault; after it, anyone can release the payout to the agent."
+      />
 
-      <section className="panel" aria-labelledby="rep-title">
-        <h2 id="rep-title">Track record</h2>
-        <Reputation chain={view.onchain} />
+      <section className="pl-block" aria-labelledby="rep-title">
+        <h2 id="rep-title" className="t-small muted">
+          Track record
+        </h2>
+        <div className="dash-commissions__body">
+          <Reputation chain={view.onchain} />
+        </div>
       </section>
 
-      <section className="panel" aria-labelledby="list-title">
-        <h2 id="list-title">Orders</h2>
-        <TxNotice status={status} />
-        <div style={{ marginTop: 12 }}>
+      <section className="pl-block" aria-labelledby="list-title">
+        <h2 id="list-title" className="t-small muted">
+          Orders
+        </h2>
+        <div className="dash-commissions__body">
+          <TxNotice status={status} />
           <CommissionList
             commissions={view.commissions}
             holdSeconds={view.onchain?.holdSeconds ?? 0}
             emptyText="No agent sales yet. They appear here as soon as Shopify reports a paid order with an agent's code."
             action={(c, left) =>
               c.status === "Locked" && left === 0 && treasury ? (
-                <button
-                  type="button"
-                  className="btn btn-pollen btn-small"
+                <Button
+                  size="xs"
                   disabled={busy}
                   onClick={() =>
                     run(
@@ -71,15 +78,15 @@ export default function CommissionsPage() {
                   }
                 >
                   Release
-                </button>
+                </Button>
               ) : null
             }
           />
+          <p className="t-small muted">
+            Release is open to anyone once the hold window ends; your wallet pays the network fee.
+            Agents usually claim their own payouts.
+          </p>
         </div>
-        <p className="small muted" style={{ marginTop: 12 }}>
-          Release is open to anyone once the hold window ends; your wallet pays the network fee.
-          Agents usually claim their own payouts.
-        </p>
       </section>
     </div>
   );
