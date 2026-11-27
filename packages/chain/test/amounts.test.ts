@@ -1,26 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commissionAmount, fromUnits, toUnits } from "../src/amounts";
-
-describe("commissionAmount", () => {
-  it("applies basis points to the subtotal", () => {
-    expect(commissionAmount(20_000_000n, 1500)).toBe(3_000_000n);
-  });
-
-  it("rounds down", () => {
-    expect(commissionAmount(1_000_001n, 1500)).toBe(150_000n);
-  });
-
-  it("handles 0 and 100%", () => {
-    expect(commissionAmount(5_000_000n, 0)).toBe(0n);
-    expect(commissionAmount(5_000_000n, 10_000)).toBe(5_000_000n);
-  });
-
-  it("rejects bps outside 0..10000", () => {
-    expect(() => commissionAmount(1n, 10_001)).toThrow();
-    expect(() => commissionAmount(1n, -1)).toThrow();
-    expect(() => commissionAmount(1n, 1.5)).toThrow();
-  });
-});
+import { fromUnits, toUnits } from "../src/amounts";
 
 describe("toUnits", () => {
   it("parses decimal USD into 6-decimal units", () => {

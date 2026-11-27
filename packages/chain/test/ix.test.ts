@@ -15,7 +15,6 @@ import {
   ixRegisterAgent,
   ixRelease,
   ixWithdraw,
-  orderRef,
   programDataPda,
   shopPda,
   vaultPda,
@@ -25,7 +24,7 @@ const attestor = Keypair.generate().publicKey;
 const shopAuthority = Keypair.generate().publicKey;
 const agent = Keypair.generate().publicKey;
 const treasury = Keypair.generate().publicKey;
-const ref = orderRef("demo.myshopify.com", 1001);
+const ref = new Uint8Array(32).fill(7);
 
 describe("instruction builders", () => {
   it("target the polliny program and need no network", async () => {

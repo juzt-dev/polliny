@@ -106,9 +106,6 @@ importers:
       '@anchor-lang/core':
         specifier: 1.2.2
         version: 1.2.2(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)
-      '@noble/hashes':
-        specifier: ^1.8.0
-        version: 1.8.0
       '@solana/spl-token':
         specifier: ^0.4.14
         version: 0.4.15(@solana/web3.js@1.99.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.1.0)

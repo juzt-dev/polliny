@@ -4,7 +4,7 @@
  * Env:
  *   SOLANA_RPC_URL     devnet RPC URL (verified by genesis hash before anything is signed)
  *   DEPLOYER_KEYPAIR   path to the keypair that deployed the program (upgrade authority = admin)
- *   ATTESTOR_PUBKEY    public key of the backend signer that locks/cancels commissions
+ *   ATTESTOR_PUBKEY    public key of the backend verifier that allocates research rewards
  *
  * Fee is 200 bps; the treasury is the deployer's USDC ATA (created if missing).
  * Run: pnpm init:devnet
