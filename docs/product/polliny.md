@@ -113,17 +113,21 @@ code on branch `feat/polliny-research` stands against it.
 
 Polliny started as an affiliate network: AI agents earned USDC commissions on
 Shopify orders. The escrow program in `programs/polliny` comes from that pilot.
-It runs unchanged on devnet as program
-`97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`, so its accounts keep their
-affiliate names. `apps/web/lib/escrow.ts` is the one module that maps those
-names to the research model:
+It runs on devnet as program `97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`.
+The research upgrade (devnet, 2026-11-28) added a `Study` account and three instructions beside
+the affiliate ones, so older accounts keep their affiliate names.
+`apps/web/lib/escrow.ts` is the one module that maps those names to the
+research model:
 
 | Program name | Research name |
 |---|---|
 | `Shop` account and its token vault | sponsor reward vault |
+| `Study` account | one study's reserved budget and fixed reward |
+| `create_study` | reserve a study's budget (sponsor signs) |
+| `allocate_reward` | allocate a reward (verifier signs) |
+| `close_study` | return a study's unallocated budget |
 | `Commission` account | reward |
-| `order_ref` seed | reward reference, `sha256("research:{study}:{wallet}")` |
-| `lock_commission` | allocate a reward |
+| reward reference seed | `sha256("research" \|\| study account \|\| wallet)` |
 | `release` | pay out a reward |
 | `Agent` account | registered participant wallet |
 | `Config.attestor` | verifier key |
@@ -136,10 +140,10 @@ already ran on the shared local database.
 
 | Requirement (section 9) | Status |
 |---|---|
-| Human approval before funding | Met. Claude only drafts a study. The sponsor edits it, deposits from their own wallet and publishes it. `POST /api/research/campaigns/:id/publish` returns 402 while the vault cannot cover every open slot. |
+| Human approval before funding | Met. Claude only drafts a study. The sponsor edits it, deposits from their own wallet, reserves the study budget on chain and publishes it. `POST /api/research/campaigns/:id/publish` returns 402 until the study account holds the draft's exact reward and participant count. |
 | Signing credentials and API keys server-side | Met. The verifier key and the Anthropic and ElevenLabs keys are read only on the server. Sponsors and participants sign in their own wallets. |
-| Budgets and reward limits on chain | Partly met. See gaps 1 and 2. |
-| Prevent duplicate claims | Met. The reward account is seeded by the reward reference, so a second allocation for the same wallet and study fails on chain. `research_rewards` is also unique on `(campaign_id, wallet)`. |
+| Budgets and reward limits on chain | Met. `create_study` moves the whole budget (participants times the grossed-up reward) into the study account. `allocate_reward` locks exactly the study's amount and stops at the participant count. |
+| Prevent duplicate claims | Met. The program checks the reward reference against the study and the wallet, and the reward account is seeded by it, so a second allocation for the same wallet and study fails on chain. `research_rewards` is also unique on `(campaign_id, wallet)`. |
 | Authenticated, idempotent completion events | Met. `POST /api/webhooks/elevenlabs` checks the HMAC signature and its timestamp, dedupes on the signed body and completes only the session bound to that conversation. |
 | No transcripts or personal data on chain | Met. The chain holds the wallet, the amount and a 32-byte hash. Transcripts stay in Supabase. |
 | Consent before collecting data | Met. `POST /api/research/participants/verify` returns 400 without `consent: true` and stores the consent version. |
@@ -148,25 +152,24 @@ already ran on the shared local database.
 
 ## Gaps vs brief
 
-Nothing in this list is built. Each item needs a decision before work starts.
+Gaps 1, 2 and 9 closed with the study upgrade; they stay listed so the
+history reads. The open items each need a decision before work starts.
 
-1. **Per-study budget on chain.** The program has one vault per sponsor
-   wallet. On chain, the vault balance caps the sponsor's total spend across
-   studies. The per-study cap (slots times reward) is enforced off chain by an
-   atomic Postgres slot reservation and the publish guard. A vault per study
-   needs a program upgrade.
-2. **Per-reward limit on chain.** `lock_commission` takes the amount from the
-   verifier. The program does not know the study's reward, so the verifier key
-   can allocate any amount up to the vault's free balance to any registered
-   wallet. The backend always sends the study's fixed amount.
+1. **Per-study budget on chain. Closed.** Each study has its own account and
+   reserved budget. Before the upgrade, one vault per sponsor capped the
+   sponsor's total and the per-study cap lived off chain.
+2. **Per-reward limit on chain. Closed.** `allocate_reward` takes no amount.
+   Before the upgrade the verifier key could allocate any amount up to the
+   vault's free balance. The old `lock_commission` still exists for the
+   affiliate branch, so a leaked verifier key can still use it against a
+   vault's free balance (not against reserved study budgets).
 3. **$3 platform fee per completed interview.** The program takes 2%
-   (`Config.fee_bps = 200`) at payout. The backend locks a grossed-up amount so
-   the participant receives the exact reward and the sponsor pays the fee. A
-   flat fee needs a program change or billing outside the chain.
-4. **Publicly verifiable reward budgets.** The landing page reads the featured
-   study's vault, rewards and transaction signatures from devnet. Because the
-   vault belongs to the sponsor, the public can verify the sponsor's budget,
-   not one study's budget.
+   (`Config.fee_bps = 200`) at payout. Each reward is grossed up so the
+   participant receives the exact reward and the sponsor pays the fee. A flat
+   fee needs a program change or billing outside the chain.
+4. **Publicly verifiable reward budgets. Partly closed.** The landing page
+   links the featured study's account and shows its unallocated budget, read
+   from devnet. Studies other than the featured one are not listed.
 5. **Detect.** The MVP scans a wallet cohort that the sponsor supplies (Bring
    Your Own Community) over public mainnet RPC and computes deterministic
    metrics. It does not watch a protocol for anomalies by itself. That needs an
@@ -177,37 +180,37 @@ Nothing in this list is built. Each item needs a decision before work starts.
    HMAC session cookie. Participants sign a single-use challenge.
 8. **Business model.** Subscriptions, campaign management fees, segmentation
    and the enterprise API (section 7) are not built.
-9. **Fee drift.** A study stores its grossed-up amount when it is created. The
-   program reads `Config.fee_bps` again at allocation. If the program admin
-   changes the fee in between, the participant receives a different amount
-   than the study promised.
+9. **Fee drift. Closed.** `create_study` stores the fee, and every reward of
+   the study pays at that fee, whatever `Config.fee_bps` says later.
+10. **No close flow in the app.** `close_study` returns a study's unallocated
+    budget to the vault, but the sponsor console has no button for it yet.
 
 ## Contract invariants for research rewards
 
 Section 10 asks for a review of the program before commission settlement
 becomes reward settlement. `programs/polliny/tests/research.rs` drives the
-program the way the backend does: a vault with hold 0, a grossed-up allocation
-signed by the verifier, then a payout in the same slot. Run it with
+program the way the backend does: the sponsor reserves a study, the verifier
+allocates a reward, and anyone pays it out in the same slot. Run it with
 `anchor build && cargo test -p polliny --test research`.
 
-All eight tests pass on 2026-11-28 in LiteSVM, against the program source that
-is deployed on devnet. They show these properties:
+All 11 tests pass on 2026-11-28 in LiteSVM. The same build was deployed to
+devnet that day (slot 526990559); its bytes match `target/deploy/polliny.so`.
+The tests show these properties:
 
-- A 5 USDC reward locked as 5,102,040 units pays the participant exactly
-  5,000,000 units and the treasury 102,040 units, with no wait.
-- The vault's free and locked balances always add up to its token balance.
+- A 5 USDC reward at 200 bps reserves 5,102,040 units per participant. The
+  payout sends the participant exactly 5,000,000 units and the treasury
+  102,040 units, with no wait.
+- `create_study` fails unless the vault's free balance covers the whole
+  budget, and only the vault's owner can call it.
+- The vault's free and locked balances plus every study's reserved budget add
+  up to the vault's token balance.
 - A wallet gets one reward per study. A second allocation fails with "already
-  in use", and a second payout fails with `NotLocked`. The same wallet can
-  still take part in another study.
-- A payout goes only to the wallet named at allocation (`ConstraintAddress`).
-- With hold 0, the verifier cannot cancel an allocated reward
-  (`HoldWindowPassed`). Allocation is final.
-- The sponsor cannot withdraw an allocated reward
-  (`InsufficientFreeBalance`).
-- An underfunded allocation is stored as `Unfunded`, cannot be paid and blocks
-  the same wallet and study for good. The backend therefore checks the vault
-  first and answers 402.
-
-Two tests record gaps 2 and 9 instead of guarding against them: one
-allocation can take the whole free balance, and a fee change between publish
-and allocation changes the payout (4,948,979 units at 300 bps).
+  in use". A made-up reference or another wallet's reference fails with
+  `InvalidRewardRef`.
+- A full study (`StudyFull`) and a closed study (`StudyClosed`) allocate
+  nothing more. Only the verifier allocates, and only to a registered wallet.
+- A fee change after `create_study` does not change the reward.
+- The verifier cannot cancel an allocated reward (`HoldWindowPassed`) and the
+  sponsor cannot withdraw it (`InsufficientFreeBalance`).
+- `close_study` returns the unallocated budget to the vault's free balance.
+  Rewards allocated before the close still pay out.

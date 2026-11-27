@@ -53,12 +53,13 @@ participant ─ signs challenge ─► eligible? ─► slot reserved ─► Ele
 Settlement is **not trustless**. A backend verifier key (the program's
 `Config.attestor`) decides that an interview met the published, objective
 completion criteria (ElevenLabs status `done`, minimum duration, minimum
-number of participant turns). On chain, that key can only move the sponsor's
-escrowed USDC to the verified wallet, at the campaign's fixed amount, once per
-wallet per campaign (the on-chain reward account is seeded by
-`sha256("research:{campaign}:{wallet}")`, so a second allocation fails).
-The program does not cap a single reward or a study's budget; see the gaps
-in the product doc.
+number of participant turns). The sponsor first reserves the study's whole
+budget in an on-chain study account, which fixes the reward and the
+participant count. After that, the verifier key can only allocate that fixed
+reward from that budget, once per wallet per study: the program checks the
+reward reference `sha256("research" || study account || wallet)` and the
+reward account it seeds can exist only once. The older affiliate instruction
+`lock_commission` is still in the program; see the gaps in the product doc.
 Claude and ElevenLabs never sign or authorize transfers. Rewards never depend
 on what a participant says. Wallet activity is not proof of identity or
 humanity; there is no Sybil resistance beyond one reward per wallet per study.
@@ -128,7 +129,7 @@ anchor build && cargo test -p polliny
 ```
 
 `programs/polliny/tests/research.rs` checks the program the way the research
-backend uses it (hold 0, grossed-up allocation, payout).
+backend uses it (reserve a study, allocate, pay out, close).
 
 ## Docs
 
