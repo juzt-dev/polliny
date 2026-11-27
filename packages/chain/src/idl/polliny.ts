@@ -10,7 +10,7 @@ export type Polliny = {
     "name": "polliny",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Polliny: onchain affiliate commissions for AI agents"
+    "description": "Polliny: USDC escrow for on-chain research rewards"
   },
   "instructions": [
     {

@@ -1,7 +1,7 @@
 [package]
 name = "polliny"
 version = "0.1.0"
-description = "Polliny: onchain affiliate commissions for AI agents"
+description = "Polliny: USDC escrow for on-chain research rewards"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -27,6 +27,10 @@ path = "tests/cancel.rs"
 [[test]]
 name = "release"
 path = "tests/release.rs"
+
+[[test]]
+name = "research"
+path = "tests/research.rs"
 
 [features]
 default = []
