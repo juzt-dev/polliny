@@ -164,6 +164,10 @@ body:has(.pl) {
   color: var(--ink-muted);
 }
 
+@media (max-width: 900px) {
+  .pl-head { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---------- Live motion: rows slide in, changed numbers tick ---------- */
 
 /* A row mounts when an order arrives or changes state; it lands with a short wash of colour. */
