@@ -439,10 +439,60 @@
   display: flex;
   align-items: center;
   gap: 24px;
+  /* Keeps the group on the right once the links collapse into the menu. */
+  margin-left: auto;
 }
 
 .pl-nav a.t-nav {
   color: #fff;
+}
+
+/* Compact menu (landing, below 1024px): a disclosure whose panel drops under the nav bar. */
+.pl-nav {
+  position: relative;
+}
+
+.pl-menu {
+  display: none;
+}
+
+.pl .pl-menu > summary {
+  list-style: none;
+}
+
+.pl .pl-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pl-menu__panel {
+  position: absolute;
+  top: 100%;
+  left: var(--gutter);
+  right: var(--gutter);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+
+.pl .pl-menu__panel a.t-nav {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 24px;
+  color: var(--ink);
+}
+
+.pl .pl-menu__panel a + a {
+  border-top: 1px solid var(--hairline);
+}
+
+.pl .pl-menu__panel .pl-menu__extra {
+  display: none;
 }
 
 /* The lockup at table-header size: same proportions as the nav (mark = 2× cap height). */
@@ -791,6 +841,14 @@
   .pl-cell:nth-child(3) { border-left: 1px solid var(--hairline); }
   .pl-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pl-stats > div { border-bottom: 1px solid var(--hairline); }
+  /* Five figures in three columns: the last one fills the row instead of leaving a hole. */
+  .pl-stats > div:last-child:nth-child(3n + 2) { grid-column: span 2; }
+}
+
+/* Logo, five links and the end group need about 1010px: below 1024 the links move into the menu. */
+@media (max-width: 1024px) {
+  .pl-nav__links { display: none; }
+  .pl-menu { display: block; }
 }
 
 @media (max-width: 900px) {
@@ -800,9 +858,13 @@
 }
 
 @media (max-width: 640px) {
-  .pl-nav__links { display: none; }
+  /* Phones: logo and Menu only; the hero carries the main call to action right below. */
+  .pl-nav__end > a.t-nav,
+  .pl-nav__end > .pl-btn--primary { display: none; }
+  .pl .pl-menu__panel .pl-menu__extra { display: flex; }
   .pl-band { grid-template-columns: minmax(0, 1fr); }
   .pl-cell { border-left: 1px solid var(--hairline); }
   .pl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-stats > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .pl-foot__base { flex-direction: column; align-items: flex-start; }
 }

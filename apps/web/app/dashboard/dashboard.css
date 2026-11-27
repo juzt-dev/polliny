@@ -401,23 +401,24 @@
   .pl .pl-block { margin-top: 40px; }
   .pl-app__main .pl-sec.pl-block { margin-top: 48px; padding-top: 48px; }
   .pl-vault__figs { grid-template-columns: minmax(0, 1fr); }
-  /* The end group takes its own line below the logo: tag and demo link, then the account row. */
-  .pl-app .pl-app__end {
-    flex-basis: 100%;
-    min-width: 0;
-    gap: 12px 16px;
-    margin-left: 0;
-  }
-
-  .pl-app .pl-app__account {
-    flex-basis: 100%;
-    min-width: 0;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
+  /*
+   * Phones: three short rows instead of four. Logo and devnet tag; wallet and Sign out; the tabs.
+   * The end and account groups dissolve so their items line up in the nav itself; the demo-shop
+   * button hides (the logo already links to the demo).
+   */
+  .pl-app .pl-nav { gap: 12px 16px; min-height: 0; padding-top: 16px; padding-bottom: 8px; }
+  .pl-app .pl-app__end,
+  .pl-app .pl-app__account { display: contents; }
+  .pl-app .pl-app__end > .pl-btn { display: none; }
+  .pl-app .pl-app__end > .pl-tag { order: 1; margin-left: auto; }
+  /* A zero-height line break after the first row; the negative margin cancels its extra row gap. */
+  .pl-app .pl-nav::after { content: ""; order: 2; flex-basis: 100%; margin-top: -12px; }
+  .pl-app .pl-app__account > span { order: 3; min-width: 0; }
+  .pl-app .pl-app__account > .pl-btn { order: 4; display: inline-flex; margin-left: auto; }
 
   /* The tab row scrolls sideways instead of wrapping; it bleeds to the screen edge. */
   .pl-app__tabs {
+    order: 5;
     flex-basis: calc(100% + 2 * var(--gutter));
     overflow-x: auto;
     margin: 0 calc(-1 * var(--gutter));
@@ -427,4 +428,11 @@
   }
 
   .pl-app__tabs::-webkit-scrollbar { display: none; }
+
+  /* Fade the edge that has more tabs behind it, so the row reads as scrollable. */
+  .pl-app__tabs[data-more="end"] { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  .pl-app__tabs[data-more="start"] { mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+  .pl-app__tabs[data-more="both"] {
+    mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  }
 }

@@ -191,8 +191,12 @@ Connect). Put an `<h3>` in each `<li>`; `pl-cmd` is an inline command chip.
 ### Announcement, nav and logo
 
 `pl-announce`: centred strip above the nav. `pl-livedot`: 6px pollen dot with halo.
-`pl-nav`: flex nav row (`pl-nav__links`, `pl-nav__end`); `pl-nav__links` is hidden at
-max-width 640px (the dashboard uses its own `pl-app__tabs` row instead). `pl-logo`: lockup wrapper;
+`pl-nav`: flex nav row (`pl-nav__links`, `pl-nav__end`, which keeps to the right). At max-width
+1024px `pl-nav__links` hides and `pl-menu` shows: a `<details>` whose `summary` is a small
+secondary button and whose `pl-menu__panel` drops under the bar (rendered by
+`app/demo/NavMenu.tsx`, which closes it on a link, Escape or an outside click). At max-width 640px
+the end group's text link and primary button hide too, and the panel adds its `pl-menu__extra`
+links. The dashboard uses its own `pl-app__tabs` row instead. `pl-logo`: lockup wrapper;
 `pl-logo--sm` is the table-header size; `pl-mark` and `pl-wordmark` are the two parts
 (use the `Logo` primitive instead of writing these).
 
@@ -244,6 +248,7 @@ three columns. Parts: `pl-feed__kind` (status dot `<i class="Locked|Cancelled|Un
 ### Stat band
 
 `pl-stats`: hairline grid of five cells (3 at 1200px, 2 at 640px); each direct `<div>` is a cell.
+A last cell that would sit alone with empty space beside it spans the rest of its row.
 Use `dl` with the `Stat` primitive.
 
 ```html
@@ -310,6 +315,11 @@ Not shared, listed so you do not reinvent them: `pl-app` (page frame) with `pl-a
 in-text link), `dash-cards` (two cards, one column at 900px), `dash-products*` (management list, `dash-products__empty` for its empty note),
 `dash-connect__note` (reason under a disabled button), `dash-feed*` (commission feed columns).
 Inside `pl-app`, `pl-setup` rows get a 16px gap (the landing keeps 6px).
+
+Dashboard nav: below 1440px the tabs take their own row. At max-width 640px the header packs into
+three rows (logo and devnet tag; wallet and Sign out; tabs) and the demo-shop button hides. The tab
+row then scrolls sideways; `DashboardFrame` centres the current tab and sets `data-more`
+(`start` | `end` | `both`) on `pl-app__tabs`, which fades the edge with tabs out of view.
 
 ## React primitives (`components/ui`, import from `@/components/ui`)
 

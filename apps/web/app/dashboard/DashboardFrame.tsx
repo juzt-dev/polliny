@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Addr } from "@/components/Addr";
 import { Button, Logo, Tag } from "@/components/ui";
 import { useShop } from "@/lib/client/shop";
@@ -26,6 +26,7 @@ export function DashboardFrame({ children, active }: { children: ReactNode; acti
   const wallet = useWallet();
   const shop = useShop();
   const view = shop.view;
+  const tabsRef = useScrollableTabs(active);
 
   return (
     <div className="pl pl-app">
@@ -33,7 +34,7 @@ export function DashboardFrame({ children, active }: { children: ReactNode; acti
         <Link href="/demo" className="pl-logo" aria-label="Polliny home">
           <Logo />
         </Link>
-        <nav className="pl-app__tabs" aria-label="Dashboard">
+        <nav ref={tabsRef} className="pl-app__tabs" aria-label="Dashboard">
           {TABS.map((tab) => (
             <Link
               key={tab.href}
@@ -89,4 +90,46 @@ export function DashboardFrame({ children, active }: { children: ReactNode; acti
       </footer>
     </div>
   );
+}
+
+/**
+ * On phones the tab row scrolls sideways. Brings the current tab into view and sets `data-more`
+ * ("start" | "end" | "both") to the side(s) with tabs out of view, which the CSS fades.
+ */
+function useScrollableTabs(active: string | undefined) {
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    // The row may only start to overflow once the stylesheet applies, so centre the current
+    // tab the first time it does rather than only on mount.
+    let centred = false;
+    const centre = () => {
+      if (centred || row.scrollWidth <= row.clientWidth) return;
+      centred = true;
+      const current = row.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!current) return;
+      const offset = current.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      row.scrollLeft += offset - (row.clientWidth - current.offsetWidth) / 2;
+    };
+    const update = () => {
+      centre();
+      const start = row.scrollLeft > 1;
+      const end = row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+      if (start && end) row.dataset.more = "both";
+      else if (start) row.dataset.more = "start";
+      else if (end) row.dataset.more = "end";
+      else delete row.dataset.more;
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    row.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      row.removeEventListener("scroll", update);
+    };
+  }, [active]);
+
+  return ref;
 }

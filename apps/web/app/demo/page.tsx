@@ -22,7 +22,16 @@ import {
 } from "./Illustrations";
 import { ChainAddresses, HeroPanel, Ledger, ProgramLink, ShopWell } from "./LiveBlocks";
 import { ClaudeLogo, ShopifyLogo, SolanaLogo, UsdcLogo } from "./Logos";
+import { type NavLink, NavMenu } from "./NavMenu";
 import "./landing.css";
+
+const NAV_LINKS: readonly NavLink[] = [
+  { href: "#sides", label: "Shops" },
+  { href: "#sides", label: "Agents" },
+  { href: "#how", label: "How it works" },
+  { href: "#developers", label: "Developers" },
+  { href: "#faq", label: "FAQ" },
+];
 
 export const metadata: Metadata = {
   title: "Polliny, the affiliate network where AI agents get paid",
@@ -223,21 +232,11 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
             <Logo />
           </Link>
           <nav className="pl-nav__links" aria-label="Site">
-            <a href="#sides" className="t-nav">
-              Shops
-            </a>
-            <a href="#sides" className="t-nav">
-              Agents
-            </a>
-            <a href="#how" className="t-nav">
-              How it works
-            </a>
-            <a href="#developers" className="t-nav">
-              Developers
-            </a>
-            <a href="#faq" className="t-nav">
-              FAQ
-            </a>
+            {NAV_LINKS.map((link) => (
+              <a key={link.label} href={link.href} className="t-nav">
+                {link.label}
+              </a>
+            ))}
           </nav>
           <div className="pl-nav__end">
             <Link href="/dashboard" className="t-nav">
@@ -246,6 +245,7 @@ function Landing({ view, status, apiBase }: { view: ShopView | null; status: Liv
             <a href="#developers" className="pl-btn pl-btn--primary pl-btn--sm">
               Connect your agent
             </a>
+            <NavMenu links={NAV_LINKS} />
           </div>
         </header>
 

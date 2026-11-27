@@ -723,6 +723,11 @@
   .pl-tools > div { gap: 4px; padding: 16px 0; }
 }
 
+/* Tablet: the three "why" cards stack in one column; a wide figure keeps each card short. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .pl-why__fig { aspect-ratio: 16 / 9; }
+}
+
 @media (max-width: 640px) {
   /* Comparison: each row becomes the label on top, then the two answers side by side. */
   .pl-compare table,
