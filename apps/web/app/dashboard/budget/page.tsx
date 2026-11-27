@@ -155,7 +155,7 @@ function MoveForm({
           {button}
         </button>
       </div>
-      {tooMuch && <p className="small" style={{ color: "var(--rust)" }}>More than {availableLabel.toLowerCase()}.</p>}
+      {tooMuch && <p className="small" style={{ color: "var(--old-rust)" }}>More than {availableLabel.toLowerCase()}.</p>}
       <TxNotice status={status} />
     </form>
   );

@@ -1,0 +1,48 @@
+/*
+ * Polliny design tokens, dark theme. App-wide custom properties on :root.
+ * Lifted from the approved /demo landing; components and pages read these names only.
+ */
+
+:root {
+  /* Color */
+  --pollen: #f5b83d;
+  --pollen-soft: #f5b83d38;
+  --pollen-text: #f5b83d;
+  --on-pollen: #000000;
+  --canvas: #111111;
+  --surface: #191919;
+  --ink: #f5f5f5;
+  --ink-muted: #ffffff8e;
+  --hairline: #fcfcfc11;
+  --fill-subtle: #fcfcfc09;
+  --secondary-fill: #ffffff14;
+  --secondary-fill-hover: #ffffff24;
+  --shot-ground: #141414;
+  --illo-1: #d8d8d8;
+  --illo-2: #7b7b7b;
+  --illo-3: #4a4a4a;
+  --positive: #3dd68c;
+  --negative: #e5484d;
+  --shadow-panel: 0 30px 80px #0000008c;
+
+  /* Type */
+  --font-sans: var(--font-neue), "PP Neue Montreal", Inter, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
+
+  /* Shape and layout */
+  --radius-pill: 1000px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-chip: 4px;
+  --section-space: 96px;
+  --content-max: 1440px;
+  --gutter: 80px;
+}
+
+@media (max-width: 1200px) {
+  :root { --gutter: 40px; }
+}
+
+@media (max-width: 640px) {
+  :root { --gutter: 16px; }
+}

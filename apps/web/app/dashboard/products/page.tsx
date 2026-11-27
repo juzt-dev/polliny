@@ -199,7 +199,7 @@ function ProductRow({ product, onDone }: { product: ProductView; onDone: () => P
       <span>
         <strong>{product.title}</strong>
         {error && (
-          <span className="small" style={{ display: "block", color: "var(--rust)" }} role="alert">
+          <span className="small" style={{ display: "block", color: "var(--old-rust)" }} role="alert">
             {error}
           </span>
         )}

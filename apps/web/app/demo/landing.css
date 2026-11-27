@@ -4,185 +4,10 @@
  * Everything is scoped under .pl so the dashboard keeps its own styles.
  */
 
-.pl {
-  /* Color tokens, dark theme */
-  --pollen: #f5b83d;
-  --pollen-soft: #f5b83d38;
-  --pollen-text: #f5b83d;
-  --on-pollen: #000000;
-  --canvas: #111111;
-  --surface: #191919;
-  --ink: #f5f5f5;
-  --ink-muted: #ffffff8e;
-  --hairline: #fcfcfc11;
-  --fill-subtle: #fcfcfc09;
-  --secondary-fill: #ffffff14;
-  --secondary-fill-hover: #ffffff24;
-  --shot-ground: #141414;
-  --illo-1: #d8d8d8;
-  --illo-2: #7b7b7b;
-  --illo-3: #4a4a4a;
-  --positive: #3dd68c;
-  --negative: #e5484d;
-  --shadow-panel: 0 30px 80px #0000008c;
-
-  --font-sans: var(--font-neue), "PP Neue Montreal", Inter, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
-  --gutter: 80px;
-
-  min-height: 100vh;
-  overflow-x: hidden;
-  background: var(--canvas);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 450;
-  letter-spacing: 0.24px;
-  -webkit-font-smoothing: antialiased;
-}
-
-.pl *,
-.pl *::before,
-.pl *::after {
-  box-sizing: border-box;
-}
-
-/* The page behind the landing is dark too, so overscroll does not flash the light ground. */
-body:has(.pl) {
-  background: #111111;
-}
-
-.pl {
-  color-scheme: dark;
-}
-
-/* Undo the dashboard's global heading and paragraph styles inside the landing. */
-.pl h1,
-.pl h2,
-.pl h3 {
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: 400;
-  line-height: inherit;
-  letter-spacing: inherit;
-  font-variation-settings: normal;
-  max-width: none;
-}
-
-.pl p {
-  max-width: none;
-}
-
-.pl h1,
-.pl h2,
-.pl h3,
-.pl p,
-.pl dl,
-.pl dd,
-.pl ol,
-.pl ul {
-  margin: 0;
-}
-
-.pl .mono {
-  font-family: var(--font-mono);
-  font-size: inherit;
-}
-
-.pl ol,
-.pl ul {
-  padding: 0;
-  list-style: none;
-}
-
-/* Links never underline: hover dims them. Buttons have their own hover below. */
-.pl a {
-  color: inherit;
-  text-decoration: none;
-  transition: opacity 0.15s ease;
-}
-
-.pl a:hover {
-  text-decoration: none;
-  opacity: 0.7;
-}
-
-.pl a:focus-visible,
-.pl button:focus-visible,
-.pl summary:focus-visible {
-  outline: 2px solid var(--pollen);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.pl .muted {
-  color: var(--ink-muted);
-}
-
-.pl .pollen-text {
-  color: var(--pollen-text);
-}
-
-.pl .num {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* ---------- Type (DS styles) ---------- */
-
-.pl .t-display { font-size: 40px; line-height: 48px; font-weight: 400; letter-spacing: -0.4px; }
-.pl .t-title { font-size: 30px; line-height: 40px; font-weight: 400; letter-spacing: -0.3px; }
-.pl .t-heading { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: -0.12px; }
-.pl .t-subheading,
-.pl .t-lead { font-size: 20px; line-height: 28px; font-weight: 400; letter-spacing: 0.1px; }
-.pl .t-body,
-.pl .t-nav { font-size: 16px; line-height: 24px; font-weight: 450; letter-spacing: 0.24px; }
-.pl .t-small { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0.14px; }
-.pl .t-small-strong { font-size: 14px; line-height: 20px; font-weight: 550; letter-spacing: 0.14px; }
-.pl .t-caption { font-size: 12px; line-height: 16px; font-weight: 450; letter-spacing: 0.24px; }
-.pl .t-logo { font-size: 18px; line-height: 24px; font-weight: 550; letter-spacing: 0; }
-.pl .t-num-xl { font-size: 44px; line-height: 48px; font-weight: 400; letter-spacing: -0.88px; font-variant-numeric: tabular-nums; }
-.pl .t-num-lg { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: -0.12px; font-variant-numeric: tabular-nums; }
-.pl .t-code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; letter-spacing: 0; }
-.pl .t-code-small { font-family: var(--font-mono); font-size: 12px; line-height: 16px; letter-spacing: 0; }
-
-/* ---------- Layout ---------- */
-
-.pl-wrap {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 var(--gutter);
-}
-
-.pl-sec {
-  border-top: 1px solid var(--hairline);
-  padding: 96px 0;
-}
-
-.pl-head {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 32px;
-  align-items: start;
-}
-
-.pl-head__r {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-}
-
-.pl-head__n {
-  color: var(--ink-muted);
-  margin-right: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.pl-lead {
-  max-width: 560px;
-  color: var(--ink-muted);
-}
+/*
+ * Tokens live in styles/tokens.css; the reset, links, type scale, layout helpers (.pl-wrap,
+ * .pl-sec, .pl-head*, .pl-lead) and live-motion keyframes live in styles/base.css.
+ */
 
 .pl-body {
   margin-top: 96px;
@@ -737,38 +562,6 @@ body:has(.pl) {
 
 .pl-meter span:last-child {
   background: var(--pollen);
-}
-
-/* ---------- Live motion: rows slide in, changed numbers tick ---------- */
-
-/* A row mounts when an order arrives or changes state; it lands with a short wash of colour. */
-@keyframes pl-row-in {
-  from { opacity: 0; transform: translateY(-6px); background-color: var(--row-wash); }
-  40% { opacity: 1; transform: none; background-color: var(--row-wash); }
-  to { background-color: transparent; }
-}
-
-.pl-row-in {
-  --row-wash: var(--fill-subtle);
-  animation: pl-row-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.pl-row-in--Locked { --row-wash: var(--pollen-soft); }
-
-/* Keyed on its value, so it replays each time the number changes. */
-@keyframes pl-tick {
-  from { opacity: 0.2; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-
-.pl-tick {
-  display: inline-block;
-  animation: pl-tick 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pl-row-in,
-  .pl-tick { animation: none; }
 }
 
 /* ---------- 02 Live ledger ---------- */
@@ -1400,7 +1193,6 @@ body:has(.pl) {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1200px) {
-  .pl { --gutter: 40px; }
   .pl-hero__grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
   /* Logos: the caption takes its own row, the four marks share the next. */
   .pl-logos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1435,7 +1227,6 @@ body:has(.pl) {
 }
 
 @media (max-width: 640px) {
-  .pl { --gutter: 16px; }
   /* Comparison: each row becomes the label on top, then the two answers side by side. */
   .pl-compare table,
   .pl-compare thead,
