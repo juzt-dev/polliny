@@ -58,7 +58,7 @@ export default function OverviewPage() {
               <span
                 className={s.done ? "pl-check pl-check--done" : "pl-check"}
                 role="img"
-                aria-label={s.done ? "Done" : "To do"}
+                aria-label={`Step ${i + 1}, ${s.done ? "done" : "to do"}`}
               >
                 {s.done ? "✓" : i + 1}
               </span>

@@ -30,7 +30,9 @@ img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
   }
 }
@@ -54,16 +56,7 @@ img {
   box-sizing: border-box;
 }
 
-/* The page behind the landing is dark too, so overscroll does not flash the light ground. */
-body:has(.pl) {
-  background: #111111;
-}
-
-.pl {
-  color-scheme: dark;
-}
-
-/* Undo the dashboard's global heading and paragraph styles inside the landing. */
+/* Headings take no size or weight of their own; the t-* classes below set them. */
 .pl h1,
 .pl h2,
 .pl h3 {
@@ -114,14 +107,6 @@ body:has(.pl) {
   opacity: 0.7;
 }
 
-.pl a:focus-visible,
-.pl button:focus-visible,
-.pl summary:focus-visible {
-  outline: 2px solid var(--pollen);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
 .pl :focus-visible {
   outline: 2px solid var(--pollen);
   outline-offset: 2px;
@@ -162,14 +147,15 @@ body:has(.pl) {
 /* ---------- Layout ---------- */
 
 .pl-wrap {
-  max-width: 1440px;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 0 var(--gutter);
 }
 
 .pl-sec {
   border-top: 1px solid var(--hairline);
-  padding: 96px 0;
+  /* 96px; tokens.css drops it to 64px at max-width 640px. */
+  padding: var(--section-space) 0;
 }
 
 .pl-head {
@@ -198,6 +184,15 @@ body:has(.pl) {
 
 @media (max-width: 900px) {
   .pl-head { grid-template-columns: minmax(0, 1fr); }
+}
+
+/*
+ * Phone type step. Same selectors and values as landing.css, so a page looks the same on a fresh
+ * load and after client navigation from /demo (route CSS stays loaded once fetched).
+ */
+@media (max-width: 640px) {
+  .pl .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
+  .pl .t-title { font-size: 24px; line-height: 32px; letter-spacing: -0.12px; }
 }
 
 /* ---------- Live motion: rows slide in, changed numbers tick ---------- */

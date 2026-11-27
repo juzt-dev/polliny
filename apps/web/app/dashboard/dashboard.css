@@ -93,9 +93,10 @@
   color: var(--ink);
 }
 
-/* On the page's canvas the well would vanish (`.pl-well` is canvas-coloured); keep the card surface. */
+/* On the page's canvas the well would vanish (`.pl-well` is canvas-coloured); keep the card surface and radius. */
 .pl .pl-card.pl-vault {
   background: var(--surface);
+  border-radius: var(--radius-card);
   padding: 24px 24px 12px;
 }
 
@@ -135,7 +136,7 @@
   border-top: 1px solid var(--hairline);
 }
 
-.pl-vault__addrs a {
+.pl .pl-vault__addrs a {
   color: var(--ink);
 }
 
@@ -165,6 +166,21 @@
 
 .dash-products__count {
   margin-top: 4px;
+}
+
+/* `.pl p { margin: 0 }` would win over a single class. */
+.pl .dash-products__empty {
+  margin-top: 16px;
+}
+
+/* Connect: the reason under a disabled submit button. */
+.pl .dash-connect__note {
+  margin-top: 8px;
+}
+
+/* Connect steps hold forms; give the heading and the form more room than the landing's 6px. */
+.pl-app .pl-setup li {
+  gap: 16px;
 }
 
 /* Wallet and vault balances: three cells, not the landing's five. */
@@ -301,6 +317,11 @@
   gap: 8px 12px;
 }
 
+/* A row with no tx link and no action would leave an empty cell (and a grid gap) behind. */
+.pl .dash-feed .dash-feed__links:empty {
+  display: none;
+}
+
 /* Status tag: Released reads in ink, Cancelled and Unfunded stay muted (the neutral tag's own colour). */
 .pl .dash-feed .pl-tag--neutral {
   color: var(--ink);
@@ -399,7 +420,6 @@
   .pl .pl-block { margin-top: 40px; }
   .pl-app__main .pl-sec.pl-block { margin-top: 48px; padding-top: 48px; }
   .pl-vault__figs { grid-template-columns: minmax(0, 1fr); }
-  .pl.pl-app .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
   /* The end group takes its own line below the logo: tag and demo link, then the account row. */
   .pl-app .pl-app__end {
     flex-basis: 100%;

@@ -44,5 +44,8 @@
 }
 
 @media (max-width: 640px) {
-  :root { --gutter: 16px; }
+  :root {
+    --gutter: 16px;
+    --section-space: 64px;
+  }
 }

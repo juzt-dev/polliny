@@ -17,7 +17,14 @@ adding a page; you should not need to read `landing.css`.
 | route | `app/dashboard/dashboard.css` | Dashboard-only layout (`pl-app` frame, checklist, vault, products list, commission feed columns, tabs, gate). Imported by `DashboardFrame.tsx` and `app/dashboard/layout.tsx`. |
 
 Fonts (`app/layout.tsx`): PP Neue Montreal as `--font-neue` (local files in `app/fonts/`), JetBrains
-Mono as `--font-jetbrains`. Weights in use: 400, 450 (body), 550 (medium).
+Mono as `--font-jetbrains`. Weights in use: 400, 450 (body), 500 (`pl-wordmark`), 550 (medium),
+600 (`tile-earn`).
+
+**Route CSS persists across client navigation.** Once a route's CSS file has loaded (for example
+`landing.css` after a visit to `/demo`), Next keeps it on the page when you navigate to another
+route. So a page's CSS must only target that page's own prefixed classes (`pl-app*`, `dash-*`,
+the landing's block classes), never a shared class or a `t-*` class on its own, or it will
+restyle other pages after navigation. A responsive step every page needs goes in `base.css`.
 
 There is no light mode (`color-scheme: dark`).
 
@@ -59,12 +66,12 @@ Pages and components read these names only. No new colour outside this file.
 | `--radius-card` | `12px` | Cards, inputs, notices. |
 | `--radius-control` | `8px` | Small controls (product thumbnail). |
 | `--radius-chip` | `4px` | Chips. |
-| `--section-space` | `96px` | Section rhythm token (`pl-sec` currently hard-codes 96px). |
-| `--content-max` | `1440px` | Content max width token (`pl-wrap` currently hard-codes 1440px). |
+| `--section-space` | `96px`; `64px` at max-width 640px | Vertical padding of `pl-sec`. |
+| `--content-max` | `1440px` | Max width of `pl-wrap`. |
 | `--gutter` | `80px`; `40px` at max-width 1200px; `16px` at max-width 640px | Side padding of `pl-wrap`. |
 
-Not in `tokens.css` (absent, do not assume): spacing scale, motion/easing tokens, a 64px section
-rhythm under 640px. Spacing is plain px in the CSS; keyframes live in `base.css`.
+Not in `tokens.css` (absent, do not assume): spacing scale, motion/easing tokens. Spacing is plain
+px in the CSS; keyframes live in `base.css`.
 
 ## Type classes (`base.css`, scoped under `.pl`)
 
@@ -81,13 +88,14 @@ rhythm under 640px. Spacing is plain px in the CSS; keyframes live in `base.css`
 | `t-logo` | 18 / 24 | 550 | 0 | Wordmark text size. |
 | `t-num-xl` | 44 / 48 | 400 | -0.88px | Big figures (tabular). |
 | `t-num-lg` | 24 / 32 | 400 | -0.12px | Stat values (tabular). |
-| `t-code` | 13 / 20 mono | 400 | 0 | Code. |
-| `t-code-small` | 12 / 16 mono | 400 | 0 | Inline order refs, addresses. |
+| `t-code` | 13 / 20 mono | 450 (inherited) | 0 | Code. |
+| `t-code-small` | 12 / 16 mono | 450 (inherited) | 0 | Inline order refs, addresses. |
 
 Utilities (also `.pl`-scoped): `muted` (ink-muted), `pollen-text`, `num` (tabular, no wrap),
 `mono` (mono font, inherit size). The whole page has tabular figures on `body`.
 
-Under 640px the dashboard (`.pl.pl-app`) shrinks `t-display` to 32 / 40.
+At max-width 640px `base.css` steps `t-display` down to 32 / 40 (-0.32px) and `t-title` to
+24 / 32 (-0.12px) on every page, and `--section-space` drops to 64px, so `pl-sec` pads 64px.
 
 ## Status tone rule
 
@@ -111,8 +119,8 @@ a class (`<i className="Locked">`) and `pl-row-in--<Status>` washes a new row.
 
 ## Shared classes (`components.css`)
 
-Single-class selectors are the rule. Some are written `.pl .x` because they must beat a base
-reset (see Rules). Markup shown is minimal.
+Classes moved from the landing keep their original single-class selectors (landing parity);
+newer ones are written `.pl .pl-x` (see Rules). Markup shown is minimal.
 
 ### Card and link
 
@@ -183,7 +191,8 @@ Connect). Put an `<h3>` in each `<li>`; `pl-cmd` is an inline command chip.
 ### Announcement, nav and logo
 
 `pl-announce`: centred strip above the nav. `pl-livedot`: 6px pollen dot with halo.
-`pl-nav`: flex nav row (`pl-nav__links`, `pl-nav__end`). `pl-logo`: lockup wrapper;
+`pl-nav`: flex nav row (`pl-nav__links`, `pl-nav__end`); `pl-nav__links` is hidden at
+max-width 640px (the dashboard uses its own `pl-app__tabs` row instead). `pl-logo`: lockup wrapper;
 `pl-logo--sm` is the table-header size; `pl-mark` and `pl-wordmark` are the two parts
 (use the `Logo` primitive instead of writing these).
 
@@ -199,7 +208,8 @@ Connect). Put an `<h3>` in each `<li>`; `pl-cmd` is an inline command chip.
 
 `pl-tag`: pollen pill; `pl-tag--neutral`: grey pill. `pl-well` (+ `pl-well__top`): canvas-coloured
 inset panel. `pl-rows`: label-left, value-right rows split by hairlines. `pl-dot` +
-`pl-dot--free` / `pl-dot--locked`: 8px legend square. `pl-meter`: two-segment bar, first span ink
+`pl-dot--free` / `pl-dot--locked`: 8px legend square; it only takes its size as a flex item, so
+use it inside a `pl-rows` row (an `<i>` elsewhere stays inline and collapses). `pl-meter`: two-segment bar, first span ink
 (free), last span pollen (locked).
 
 ```html
@@ -287,8 +297,8 @@ class here.
 
 ### Layout and motion (`base.css`)
 
-`pl-wrap`: max 1440px, centred, side padding `--gutter`. `pl-sec`: hairline top, 96px vertical
-padding. `pl-head` (+ `pl-head__r`, `pl-head__n`) and `pl-lead`: two-column section head, one
+`pl-wrap`: max `--content-max` (1440px), centred, side padding `--gutter`. `pl-sec`: hairline
+top, `--section-space` vertical padding (96px; 64px at max-width 640px). `pl-head` (+ `pl-head__r`, `pl-head__n`) and `pl-lead`: two-column section head, one
 column at 900px. Prefer the `SectionHead` primitive.
 `pl-row-in` (+ `pl-row-in--Locked`): 1.4s wash on a row that mounts. `pl-tick`: 0.5s number tick;
 key the element on its value so it replays. Both are off under `prefers-reduced-motion`.
@@ -298,7 +308,9 @@ key the element on its value so it replays. Both are off under `prefers-reduced-
 Not shared, listed so you do not reinvent them: `pl-app` (page frame) with `pl-app__main`,
 `pl-block` (48px stack gap), `pl-checklist` / `pl-check`, `pl-vault*`, `dash-link` (underlined
 in-text link), `dash-cards` (two cards, one column at 900px), `dash-balances` (three-cell stat
-band), `dash-products*` (management list), `dash-feed*` (commission feed columns).
+band), `dash-products*` (management list, `dash-products__empty` for its empty note),
+`dash-connect__note` (reason under a disabled button), `dash-feed*` (commission feed columns).
+Inside `pl-app`, `pl-setup` rows get a 16px gap (the landing keeps 6px).
 
 ## React primitives (`components/ui`, import from `@/components/ui`)
 
@@ -306,7 +318,7 @@ band), `dash-products*` (management list), `dash-feed*` (commission feed columns
 |--------|-------|---------|
 | `Button` | `variant?: "primary" \| "secondary"` (default primary); `size?: "md" \| "sm" \| "xs"` (default md); `className?`; `children`. With `href`: `external?: boolean`; a path starting `/` renders `next/link`, anything else `<a>` (`external` adds `target="_blank" rel="noreferrer"`). Without `href`: any `<button>` attribute except `className`/`children`; `type` defaults to `"button"`. | `pl-btn` link or button |
 | `buttonClass` | `({ variant?, size?, className? }) => string` | The class string, for non-Button elements. |
-| `Field` | `id`, `label`, `hint?`, `error?: string \| null`, `suffix?: string`, `children: ReactElement` (the input, with the same `id` and `className="pl-input"`) | `pl-field`; `suffix` wraps in `pl-input-suffix`; `error` has `role="alert"`. |
+| `Field` | `id`, `label`, `hint?`, `error?: string \| null`, `suffix?: string`, `children: ReactElement` (the input, with the same `id` and `className="pl-input"`) | `pl-field`; `suffix` wraps in `pl-input-suffix`; `error` has `role="alert"`. The input is cloned with `aria-describedby` pointing at the unit (`${id}-unit`), hint (`${id}-hint`) and error (`${id}-error`) that are shown (added after any `aria-describedby` you pass), and `aria-invalid` while there is an error unless you pass `aria-invalid` yourself. |
 | `SectionHead` | `id`, `n?`, `title`, `headline?`, `second?` (muted line), `lead?: ReactNode`, `as?: "h1" \| "h2"` (default h2) | `pl-head`; dashboard pages pass `as="h1"`. |
 | `Stat` | `label: ReactNode`, `value: ReactNode`, `unit?: string`, `tone?: string` (class, e.g. `"pollen-text"`) | One `<div>` cell with `dt`/`dd`; render inside `<dl className="pl-stats">`. |
 | `Tag` | `children`, `tone?: "pollen" \| "neutral"` (default pollen), `className?` | `pl-tag t-caption` span. |
@@ -314,10 +326,10 @@ band), `dash-products*` (management list), `dash-feed*` (commission feed columns
 | `Mark` | `size?: number` (default 32), `color?: string` (default `#f5b83d`) | The hexagon-petal SVG (`pl-mark`). |
 
 ```tsx
-import { Button, Field, SectionHead, Stat, Tag } from "@/components/ui";
+import { Button, Field, SectionHead } from "@/components/ui";
 
 <SectionHead id="budget-title" as="h1" title="Budget" lead="Commissions are paid from USDC you deposit here." />
-<Field id="amount" label="Amount" suffix="USDC" error={error}>
+<Field id="amount" label="Amount" hint="Wallet holds 125 USDC" suffix="USDC">
   <input id="amount" className="pl-input" inputMode="decimal" />
 </Field>
 <Button variant="secondary" size="sm" href="/demo">Live demo shop</Button>
@@ -329,9 +341,13 @@ import { Button, Field, SectionHead, Stat, Tag } from "@/components/ui";
    `components.css`. A rule only one page uses lives in that page's CSS (`landing.css`,
    `dashboard.css`). Move a rule to `components.css` as soon as a second page needs it, selector
    unchanged.
-2. **`.pl .x` only when overriding a base reset.** `.pl a { color: inherit }`, `.pl h3 { ... }`,
-   `.pl ul { padding: 0 }` and similar have specificity (0,1,1) or more. If a component's colour,
-   weight or margin loses to one of them, scope it as `.pl .pl-x`. Otherwise use a single class.
+2. **New shared classes are `.pl`-scoped.** Write a new class in `components.css` as
+   `.pl .pl-x` (as `pl-field`, `pl-input`, `pl-notice`, `pl-form`, `pl-switch`, `pl-setup` do), so
+   it beats the base resets (`.pl a { color: inherit }`, `.pl p { margin: 0 }`, `.pl h3 { ... }`,
+   `.pl ul { padding: 0 }`, all (0,1,1) or more) by specificity instead of by load order. The
+   single-class selectors moved from the landing (`pl-btn`, `pl-card`, `pl-tag`, `pl-stats`, ...)
+   stay as they are, because changing them risks landing parity. Page rules that style an element
+   (`p`, `a`, `li`) inside a class need the `.pl` prefix too (`.pl .dash-products__empty`).
 3. **No colour outside `tokens.css`.** Components use `var(--token)`. If a design needs a new
    colour, add the token first. (Two legacy literals remain: `#d8dae6` on `.tile-img` and `#fff`
    on `.pl-nav a.t-nav`; do not copy them.)
@@ -349,7 +365,7 @@ import { Button, Field, SectionHead, Stat, Tag } from "@/components/ui";
 6. **Status colours** come from `statusTone()` only. `--positive` / `--negative` are for notices
    and form errors.
 7. **Reduced motion.** Any new animation must be disabled under `prefers-reduced-motion: reduce`
-   (base.css does it for `pl-row-in`, `pl-tick`, and all transitions).
+   (base.css does it for `pl-row-in`, `pl-tick`, and all transitions, pseudo-elements included).
 8. **Text links** are not underlined by the base. In running text add `dash-link` (dashboard) or
    style it in the page CSS; the hover state is `opacity: 0.7`.
 
@@ -366,6 +382,8 @@ import { Button, Field, SectionHead, Stat, Tag } from "@/components/ui";
    `pl-stats`, `pl-rows`, `pl-field`, `pl-notice`) before writing CSS. Page-only rules go in
    `dashboard.css` with a `dash-` prefix.
 5. Add the page to `PAGES` in `app/dev/dashboard/page.tsx` so it can be previewed on fixtures.
+   The keys today are `overview`, `connect`, `products`, `budget` and `commissions`; a new page
+   adds its own key, which is the `?page=` value below.
 6. **Check on the fixture preview** (`/dev/dashboard?page=<key>&state=full|new`, development
    only, production answers 404; data from `dashboardFixture` in `lib/client/fixtures.ts`, no
    wallet, devnet or database needed) at **1440 px** and **375 px**. At 1440 check the grid and

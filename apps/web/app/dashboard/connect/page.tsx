@@ -22,7 +22,7 @@ export default function ConnectPage() {
         lead="Your shop account on Solana, which holds the commission budget, and the Shopify custom app Polliny uses to read products and orders."
       />
       <ol className="pl-setup">
-        <li aria-labelledby="chain-title">
+        <li>
           <h2 id="chain-title" className="t-body">
             Shop account on Solana
           </h2>
@@ -35,7 +35,7 @@ export default function ConnectPage() {
             <CreateShopForm onDone={refresh} />
           )}
         </li>
-        <li aria-labelledby="shopify-title">
+        <li>
           <h2 id="shopify-title" className="t-body">
             Shopify store
           </h2>
@@ -194,10 +194,18 @@ function ShopifyForm({
         />
       </Field>
       <div>
-        <Button type="submit" disabled={disabled || busy}>
+        <Button
+          type="submit"
+          disabled={disabled || busy}
+          aria-describedby={disabled ? "shopify-disabled-note" : undefined}
+        >
           {connectedDomain ? "Save and re-import products" : "Connect store"}
         </Button>
-        {disabled && <p className="t-small muted" style={{ marginTop: 8 }}>Create the shop on Solana first.</p>}
+        {disabled && (
+          <p id="shopify-disabled-note" className="t-small muted dash-connect__note">
+            Create the shop on Solana first.
+          </p>
+        )}
       </div>
       <TxNotice status={status} />
     </form>

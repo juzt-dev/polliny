@@ -6,7 +6,7 @@
 
 .pl-card {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 
 .pl-tlink {
@@ -31,7 +31,7 @@
   height: 48px;
   padding: 0 24px;
   border: 0;
-  border-radius: 1000px;
+  border-radius: var(--radius-pill);
   font: inherit;
   font-size: 14px;
   line-height: 20px;
@@ -288,6 +288,13 @@
   cursor: not-allowed;
 }
 
+/* High-contrast mode drops the fills; draw the track and knob in system colours. */
+@media (forced-colors: active) {
+  .pl .pl-switch { border: 1px solid ButtonText; }
+  .pl .pl-switch::before { background: ButtonText; }
+  .pl .pl-switch:checked { background: Highlight; }
+}
+
 /* Numbered setup list: pollen counters, hairline rows (landing Developers, dashboard Connect). */
 .pl .pl-setup {
   counter-reset: pl-setup;
@@ -316,14 +323,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pl .pl-setup h2,
 .pl .pl-setup h3 { font-weight: 450; }
-.pl .pl-setup h2 { font-weight: 450; }
 
-.pl-setup a {
+/* Scoped under .pl so it beats `.pl a` by specificity, not load order. */
+.pl .pl-setup a {
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--hairline);
   text-underline-offset: 4px;
+}
+
+/* `.pl a:hover` drops the underline; restate it so the tie above does not keep the line on hover. */
+.pl .pl-setup a:hover {
+  text-decoration: none;
 }
 
 .pl-btns {
@@ -419,7 +432,7 @@
 
 .pl-tag {
   padding: 2px 8px;
-  border-radius: 1000px;
+  border-radius: var(--radius-pill);
   background: var(--pollen-soft);
   color: var(--pollen-text);
 }
@@ -570,7 +583,7 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   border: 1px solid var(--hairline);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 
@@ -596,7 +609,7 @@
 
 .pl .tile {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 

@@ -71,7 +71,7 @@ export default function ProductsPage() {
           {activeCount} of {view.products.length} offered to agents
         </p>
         {view.products.length === 0 ? (
-          <p className="t-small muted" style={{ marginTop: 16 }}>
+          <p className="t-small muted dash-products__empty">
             No products imported yet.{" "}
             <Link href="/dashboard/connect" className="dash-link">
               Connect your store
