@@ -7,11 +7,11 @@ import { loadDemoView } from "@/lib/shopView";
 import type { ShopView } from "@/lib/views";
 import { Developers } from "./AgentPanel";
 import { LiveProvider, type LiveStatus } from "./DemoLive";
+import { Logo } from "@/components/ui";
 import { exampleView } from "./example";
 import {
   ArrowRight,
   ArrowUpRight,
-  Logo,
   IlBudget,
   IlHold,
   IlLink,

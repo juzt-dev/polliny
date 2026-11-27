@@ -82,6 +82,133 @@
   background: var(--secondary-fill-hover);
 }
 
+/* Disabled and busy: dimmed, and the hover/active feedback is switched off. */
+.pl .pl-btn:disabled,
+.pl .pl-btn[aria-busy="true"],
+.pl .pl-btn:disabled:hover,
+.pl .pl-btn[aria-busy="true"]:hover {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pl .pl-btn--primary:disabled:hover,
+.pl .pl-btn--primary[aria-busy="true"]:hover,
+.pl .pl-btn--primary:disabled:active,
+.pl .pl-btn--primary[aria-busy="true"]:active {
+  filter: none;
+}
+
+.pl .pl-btn--secondary:disabled:hover,
+.pl .pl-btn--secondary[aria-busy="true"]:hover {
+  background: var(--secondary-fill);
+}
+
+/* ---------- Form fields and notices ---------- */
+
+.pl .pl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl .pl-field__label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  letter-spacing: 0.14px;
+}
+
+.pl .pl-field__hint {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  letter-spacing: 0.24px;
+  color: var(--ink-muted);
+}
+
+.pl .pl-field__error {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  letter-spacing: 0.24px;
+  color: var(--negative);
+}
+
+.pl .pl-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.pl .pl-input:focus {
+  border-color: var(--pollen);
+}
+
+.pl .pl-input::placeholder {
+  color: var(--ink-muted);
+}
+
+/* The input and its trailing unit share one box; the input drops its own border. */
+.pl .pl-input-suffix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  transition: border-color 0.15s ease;
+}
+
+.pl .pl-input-suffix:focus-within {
+  border-color: var(--pollen);
+}
+
+.pl .pl-input-suffix .pl-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.pl .pl-notice {
+  padding: 12px 16px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  border-left: 2px solid var(--hairline);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0.14px;
+}
+
+.pl .pl-notice--ok {
+  border-left-color: var(--positive);
+  color: var(--positive);
+}
+
+.pl .pl-notice--error {
+  border-left-color: var(--negative);
+  color: var(--negative);
+}
+
+.pl .pl-notice--pending {
+  border-left-color: var(--pollen);
+  color: var(--pollen);
+}
+
 .pl-btns {
   display: flex;
   flex-wrap: wrap;
@@ -178,6 +305,11 @@
   border-radius: 1000px;
   background: var(--pollen-soft);
   color: var(--pollen-text);
+}
+
+.pl .pl-tag--neutral {
+  background: var(--secondary-fill);
+  color: var(--ink-muted);
 }
 
 .pl .pl-well {
