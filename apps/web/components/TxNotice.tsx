@@ -49,7 +49,7 @@ export function useTxRunner(onDone?: () => Promise<void> | void) {
 export function TxNotice({ status }: { status: TxStatus }) {
   if (status.kind === "idle") return null;
   return (
-    <p className={`notice notice-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>
+    <p className={`pl-notice pl-notice--${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>
       {status.text}
       {status.kind === "ok" && status.signature && (
         <>

@@ -209,6 +209,61 @@
   color: var(--pollen);
 }
 
+/* Stacked form: fields, help text, then the action. */
+.pl .pl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pl .pl-form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (min-width: 640px) {
+  .pl .pl-form__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Numbered setup list: pollen counters, hairline rows (landing Developers, dashboard Connect). */
+.pl .pl-setup {
+  counter-reset: pl-setup;
+  border-top: 1px solid var(--hairline);
+  min-width: 0;
+}
+
+.pl-setup li {
+  counter-increment: pl-setup;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px 0 24px 44px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-setup li::before {
+  content: counter(pl-setup, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 24px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--pollen-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pl .pl-setup h3 { font-weight: 450; }
+.pl .pl-setup h2 { font-weight: 450; }
+
+.pl-setup a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 4px;
+}
+
 .pl-btns {
   display: flex;
   flex-wrap: wrap;

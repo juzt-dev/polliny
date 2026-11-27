@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { buttonClass } from "@/components/ui";
 
 export function CopyButton({
   text,
   label = "Copy",
-  className = "btn btn-pollen btn-small",
+  className = buttonClass({ variant: "secondary", size: "xs" }),
 }: {
   text: string;
   label?: string;
