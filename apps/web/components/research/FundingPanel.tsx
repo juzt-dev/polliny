@@ -9,11 +9,11 @@ import { vaultTx } from "@/lib/client/chain";
 import { researchApi, unitsToUsd, useHydrated } from "@/lib/client/research";
 import type { WalletState } from "@/lib/client/wallet";
 import type { Campaign, FundingStatus } from "@/lib/research/contract";
-import { usdc } from "@/lib/format";
+import { shortAddr, usdc } from "@/lib/format";
 
 /**
  * Sponsor funds the study from their own wallet on devnet into their reward
- * vault (hold 0), and signs every transaction.
+ * vault, reserves the study's budget, and signs every transaction.
  */
 export function FundingPanel({
   campaign,
@@ -63,10 +63,11 @@ export function FundingPanel({
     );
   }
 
-  const shortfall = BigInt(funding.requiredUnits) - BigInt(funding.vaultFreeUnits);
+  const shortfall = BigInt(funding.depositUnits);
   const needDeposit = shortfall > 0n;
   const walletShort = needDeposit && BigInt(funding.sponsorUsdcUnits) < shortfall;
   const wrongWallet = wallet.address !== campaign.sponsorWallet;
+  const reserved = funding.study !== null;
 
   async function publish() {
     setPublishError(null);
@@ -93,14 +94,19 @@ export function FundingPanel({
         <SourceChip kind="rewards" network="devnet" />
       </div>
       <p className="t-small muted">
-        You sign each transaction. Polliny&apos;s verifier can only allocate the published reward to a wallet
-        that completed the interview; it cannot move funds anywhere else.
+        You sign each transaction. Reserving the budget fixes the reward and the participant count on chain.
+        Polliny&apos;s verifier can then only allocate that reward, once per wallet, to a wallet that completed
+        the interview; it cannot move funds anywhere else.
       </p>
 
       <dl className="rs-stats">
         <Figure label="Vault free" value={`${usdc(funding.vaultFreeUnits)} USDC`} />
-        <Figure label="Vault allocated" value={`${usdc(funding.vaultLockedUnits)} USDC`} />
-        <Figure label="This study needs" value={`${usdc(funding.requiredUnits)} USDC`} />
+        <Figure label="Study budget" value={`${usdc(funding.budgetUnits)} USDC`} note="rewards plus platform fee" />
+        <Figure
+          label="Reserved on chain"
+          value={funding.study ? `${usdc(funding.study.reservedUnits)} USDC` : "—"}
+          note={funding.study ? `${funding.study.rewardsAllocated} of ${funding.study.maxRewards} allocated` : undefined}
+        />
         <Figure
           label="Your wallet"
           value={`${usdc(funding.sponsorUsdcUnits)} USDC`}
@@ -132,25 +138,6 @@ export function FundingPanel({
             </Button>
           )}
         </li>
-        {funding.vaultExists && funding.holdSeconds !== 0 ? (
-          <li>
-            <div className="rs-steps__text">
-              <h3 className="t-body">Set the hold to 0 seconds</h3>
-              <p className="t-small muted">
-                Research rewards are paid right after verification. This wallet’s vault already has a{" "}
-                {funding.holdSeconds}s hold from earlier use; setting it to 0 applies to everything this vault
-                pays. Prefer a dedicated sponsor wallet.
-              </p>
-            </div>
-            <Button
-              size="sm"
-              disabled={tx.busy || wrongWallet}
-              onClick={() => tx.run("Updating the hold…", "Hold set to 0.", () => vaultTx.clearHold(wallet))}
-            >
-              Set hold to 0
-            </Button>
-          </li>
-        ) : null}
         <li>
           <div className="rs-steps__text">
             <h3 className={`t-body${funding.vaultExists && !needDeposit ? " rs-steps__done" : ""}`}>
@@ -174,6 +161,34 @@ export function FundingPanel({
             </Button>
           ) : (
             <span className="t-small pollen-text">{funding.vaultExists ? "Funded" : "—"}</span>
+          )}
+        </li>
+        <li>
+          <div className="rs-steps__text">
+            <h3 className={`t-body${reserved ? " rs-steps__done" : ""}`}>Reserve the study budget</h3>
+            <p className="t-small muted">
+              Moves {usdc(funding.budgetUnits)} USDC from the vault&apos;s free balance into this study&apos;s
+              account{" "}
+              <span className="mono" title={funding.studyAccount}>
+                {shortAddr(funding.studyAccount)}
+              </span>
+              .
+            </p>
+          </div>
+          {reserved ? (
+            <span className="t-small pollen-text">Reserved</span>
+          ) : (
+            <Button
+              size="sm"
+              disabled={tx.busy || wrongWallet || !funding.vaultExists || needDeposit}
+              onClick={() =>
+                tx.run("Reserving the budget…", "Budget reserved.", () =>
+                  vaultTx.reserveStudy(wallet, campaign.id, campaign.rewardUnits, campaign.maxParticipants),
+                )
+              }
+            >
+              Reserve
+            </Button>
           )}
         </li>
       </ol>

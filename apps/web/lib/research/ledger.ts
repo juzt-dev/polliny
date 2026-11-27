@@ -1,8 +1,8 @@
 import "server-only";
 import { PROGRAM_ID } from "@polliny/chain";
 import { PublicKey } from "@solana/web3.js";
-import { fetchRewardVault } from "@/lib/chain";
-import { vaultAddress, vaultTokenAddress } from "@/lib/escrow";
+import { fetchRewardVault, fetchStudy } from "@/lib/chain";
+import { studyAddress, vaultAddress, vaultTokenAddress } from "@/lib/escrow";
 import { shortAddr } from "@/lib/format";
 import type { PublicLedger } from "@/lib/research/contract";
 import {
@@ -35,11 +35,12 @@ export async function buildPublicLedger(): Promise<PublicLedger> {
   const now = Date.now();
   let study: PublicLedger["study"] = null;
   if (campaign) {
-    const [sessions, rewards, vault] = await Promise.all([
+    const [sessions, rewards, vault, budget] = await Promise.all([
       listCampaignSessions(campaign.id),
       listRewards(campaign.id),
       // Devnet down must not hide the payouts the database already knows about.
       fetchRewardVault(campaign.sponsorWallet).catch(() => null),
+      fetchStudy(campaign.sponsorWallet, campaign.id).catch(() => null),
     ]);
     const sponsor = new PublicKey(campaign.sponsorWallet);
     const paid = rewards.filter((r) => r.status === "paid");
@@ -54,8 +55,9 @@ export async function buildPublicLedger(): Promise<PublicLedger> {
       completedInterviews: sessions.filter((s) => s.status === "completed").length,
       vaultAccount: vaultAddress(sponsor).toBase58(),
       vaultTokens: vaultTokenAddress(sponsor).toBase58(),
-      vaultFreeUnits: vault?.freeUnits ?? null,
       vaultLockedUnits: vault?.lockedUnits ?? null,
+      studyAccount: studyAddress(sponsor, campaign.id).toBase58(),
+      studyReservedUnits: budget?.reservedUnits ?? null,
       paidCount: paid.length,
       paidUnits: paid.reduce((sum, r) => sum + BigInt(r.amount_units), 0n).toString(),
       rows: [...rewards]

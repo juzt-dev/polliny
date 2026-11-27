@@ -4,9 +4,9 @@ import { fundingStatus } from "@/lib/research/settlement";
 import { publishCampaign } from "@/lib/research/store";
 
 /**
- * `POST /api/research/campaigns/:id/publish` opens the study once the
- * sponsor's on-chain vault (hold 0) has enough free USDC for every slot of
- * every live study of this sponsor plus this one. 402 otherwise.
+ * `POST /api/research/campaigns/:id/publish` opens the study once its whole
+ * budget is reserved on chain with the draft's reward and participant count.
+ * 402 otherwise.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   try {

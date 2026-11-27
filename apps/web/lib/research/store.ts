@@ -173,12 +173,6 @@ export async function setCampaignStatus(id: string, status: CampaignStatus): Pro
   if (error) throw new Error(`update campaign status: ${error.message}`);
 }
 
-/** Live campaigns of a sponsor (they share one on-chain vault). */
-export async function listLiveCampaigns(sponsor: string): Promise<Campaign[]> {
-  const res = await db().from("research_campaigns").select("*").eq("sponsor_wallet", sponsor).eq("status", "live");
-  return (must(res, "list live campaigns") as CampaignRow[]).map(toCampaign);
-}
-
 /**
  * The study the public ledger features: the one behind the newest paid reward
  * (if it is still published), else the newest live study, else null.

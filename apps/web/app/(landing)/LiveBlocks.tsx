@@ -147,9 +147,9 @@ function HeroBody({ study }: { study: Study }) {
             </span>
           </div>
           <div className="pl-stat">
-            <span className="pl-stat__label">Free in vault, USDC</span>
-            <span key={study.vaultFreeUnits} className="t-num-lg pl-tick">
-              {study.vaultFreeUnits !== null ? usdc(study.vaultFreeUnits) : "—"}
+            <span className="pl-stat__label">Reserved for the study, USDC</span>
+            <span key={study.studyReservedUnits} className="t-num-lg pl-tick">
+              {study.studyReservedUnits !== null ? usdc(study.studyReservedUnits) : "—"}
             </span>
           </div>
         </div>
@@ -173,13 +173,13 @@ function HeroBody({ study }: { study: Study }) {
 export function VaultWell() {
   const { ledger } = useLive();
   const study = ledger?.study ?? null;
-  const read = study !== null && study.vaultFreeUnits !== null && study.vaultLockedUnits !== null;
-  const free = read ? BigInt(study.vaultFreeUnits!) : 0n;
+  const read = study !== null && study.studyReservedUnits !== null && study.vaultLockedUnits !== null;
+  const free = read ? BigInt(study.studyReservedUnits!) : 0n;
   const locked = read ? BigInt(study.vaultLockedUnits!) : 0n;
   const total = free + locked;
   const freeGrow = total > 0n ? Number((free * 1000n) / total) : 0;
   const rows = [
-    { key: "free", label: "Free for new rewards", value: read ? usdc(free) : "—", tone: "" },
+    { key: "free", label: "Reserved for new rewards", value: read ? usdc(free) : "—", tone: "" },
     { key: "locked", label: "Allocated, not yet paid", value: read ? usdc(locked) : "—", tone: "pollen-text" },
     { key: "rate", label: "Reward per interview", value: study ? `${usdc(study.rewardUnits)} USDC` : "—", tone: "" },
   ];
@@ -194,7 +194,7 @@ export function VaultWell() {
       <div
         className="pl-meter"
         role="img"
-        aria-label={read ? `${usdc(free)} USDC free, ${usdc(locked)} USDC allocated` : "Vault not read yet"}
+        aria-label={read ? `${usdc(free)} USDC reserved, ${usdc(locked)} USDC allocated` : "Vault not read yet"}
       >
         <span style={{ flexGrow: freeGrow }} />
         <span style={{ flexGrow: total > 0n ? 1000 - freeGrow : 0, minWidth: locked > 0n ? 8 : 0 }} />
@@ -229,8 +229,8 @@ export function Ledger() {
   const study = ledger?.study ?? null;
   const counters = [
     {
-      label: "Free in vault, USDC",
-      value: study?.vaultFreeUnits != null ? usdc(study.vaultFreeUnits) : "—",
+      label: "Reserved for the study, USDC",
+      value: study?.studyReservedUnits != null ? usdc(study.studyReservedUnits) : "—",
       tone: "",
     },
     {
@@ -374,6 +374,9 @@ export function ChainAddresses() {
           </span>
           <span>
             Vault USDC <Addr address={ledger.study.vaultTokens} />
+          </span>
+          <span>
+            Study budget <Addr address={ledger.study.studyAccount} />
           </span>
         </>
       )}

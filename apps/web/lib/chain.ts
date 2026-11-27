@@ -3,7 +3,7 @@ import { Program } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
-import { type RewardVault, readVault } from "@/lib/escrow";
+import { type RewardVault, type StudyBudget, readStudy, readVault } from "@/lib/escrow";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
@@ -60,6 +60,12 @@ function toPubkey(value: string, label: string): PublicKey {
 export async function fetchRewardVault(sponsor: string): Promise<RewardVault | null> {
   const { program } = await getChain();
   return readVault(program, toPubkey(sponsor, "sponsor wallet"));
+}
+
+/** A study's on-chain budget, uncached, or null before the sponsor reserved it. */
+export async function fetchStudy(sponsor: string, campaignId: string): Promise<StudyBudget | null> {
+  const { program } = await getChain();
+  return readStudy(program, toPubkey(sponsor, "sponsor wallet"), campaignId);
 }
 
 /** A wallet's SOL (lamports) and devnet USDC (base units; 0 when it has no USDC account). */

@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
+import type { PublicKey } from "@solana/web3.js";
 
 /**
  * Reward arithmetic on top of the deployed escrow program.
  *
  * The program's `release` pays `amount - floor(amount * fee_bps / 10_000)`
  * to the recipient and the fee to the platform treasury. The participant must
- * receive exactly the disclosed reward, so the backend locks a grossed-up
- * amount: the smallest `gross` whose payout equals `reward`. The difference is
- * the platform service fee, paid by the sponsor's vault, never by the
- * participant.
+ * receive exactly the disclosed reward, so each reward is grossed up to the
+ * smallest `gross` whose payout equals `reward`. `create_study` computes the
+ * same gross on chain; the app computes it to show the draft's cost. The
+ * difference is the platform service fee, paid by the sponsor's vault, never
+ * by the participant.
  */
 
 const BPS = 10_000n;
@@ -35,12 +37,16 @@ export function grossForPayout(reward: bigint, feeBps: number): bigint {
 }
 
 /**
- * 32-byte reference of one wallet's reward in one campaign. It seeds the
- * on-chain reward account, so a second allocation for the same pair fails on
- * chain ("already in use"): one claim per wallet per campaign.
+ * 32-byte reference of one wallet's reward in one study:
+ * sha256("research" || study account || wallet). The program recomputes it,
+ * so the verifier cannot pick another, and it seeds the reward account, so a
+ * second allocation for the same pair fails on chain: one reward per wallet
+ * per study.
  */
-export function rewardRef(campaignId: string, wallet: string): Uint8Array {
-  return Uint8Array.from(createHash("sha256").update(`research:${campaignId}:${wallet}`).digest());
+export function rewardRef(study: PublicKey, wallet: PublicKey): Uint8Array {
+  return Uint8Array.from(
+    createHash("sha256").update("research").update(study.toBytes()).update(wallet.toBytes()).digest(),
+  );
 }
 
 export const toHex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");

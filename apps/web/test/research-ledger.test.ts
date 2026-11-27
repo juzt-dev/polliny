@@ -7,7 +7,7 @@ const store = vi.hoisted(() => ({
   listCampaignSessions: vi.fn(),
   listRewards: vi.fn(),
 }));
-const chain = vi.hoisted(() => ({ fetchRewardVault: vi.fn() }));
+const chain = vi.hoisted(() => ({ fetchRewardVault: vi.fn(), fetchStudy: vi.fn() }));
 
 vi.mock("@/lib/research/store", () => store);
 vi.mock("@/lib/chain", () => chain);
@@ -53,7 +53,7 @@ describe("buildPublicLedger", () => {
 
   it("exposes only on-chain facts: short wallet, amount and tx signatures", async () => {
     store.featuredCampaign.mockResolvedValue({
-      id: "c1",
+      id: "4f6c1a52-9d1e-4b7a-8c3e-2a5b6d7e8f90",
       title: "Why wallets went quiet",
       objective: "Learn why",
       status: "live",
@@ -79,12 +79,14 @@ describe("buildPublicLedger", () => {
       },
     ]);
     chain.fetchRewardVault.mockRejectedValue(new Error("devnet down"));
+    chain.fetchStudy.mockRejectedValue(new Error("devnet down"));
 
     const ledger = await buildPublicLedger();
     const study = ledger.study!;
     expect(study.slotsLeft).toBe(2);
     expect(study.paidUnits).toBe("5000000");
-    expect(study.vaultFreeUnits).toBeNull();
+    expect(study.vaultLockedUnits).toBeNull();
+    expect(study.studyReservedUnits).toBeNull();
     expect(study.rows).toEqual([
       { status: "paid", walletShort: `${WALLET.slice(0, 4)}…${WALLET.slice(-4)}`, amountUnits: "5000000", lockTx: "LOCK", releaseTx: "RELEASE", createdAt: earlier },
     ]);

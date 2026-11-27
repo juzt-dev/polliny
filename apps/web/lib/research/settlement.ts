@@ -8,29 +8,30 @@ import {
   type TransactionInstruction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
-import { type Polliny, configPda } from "@polliny/chain";
+import { type Polliny, configPda, fromUnits } from "@polliny/chain";
 import type { Program } from "@anchor-lang/core";
 import { classifyChainError, parseSecretKey } from "@/lib/verifier";
-import { fetchRewardVault, fetchWalletBalances, getChain } from "@/lib/chain";
-import { allocateIx, isRegistered, payOutIx, readRewardState, rewardAddress } from "@/lib/escrow";
-import type { Campaign, RewardView } from "@/lib/research/contract";
-import { rewardRef, toHex } from "@/lib/research/rewards";
+import { fetchRewardVault, fetchStudy, fetchWalletBalances, getChain } from "@/lib/chain";
 import {
-  type RewardRow,
-  getReward,
-  insertReward,
-  listLiveCampaigns,
-  listRewards,
-  toRewardView,
-  updateReward,
-} from "@/lib/research/store";
+  allocateIx,
+  isRegistered,
+  payOutIx,
+  readRewardState,
+  readStudy,
+  rewardAddress,
+  studyAddress,
+} from "@/lib/escrow";
+import type { Campaign, FundingStatus, RewardView } from "@/lib/research/contract";
+import { rewardRef, toHex } from "@/lib/research/rewards";
+import { type RewardRow, getReward, insertReward, toRewardView, updateReward } from "@/lib/research/store";
 
 /**
  * Devnet settlement through the escrow adapter (lib/escrow.ts):
- * - the sponsor's reward vault (hold 0) holds the research budget;
- * - after a verified completion the verifier allocates the grossed-up reward
- *   at rewardAddress(sponsor, rewardRef(campaign, wallet)), so a second
- *   allocation for the same wallet fails on chain;
+ * - the sponsor reserves the study's whole budget on chain (create_study),
+ *   which fixes the reward and the participant count;
+ * - after a verified completion the verifier allocates the study's fixed
+ *   reward at rewardAddress(sponsor, rewardRef(study, wallet)); the program
+ *   checks the reference, so a second allocation for the same wallet fails;
  * - the payout then sends exactly the reward to the participant and the
  *   platform fee to the treasury. The verifier pays the fees and ATA rent.
  * Claude and ElevenLabs never sign anything; only this module does.
@@ -76,52 +77,57 @@ export class ClaimError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code: "needs_registration" | "already_claimed" | "in_progress" | "insufficient_funds" | "unfunded" | "chain",
+    readonly code: "needs_registration" | "already_claimed" | "in_progress" | "study_unavailable" | "chain",
     readonly reward?: RewardView,
   ) {
     super(message);
   }
 }
 
-/** Units this campaign still needs free in the vault: unallocated slots * gross. */
-export function remainingObligation(campaign: Campaign, allocatedOrPaid: number): bigint {
-  const open = Math.max(0, campaign.maxParticipants - allocatedOrPaid);
-  return BigInt(open) * BigInt(campaign.grossUnitsPerReward);
-}
-
-async function allocatedCount(campaignId: string): Promise<number> {
-  return (await listRewards(campaignId)).filter((r) => r.status === "allocated" || r.status === "paid").length;
-}
-
 /**
- * Free vault units all of the sponsor's live campaigns (plus `extra`, a draft
- * about to go live) still need.
+ * Whether the study can go live: the vault exists and the study's budget is
+ * reserved on chain with the draft's exact terms.
  */
-export async function sponsorObligation(sponsor: string, extra?: Campaign): Promise<bigint> {
-  const campaigns = await listLiveCampaigns(sponsor);
-  if (extra && !campaigns.some((c) => c.id === extra.id)) campaigns.push(extra);
-  let total = 0n;
-  for (const c of campaigns) total += remainingObligation(c, await allocatedCount(c.id));
-  return total;
-}
-
-export async function fundingStatus(campaign: Campaign) {
-  const [vault, balances, required] = await Promise.all([
+export async function fundingStatus(campaign: Campaign): Promise<FundingStatus> {
+  const [vault, study, balances] = await Promise.all([
     fetchRewardVault(campaign.sponsorWallet),
+    fetchStudy(campaign.sponsorWallet, campaign.id),
     fetchWalletBalances(campaign.sponsorWallet),
-    sponsorObligation(campaign.sponsorWallet, campaign),
   ]);
-  const problems: string[] = [];
+  const budget = BigInt(campaign.grossUnitsPerReward) * BigInt(campaign.maxParticipants);
   const free = BigInt(vault?.freeUnits ?? "0");
+  const deposit = study || free >= budget ? 0n : budget - free;
+  const problems: string[] = [];
   if (!vault) problems.push("The sponsor wallet has no reward vault yet.");
-  else if (vault.holdSeconds !== 0) problems.push("The vault hold must be 0 seconds so rewards pay out right after verification.");
-  if (free < required) problems.push(`The vault needs ${required - free} more USDC units free.`);
+  if (!study) {
+    problems.push(
+      deposit > 0n
+        ? `Deposit ${fromUnits(deposit)} more USDC, then reserve the study budget.`
+        : "Reserve the study budget on chain.",
+    );
+  } else if (study.closed) {
+    problems.push("The on-chain study is closed.");
+  } else if (
+    study.rewardUnits !== campaign.rewardUnits ||
+    study.maxRewards !== campaign.maxParticipants ||
+    study.grossUnits !== campaign.grossUnitsPerReward
+  ) {
+    problems.push(
+      `The on-chain study pays ${fromUnits(BigInt(study.rewardUnits))} USDC to ${study.maxRewards} participants; the draft no longer matches it.`,
+    );
+  }
   return {
     vaultExists: Boolean(vault),
-    holdSeconds: vault?.holdSeconds ?? null,
     vaultFreeUnits: free.toString(),
-    vaultLockedUnits: vault?.lockedUnits ?? "0",
-    requiredUnits: required.toString(),
+    budgetUnits: budget.toString(),
+    depositUnits: deposit.toString(),
+    studyAccount: studyAddress(new PublicKey(campaign.sponsorWallet), campaign.id).toBase58(),
+    study: study && {
+      reservedUnits: study.reservedUnits,
+      rewardsAllocated: study.rewardsAllocated,
+      maxRewards: study.maxRewards,
+      closed: study.closed,
+    },
     sponsorUsdcUnits: balances.usdcUnits,
     sponsorLamports: balances.lamports,
     ready: problems.length === 0,
@@ -143,7 +149,7 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
   const ctx = await context();
   const sponsor = new PublicKey(campaign.sponsorWallet);
   const recipient = new PublicKey(wallet);
-  const ref = rewardRef(campaign.id, wallet);
+  const ref = rewardRef(studyAddress(sponsor, campaign.id), recipient);
 
   let row: RewardRow | null = await getReward(campaign.id, wallet);
   if (row?.status === "paid") {
@@ -159,21 +165,18 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
     throw new ClaimError("Register the wallet on chain once before claiming.", 409, "needs_registration");
   }
 
-  const gross = BigInt(campaign.grossUnitsPerReward);
   if (!row) {
-    // An underfunded allocation would burn this wallet's one reward
-    // reference on chain, so refuse before sending it.
-    const vault = await fetchRewardVault(campaign.sponsorWallet);
-    if (!vault || BigInt(vault.freeUnits) < gross) {
-      throw new ClaimError("The study's reward vault does not have enough funds right now.", 402, "insufficient_funds");
+    const study = await readStudy(ctx.program, sponsor, campaign.id);
+    if (!study || study.closed || study.rewardsAllocated >= study.maxRewards) {
+      throw new ClaimError("This study has no reward budget left on chain.", 402, "study_unavailable");
     }
     row = await insertReward({
       campaign_id: campaign.id,
       session_id: sessionId,
       wallet,
       order_ref: toHex(ref),
-      amount_units: campaign.rewardUnits,
-      gross_units: gross.toString(),
+      amount_units: study.rewardUnits,
+      gross_units: study.grossUnits,
     });
     if (!row) throw new ClaimError("A claim for this wallet is already being processed.", 409, "in_progress");
   }
@@ -182,16 +185,12 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
     let state = await readRewardState(ctx.program, sponsor, ref);
     if (state === null) {
       try {
-        const lockTx = await send(ctx, await allocateIx(ctx.verifier.publicKey, sponsor, recipient, ref, gross));
+        const lockTx = await send(ctx, await allocateIx(ctx.verifier.publicKey, sponsor, campaign.id, recipient, ref));
         row = await updateReward(row.id, { lock_tx: lockTx, status: "allocating" });
       } catch (err) {
         if (classifyChainError(err).kind !== "already_in_use") throw err;
       }
       state = await readRewardState(ctx.program, sponsor, ref);
-    }
-    if (state === "unfunded") {
-      row = await updateReward(row.id, { status: "failed", error: "vault was underfunded at allocation" });
-      throw new ClaimError("The vault was underfunded when the reward was allocated.", 402, "unfunded", toRewardView(row));
     }
     if (state === "allocated") {
       row = await updateReward(row.id, { status: "allocated", error: null });

@@ -5,7 +5,7 @@ import { assertDevnet, toUnits } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
 import { Connection, PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { WalletState } from "@/lib/client/wallet";
-import { clearVaultHoldIx, depositIx, openVaultIx } from "@/lib/escrow";
+import { depositIx, openVaultIx, reserveStudyIx } from "@/lib/escrow";
 
 /**
  * Browser-side transaction building. Reads use a public devnet RPC (the
@@ -82,13 +82,16 @@ export async function sendInstructions(
 
 const key = (address: string) => new PublicKey(address);
 
-/** The sponsor's reward vault, signed by the connected sponsor wallet. */
+/** The sponsor's reward vault and study budget, signed by the connected sponsor wallet. */
 export const vaultTx = {
   open: async (wallet: WalletState) => sendInstructions(wallet, [await openVaultIx(key(wallet.address!))]),
-
-  clearHold: async (wallet: WalletState) => sendInstructions(wallet, [await clearVaultHoldIx(key(wallet.address!))]),
 
   /** `usd` like "20" or "2.5". */
   deposit: async (wallet: WalletState, usd: string) =>
     sendInstructions(wallet, [await depositIx(key(wallet.address!), toUnits(usd))]),
+
+  reserveStudy: async (wallet: WalletState, campaignId: string, rewardUnits: string, maxParticipants: number) =>
+    sendInstructions(wallet, [
+      await reserveStudyIx(key(wallet.address!), campaignId, BigInt(rewardUnits), maxParticipants),
+    ]),
 };

@@ -1,8 +1,9 @@
 /**
  * End-to-end check of the research loop against a running app (next dev),
  * the local Supabase stack and Solana devnet. Real: wallet signatures,
- * mainnet behavioral reads, Supabase state, devnet funding, the verifier's
- * lock + release, the duplicate-claim rejection and the 402 funding guard.
+ * mainnet behavioral reads, Supabase state, devnet funding, the on-chain
+ * study budget, the verifier's allocation and payout, the duplicate-claim
+ * rejection and the 402 guard on a study whose budget is not reserved.
  *
  * Simulated, and labeled as such in the output:
  * - the ElevenLabs call: the slot is reserved through the DB function the
@@ -27,7 +28,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 import { createClient } from "@supabase/supabase-js";
 import { Connection, Keypair, PublicKey, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { USDC_MINT, assertDevnet, explorerTx, fromUnits } from "@polliny/chain";
-import { depositIx, openVaultIx, registerParticipantIx } from "../lib/escrow";
+import { depositIx, openVaultIx, registerParticipantIx, reserveStudyIx } from "../lib/escrow";
 
 const BASE = process.env.BASE_URL?.trim() || "http://localhost:3000";
 const TOKEN_PROGRAM = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
@@ -136,15 +137,20 @@ async function main() {
   );
 
   step("Fund the devnet vault (sponsor signs)");
-  type Funding = { vaultExists: boolean; holdSeconds: number | null; vaultFreeUnits: string; requiredUnits: string; ready: boolean; problems: string[] };
+  type Funding = { vaultExists: boolean; depositUnits: string; study: object | null; ready: boolean; problems: string[] };
   let funding = (await call<Funding>("GET", `/api/research/campaigns/${campaignId}/funding`)).json;
   console.log(funding);
-  if (!funding.vaultExists) await sendTx("open reward vault (hold 0)", sponsor, [await openVaultIx(sponsor.publicKey)]);
-  else if (funding.holdSeconds !== 0) throw new Error("sponsor vault has a non-zero hold; use a dedicated sponsor wallet");
-  const short = BigInt(funding.requiredUnits) - BigInt(funding.vaultFreeUnits);
+  if (!funding.vaultExists) await sendTx("open reward vault", sponsor, [await openVaultIx(sponsor.publicKey)]);
+  const short = BigInt(funding.depositUnits);
   if (short > 0n) await sendTx(`deposit ${fromUnits(short)} USDC`, sponsor, [await depositIx(sponsor.publicKey, short)]);
+  if (!funding.study) {
+    await sendTx("reserve the study budget", sponsor, [await reserveStudyIx(sponsor.publicKey, campaignId, 1_000_000n, 1)]);
+  }
   funding = (await call<Funding>("GET", `/api/research/campaigns/${campaignId}/funding`)).json;
   console.log(funding);
+  const locked = await call("PATCH", `/api/research/campaigns/${campaignId}`, { rewardUsd: 2 });
+  console.log(`edit the reward after reserving -> ${locked.status} ${JSON.stringify(locked.json)}`);
+  if (locked.status !== 409) throw new Error("reward edit after reserving was not refused");
 
   step("Publish");
   expectStatus(await call("POST", `/api/research/campaigns/${campaignId}/publish`), 200, "publish");
@@ -237,7 +243,7 @@ async function main() {
   console.log(`second claim -> ${again.status} ${JSON.stringify(again.json)}`);
   if (again.status !== 409) throw new Error("duplicate claim was not rejected");
 
-  step("Insufficient funds: a second, larger study cannot go live");
+  step("No reserved budget: a second, larger study cannot go live");
   cookie = "";
   await call("POST", "/api/research/session", {
     sponsor: sponsor.publicKey.toBase58(),

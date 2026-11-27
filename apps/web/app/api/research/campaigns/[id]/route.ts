@@ -1,4 +1,5 @@
 import { toUnits } from "@polliny/chain";
+import { fetchStudy } from "@/lib/chain";
 import { internalError, jsonError, readJsonObject } from "@/lib/http";
 import { MAX_PARTICIPANTS, MAX_REWARD_USD, type InterviewGuide } from "@/lib/research/contract";
 import { grossForPayout } from "@/lib/research/rewards";
@@ -37,6 +38,12 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
     if (campaign.status !== "draft") return jsonError(409, "only drafts can be edited");
     const body = await readJsonObject(request);
     if (!body) return jsonError(400, "body must be a JSON object");
+    if (
+      (body.rewardUsd !== undefined || body.maxParticipants !== undefined) &&
+      (await fetchStudy(campaign.sponsorWallet, campaign.id))
+    ) {
+      return jsonError(409, "the study budget is already reserved on chain; reward and participants are fixed");
+    }
 
     const patch: Partial<CampaignInsert> = {};
     if (body.title !== undefined) {

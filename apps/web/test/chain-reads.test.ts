@@ -1,17 +1,57 @@
 import { BN } from "@anchor-lang/core";
 import { Keypair } from "@solana/web3.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ChainContext, fetchRewardVault, parseWallet, setChainForTests } from "@/lib/chain";
-import { rewardStateOf } from "@/lib/escrow";
+import { type ChainContext, fetchRewardVault, fetchStudy, parseWallet, setChainForTests } from "@/lib/chain";
+import { rewardStateOf, studyId } from "@/lib/escrow";
 
 const vaultFetch = vi.fn();
+const studyFetch = vi.fn();
+const CAMPAIGN = "4f6c1a52-9d1e-4b7a-8c3e-2a5b6d7e8f90";
 
 beforeEach(() => {
   vaultFetch.mockReset();
+  studyFetch.mockReset();
   setChainForTests({
     connection: {},
-    program: { account: { shop: { fetchNullable: vaultFetch } } },
+    program: { account: { shop: { fetchNullable: vaultFetch }, study: { fetchNullable: studyFetch } } },
   } as unknown as ChainContext);
+});
+
+describe("studyId", () => {
+  it("is the campaign UUID as 16 bytes", () => {
+    expect(Buffer.from(studyId(CAMPAIGN)).toString("hex")).toBe(CAMPAIGN.replaceAll("-", ""));
+    expect(() => studyId("c1")).toThrow(/not a UUID/);
+  });
+});
+
+describe("fetchStudy", () => {
+  const sponsor = Keypair.generate().publicKey.toBase58();
+
+  it("returns the study's terms and budget as base-unit strings", async () => {
+    studyFetch.mockResolvedValueOnce({
+      rewardUnits: new BN(5_000_000),
+      grossUnits: new BN(5_102_041),
+      feeBps: 200,
+      maxRewards: 3,
+      rewardsAllocated: 1,
+      reservedUnits: new BN(10_204_082),
+      closed: false,
+    });
+    expect(await fetchStudy(sponsor, CAMPAIGN)).toEqual({
+      rewardUnits: "5000000",
+      grossUnits: "5102041",
+      feeBps: 200,
+      maxRewards: 3,
+      rewardsAllocated: 1,
+      reservedUnits: "10204082",
+      closed: false,
+    });
+  });
+
+  it("returns null before the sponsor reserved the budget", async () => {
+    studyFetch.mockResolvedValueOnce(null);
+    expect(await fetchStudy(sponsor, CAMPAIGN)).toBeNull();
+  });
 });
 
 afterEach(() => {
@@ -29,7 +69,6 @@ describe("fetchRewardVault", () => {
       amountReleased: new BN(2_000_000),
     });
     expect(await fetchRewardVault(sponsor)).toEqual({
-      holdSeconds: 0,
       freeUnits: "12000000",
       lockedUnits: "1020408",
     });

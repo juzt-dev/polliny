@@ -111,11 +111,14 @@ export type Campaign = {
 /** `GET /api/research/campaigns/:id/funding` (sponsor). */
 export type FundingStatus = {
   vaultExists: boolean;
-  holdSeconds: number | null;
   vaultFreeUnits: string;
-  vaultLockedUnits: string;
-  /** Free units this campaign still needs (unpaid slots * gross per reward). */
-  requiredUnits: string;
+  /** What reserving the study takes from the vault: max participants * gross per reward. */
+  budgetUnits: string;
+  /** What to deposit before the study can be reserved; "0" once it is. */
+  depositUnits: string;
+  /** The study account on devnet; it exists once `study` is non-null. */
+  studyAccount: string;
+  study: { reservedUnits: string; rewardsAllocated: number; maxRewards: number; closed: boolean } | null;
   sponsorUsdcUnits: string;
   sponsorLamports: number;
   ready: boolean;
@@ -276,8 +279,11 @@ export type PublicLedger = {
     /** The reward vault's account and the token account holding its USDC. */
     vaultAccount: string;
     vaultTokens: string;
-    vaultFreeUnits: string | null;
+    /** Allocated, not yet paid, across the sponsor's studies (null when devnet was not read). */
     vaultLockedUnits: string | null;
+    /** The study account and its budget not yet allocated (null when devnet was not read). */
+    studyAccount: string;
+    studyReservedUnits: string | null;
     paidCount: number;
     paidUnits: string;
     rows: PublicRewardRow[];

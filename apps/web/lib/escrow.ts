@@ -1,35 +1,38 @@
-import { BN, Program } from "@anchor-lang/core";
+import type { Program } from "@anchor-lang/core";
 import {
   type Polliny,
   agentPda,
   commissionPda,
+  ixAllocateReward,
   ixCreateShop,
+  ixCreateStudy,
   ixDeposit,
-  ixLock,
   ixRegisterAgent,
   ixRelease,
   shopPda,
+  studyPda,
   vaultPda,
 } from "@polliny/chain";
-import idl from "@polliny/chain/idl";
-import { Connection, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
+import type { PublicKey } from "@solana/web3.js";
 
 /**
  * The only module that speaks the escrow program's own names.
  *
- * The program was built for an affiliate pilot (branch feat/polliny-mvp) and
- * runs unchanged on devnet, so its accounts keep affiliate names. The rest of
- * the app uses the research names on the right:
+ * The program began as an affiliate escrow (branch feat/polliny-mvp), so some
+ * accounts keep affiliate names. The rest of the app uses the research names
+ * on the right:
  *
- *   Shop account + token vault   sponsor reward vault (hold 0, no commission)
+ *   Shop account + token vault   sponsor reward vault
+ *   Study account                one study's reserved budget and fixed reward
+ *   create_study                 reserve the study budget (sponsor signs)
+ *   allocate_reward              allocate (verifier only, fixed amount)
  *   Commission account           reward
- *   order_ref seed               reward reference (rewardRef in rewards.ts)
- *   lock_commission              allocate (verifier only)
+ *   reward_ref seed              reward reference (rewardRef in rewards.ts)
  *   release                      pay out (anyone; the verifier pays the fees)
  *   Agent account                registered participant wallet
  *   Config.attestor              verifier key
  *
- * See docs/product/polliny.md for what the program does not enforce.
+ * See docs/product/polliny.md for what the program enforces and what it does not.
  */
 
 /** On-chain state of one reward. */
@@ -44,10 +47,30 @@ const STATE_OF_VARIANT: Record<string, RewardState> = {
 
 /** A sponsor's reward vault, balances in USDC base units. */
 export type RewardVault = {
-  holdSeconds: number;
   freeUnits: string;
   lockedUnits: string;
 };
+
+/** One study's on-chain terms and budget, amounts in USDC base units. */
+export type StudyBudget = {
+  rewardUnits: string;
+  grossUnits: string;
+  feeBps: number;
+  maxRewards: number;
+  rewardsAllocated: number;
+  /** Budget not yet allocated to a participant. */
+  reservedUnits: string;
+  closed: boolean;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The 16-byte on-chain id of a study: its campaign UUID. */
+export function studyId(campaignId: string): Uint8Array {
+  if (!UUID.test(campaignId)) throw new Error(`Campaign id is not a UUID: ${campaignId}`);
+  const hex = campaignId.replaceAll("-", "");
+  return Uint8Array.from({ length: 16 }, (_, i) => parseInt(hex.slice(2 * i, 2 * i + 2), 16));
+}
 
 /** The vault's account, the address the sponsor shares to prove the budget. */
 export const vaultAddress = (sponsor: PublicKey) => shopPda(sponsor);
@@ -55,17 +78,35 @@ export const vaultAddress = (sponsor: PublicKey) => shopPda(sponsor);
 /** The token account that holds the vault's USDC. */
 export const vaultTokenAddress = (sponsor: PublicKey) => vaultPda(shopPda(sponsor));
 
-/** The reward account of one (study, wallet) reference; it exists once allocated. */
+/** The study account; it exists once the sponsor reserved the budget. */
+export const studyAddress = (sponsor: PublicKey, campaignId: string) =>
+  studyPda(shopPda(sponsor), studyId(campaignId));
+
+/** The reward account of one reward reference; it exists once allocated. */
 export const rewardAddress = (sponsor: PublicKey, reference: Uint8Array) =>
   commissionPda(shopPda(sponsor), reference);
 
 export async function readVault(program: Program<Polliny>, sponsor: PublicKey): Promise<RewardVault | null> {
   const shop = await program.account.shop.fetchNullable(shopPda(sponsor));
   if (!shop) return null;
+  return { freeUnits: shop.freeBalance.toString(), lockedUnits: shop.lockedBalance.toString() };
+}
+
+export async function readStudy(
+  program: Program<Polliny>,
+  sponsor: PublicKey,
+  campaignId: string,
+): Promise<StudyBudget | null> {
+  const study = await program.account.study.fetchNullable(studyAddress(sponsor, campaignId));
+  if (!study) return null;
   return {
-    holdSeconds: Number(shop.holdSeconds.toString()),
-    freeUnits: shop.freeBalance.toString(),
-    lockedUnits: shop.lockedBalance.toString(),
+    rewardUnits: study.rewardUnits.toString(),
+    grossUnits: study.grossUnits.toString(),
+    feeBps: study.feeBps,
+    maxRewards: study.maxRewards,
+    rewardsAllocated: study.rewardsAllocated,
+    reservedUnits: study.reservedUnits.toString(),
+    closed: study.closed,
   };
 }
 
@@ -92,34 +133,31 @@ export async function isRegistered(program: Program<Polliny>, wallet: PublicKey)
   return (await program.account.agent.fetchNullable(agentPda(wallet))) !== null;
 }
 
-/** Sponsor-signed: opens the vault with hold 0 and no commission rate. */
+/** Sponsor-signed: opens the vault. Study rewards ignore the vault's hold and commission rate. */
 export const openVaultIx = (sponsor: PublicKey) => ixCreateShop(sponsor, 0, 0);
-
-let builder: Program<Polliny> | undefined;
-
-/** Sponsor-signed: sets the hold of an existing vault to 0 so rewards pay out right away. */
-export function clearVaultHoldIx(sponsor: PublicKey): Promise<TransactionInstruction> {
-  builder ??= new Program<Polliny>(idl as Polliny, { connection: new Connection("http://127.0.0.1:8899") });
-  return builder.methods
-    .updateShop(0, new BN(0))
-    .accountsStrict({ authority: sponsor, shop: shopPda(sponsor) })
-    .instruction();
-}
 
 /** Sponsor-signed: moves `units` USDC from the sponsor's wallet into the vault. */
 export const depositIx = (sponsor: PublicKey, units: bigint) => ixDeposit(sponsor, units);
 
+/**
+ * Sponsor-signed: reserves `maxRewards` rewards of `rewardUnits` for the
+ * study, plus the platform fee the program computes, out of the vault's free
+ * balance.
+ */
+export const reserveStudyIx = (sponsor: PublicKey, campaignId: string, rewardUnits: bigint, maxRewards: number) =>
+  ixCreateStudy(sponsor, studyId(campaignId), rewardUnits, maxRewards);
+
 /** Participant-signed: creates the wallet's participant account. */
 export const registerParticipantIx = (wallet: PublicKey) => ixRegisterAgent(wallet);
 
-/** Verifier-signed: reserves `grossUnits` of the vault for the wallet. */
+/** Verifier-signed: allocates the study's fixed reward to the wallet. */
 export const allocateIx = (
   verifier: PublicKey,
   sponsor: PublicKey,
+  campaignId: string,
   wallet: PublicKey,
   reference: Uint8Array,
-  grossUnits: bigint,
-) => ixLock(verifier, sponsor, wallet, reference, grossUnits, grossUnits);
+) => ixAllocateReward(verifier, sponsor, studyId(campaignId), wallet, reference);
 
 /** Pays an allocated reward to its wallet and the fee to `treasury` (`Config.treasury`). */
 export const payOutIx = (

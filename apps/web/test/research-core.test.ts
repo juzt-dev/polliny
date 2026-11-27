@@ -138,12 +138,13 @@ describe("reward arithmetic", () => {
     }
   });
 
-  it("derives one reference per (campaign, wallet)", () => {
-    const a = toHex(rewardRef("c1", "w1"));
+  it("derives one reference per (study, wallet)", () => {
+    const [s1, s2, w1, w2] = Array.from({ length: 4 }, () => Keypair.generate().publicKey);
+    const a = toHex(rewardRef(s1, w1));
     expect(a).toMatch(/^[0-9a-f]{64}$/);
-    expect(toHex(rewardRef("c1", "w1"))).toBe(a);
-    expect(toHex(rewardRef("c1", "w2"))).not.toBe(a);
-    expect(toHex(rewardRef("c2", "w1"))).not.toBe(a);
+    expect(toHex(rewardRef(s1, w1))).toBe(a);
+    expect(toHex(rewardRef(s1, w2))).not.toBe(a);
+    expect(toHex(rewardRef(s2, w1))).not.toBe(a);
   });
 });
 
