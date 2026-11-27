@@ -1,0 +1,121 @@
+import "server-only";
+import { Connection, PublicKey } from "@solana/web3.js";
+import { checkEligibility, computeCohortMetrics, rpcHostOf, scanWallet } from "@/lib/research/analytics";
+import type { Campaign, EligibilityRules, SessionView, WalletActivity } from "@/lib/research/contract";
+import { type Conversation, checkCompletion, isFinal } from "@/lib/research/elevenlabs";
+import {
+  type SessionRow,
+  finishSession,
+  getCampaign,
+  getParticipant,
+  getReward,
+  insertSnapshot,
+  toRewardView,
+} from "@/lib/research/store";
+
+/** Mainnet (read-only) RPC for behavioral data; rewards stay on devnet. */
+export function analyticsSource(): { connection: Connection; network: string; rpcHost: string } {
+  const url = process.env.ANALYTICS_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
+  return {
+    connection: new Connection(url, "confirmed"),
+    network: process.env.ANALYTICS_NETWORK?.trim() || "mainnet-beta",
+    rpcHost: rpcHostOf(url),
+  };
+}
+
+export const MAX_COHORT = 25;
+export const MAX_SCAN_LIMIT = 100;
+
+export async function analyzeCohort(input: {
+  sponsor: string;
+  programIds: string[];
+  programLabel: string;
+  wallets: PublicKey[];
+  inactivityDays: number;
+  scanLimit: number;
+}) {
+  const src = analyticsSource();
+  const activities: WalletActivity[] = [];
+  // Sequential per wallet keeps public RPC rate limits manageable.
+  for (const wallet of input.wallets) {
+    activities.push(
+      await scanWallet(src.connection, wallet, { programIds: input.programIds, scanLimit: input.scanLimit }),
+    );
+  }
+  const metrics = computeCohortMetrics(activities, {
+    network: src.network,
+    rpcHost: src.rpcHost,
+    programIds: input.programIds,
+    programLabel: input.programLabel,
+    inactivityDays: input.inactivityDays,
+    scanLimit: input.scanLimit,
+    computedAt: new Date().toISOString(),
+  });
+  return insertSnapshot(input.sponsor, metrics, activities);
+}
+
+export async function checkWalletEligibility(wallet: PublicKey, rules: EligibilityRules) {
+  const src = analyticsSource();
+  const activity = await scanWallet(src.connection, wallet, { programIds: rules.programIds, scanLimit: rules.scanLimit });
+  return { activity, ...checkEligibility(activity, rules) };
+}
+
+/** Variables the ElevenLabs agent prompt references as {{name}}. */
+export function interviewVariables(
+  campaign: Campaign,
+  activity: WalletActivity,
+  sessionId: string,
+): Record<string, string | number> {
+  const g = campaign.interviewGuide;
+  return {
+    session_id: sessionId,
+    protocol_name: campaign.eligibility.programLabel,
+    days_since_last: activity.daysSinceLast ?? "unknown",
+    interaction_count: activity.interactionCount,
+    study_objective: campaign.objective,
+    opening_question: g.openingQuestion
+      .replaceAll("{{protocol_name}}", campaign.eligibility.programLabel)
+      .replaceAll("{{days_since_last}}", String(activity.daysSinceLast ?? "some")),
+    questions: g.questions.map((q, i) => `${i + 1}. ${q}`).join("\n"),
+    follow_up_rules: g.followUpRules.join("\n"),
+    avoid: g.avoid.join("\n"),
+  };
+}
+
+export type ApplyResult =
+  | { applied: true; session: SessionRow }
+  | { applied: false; reason: "not_final" | "agent_mismatch" | "session_mismatch" | "already_final" };
+
+/**
+ * Applies an authenticated conversation (webhook or our own API fetch) to the
+ * session it was bound to. The agent must be ours, and a session_id dynamic
+ * variable, when present, must match the bound session.
+ */
+export async function applyConversation(
+  session: SessionRow,
+  conv: Conversation,
+  expectedAgentId: string,
+): Promise<ApplyResult> {
+  if (conv.agentId !== expectedAgentId) return { applied: false, reason: "agent_mismatch" };
+  const claimed = conv.dynamicVariables.session_id;
+  if (claimed !== undefined && claimed !== session.id) return { applied: false, reason: "session_mismatch" };
+  if (!isFinal(conv.status)) return { applied: false, reason: "not_final" };
+  const campaign = await getCampaign(session.campaign_id);
+  if (!campaign) throw new Error(`campaign ${session.campaign_id} missing`);
+  const completion = checkCompletion(conv, campaign.completion);
+  const updated = await finishSession(session.id, { completion, transcript: conv.transcript });
+  return updated ? { applied: true, session: updated } : { applied: false, reason: "already_final" };
+}
+
+export async function sessionView(session: SessionRow): Promise<SessionView> {
+  const participant = await getParticipant(session.participant_id);
+  const reward = participant ? await getReward(session.campaign_id, participant.wallet) : null;
+  const expired = session.status === "reserved" && new Date(session.expires_at).getTime() < Date.now();
+  return {
+    sessionId: session.id,
+    status: expired ? "expired" : session.status,
+    conversationId: session.conversation_id,
+    completion: session.completion,
+    reward: reward ? toRewardView(reward) : null,
+  };
+}

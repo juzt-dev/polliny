@@ -84,7 +84,8 @@ describe("parseWallet", () => {
   it("accepts only canonical base58 32-byte keys", () => {
     const wallet = Keypair.generate().publicKey.toBase58();
     expect(parseWallet(wallet)?.toBase58()).toBe(wallet);
-    for (const bad of [undefined, 42, "", "abc", "0".repeat(44), `${wallet}x`]) {
+    // `${wallet}x` was flaky: a 43-char key plus one char can be another valid key.
+    for (const bad of [undefined, 42, "", "abc", "0".repeat(44), `${wallet}xx`]) {
       expect(parseWallet(bad)).toBeNull();
     }
   });

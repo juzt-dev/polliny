@@ -1,0 +1,130 @@
+# Polliny
+
+**Don't just track wallets. Understand the people behind them.**
+
+Polliny is an autonomous customer-intelligence agent for on-chain businesses.
+It turns a behavioral signal on Solana into a research study, verifies
+participants by their wallet's on-chain history, runs a contextual voice
+interview with ElevenLabs, pays a fixed USDC reward through a Solana escrow
+program, and has Claude turn the transcripts into evidence-backed findings.
+
+> Blockchain knows what users do. AI discovers why. Polliny rewards them for sharing their experience.
+
+Loop: **Detect → Investigate → Approve & fund → Verify → Interview → Reward & understand.**
+
+## Hackathon status (Dev3pack)
+
+- Behavioral data: read-only from **Solana mainnet** (public RPC by default).
+- Rewards: **Solana devnet** with Circle's devnet test USDC. No real money moves.
+- The affiliate product this repo started as (Shopify shops paying AI agents)
+  is preserved on branch `feat/polliny-mvp` and still runs here at `/demo` and `/dashboard`.
+
+## How it works
+
+```
+mainnet wallet history ──► deterministic cohort metrics ──► Claude study proposal
+     ▲                                                            │ sponsor edits, funds vault (devnet)
+     │ eligibility                                                ▼
+participant ─ signs challenge ─► eligible? ─► slot reserved ─► ElevenLabs voice interview
+                                                                  │ HMAC webhook / server fetch
+                                                                  ▼
+            Claude insights ◄── transcript      objective completion check
+            (quotes verified)                         │ verifier signs
+                                                      ▼
+                                   lock_commission + release (devnet USDC, exact amount)
+```
+
+| Piece | Where |
+|---|---|
+| Escrow program (Anchor, devnet `97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`) | `programs/polliny` (unchanged by the pivot) |
+| Chain client | `packages/chain` |
+| Research backend | `apps/web/lib/research/*`, `apps/web/app/api/research/*`, `apps/web/app/api/webhooks/elevenlabs` |
+| Research UI | `/research` (sponsor console), `/research/:id` (report), `/s/:id` (participant) |
+| Schema | `apps/web/supabase/migrations/0003_research.sql` |
+
+### Trust boundary (read this)
+
+Settlement is **not trustless**. A backend verifier key (the program's
+`Config.attestor`) decides that an interview met the published, objective
+completion criteria (ElevenLabs status `done`, minimum duration, minimum
+number of participant turns). On chain, that key can only move the sponsor's
+escrowed USDC to the verified wallet, at the campaign's fixed amount, once per
+wallet per campaign (the Commission PDA is seeded by
+`sha256("research:{campaign}:{wallet}")`, so a second allocation fails).
+Claude and ElevenLabs never sign or authorize transfers. Rewards never depend
+on what a participant says. Wallet activity is not proof of identity or
+humanity; there is no Sybil resistance beyond one reward per wallet per study.
+
+### Fees
+
+The program takes a 2% platform fee at release. Polliny locks a grossed-up
+amount so the participant receives exactly the advertised reward; the fee is
+paid by the sponsor and shown separately.
+
+### Privacy
+
+Nothing but the wallet and amount goes on chain. Transcripts are stored in
+Supabase (RLS deny-all, service key server-side) and sent to Claude for
+analysis with the participant's consent; Polliny stores no audio. Wallet
+addresses are not sent to Claude.
+
+## Run locally
+
+Requirements: Node 22, pnpm 10, Docker (Supabase local), a Phantom wallet on devnet.
+
+```bash
+pnpm install
+```
+
+```bash
+cd apps/web && supabase start && supabase migration up --local
+```
+
+Copy `apps/web/.env.example` to `apps/web/.env.local` and fill it in
+(`supabase status` prints the local keys; `ATTESTOR_SECRET_KEY` must be the
+key in the on-chain `Config.attestor`). ElevenLabs setup:
+[docs/research/elevenlabs-agent.md](docs/research/elevenlabs-agent.md).
+
+```bash
+cd apps/web && pnpm dev
+```
+
+Then open `/research`, sign in with the sponsor wallet, analyze a cohort,
+generate the study, fund (the sponsor wallet needs devnet SOL and devnet USDC
+from faucet.circle.com), publish and share `/s/:id`.
+
+### End-to-end check without a browser
+
+`apps/web/scripts/research-e2e.ts` drives the whole loop against a running app,
+the local database and devnet (the voice call and, without an Anthropic key,
+the proposal are simulated and labeled):
+
+```bash
+cd apps/web && node --import tsx scripts/research-e2e.ts
+```
+
+(with the app's env loaded plus `BASE_URL`, `SPONSOR_KEYPAIR`, `PARTICIPANT_KEYPAIR`).
+
+## Tests
+
+```bash
+pnpm --filter web test
+```
+
+```bash
+pnpm --filter web lint
+```
+
+```bash
+anchor build && cargo test -p polliny
+```
+
+## Docs
+
+- [Pivot audit, challenged assumptions and plan](docs/research/pivot-plan.md)
+- [ElevenLabs agent setup](docs/research/elevenlabs-agent.md)
+- Original affiliate design: `docs/superpowers/specs/2026-11-26-polliny-design.md`
+
+## License
+
+MIT

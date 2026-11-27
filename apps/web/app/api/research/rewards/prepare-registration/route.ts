@@ -1,0 +1,24 @@
+import { internalError, jsonError } from "@/lib/http";
+import { requireParticipant } from "@/lib/research/auth";
+import { noStore } from "@/lib/research/routes";
+import { prepareRegistration } from "@/lib/research/settlement";
+import { listCampaignSessions } from "@/lib/research/store";
+
+/**
+ * `POST /api/research/rewards/prepare-registration` (Bearer) → `{ registered, dripTx }`.
+ * Devnet only: a participant with a passed interview and too little SOL to
+ * sign `register_agent` gets a small, capped SOL top-up from the verifier.
+ */
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const participant = await requireParticipant(request);
+    if (participant instanceof Response) return participant;
+    const passed = (await listCampaignSessions(participant.campaign_id)).some(
+      (s) => s.participant_id === participant.id && s.status === "completed" && s.completion?.passed,
+    );
+    if (!passed) return jsonError(403, "complete the interview first");
+    return Response.json(await prepareRegistration(participant.wallet), { headers: noStore });
+  } catch (err) {
+    return internalError("research/prepare-registration", err);
+  }
+}
