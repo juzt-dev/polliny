@@ -2,14 +2,11 @@ import "server-only";
 import { jsonError } from "@/lib/http";
 import type { Campaign } from "@/lib/research/contract";
 import { getCampaign } from "@/lib/research/store";
-import { requireShopSession } from "@/lib/session";
+import { requireSponsorSession } from "@/lib/session";
 
-/**
- * Sponsors sign in with the same wallet-signature session as the shop
- * dashboard (POST /api/shop/session); the session authority is the sponsor.
- */
+/** Sponsors sign in with a wallet signature (POST /api/research/session); the session wallet is the sponsor. */
 export function requireSponsor(request: Request): { sponsor: string } | Response {
-  const s = requireShopSession(request);
+  const s = requireSponsorSession(request);
   return s instanceof Response ? s : { sponsor: s.authority };
 }
 

@@ -2,12 +2,12 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { parseWallet } from "@/lib/chain";
 import { jsonError } from "@/lib/http";
-import { LOGIN_MESSAGE_TTL_SECONDS, shopLoginMessage } from "@/lib/shopRules";
+import { LOGIN_MESSAGE_TTL_SECONDS, sponsorLoginMessage } from "@/lib/research/login";
 import { verifyWalletSignature } from "@/lib/registration";
 
-/** Sign-In-With-Solana-lite: a signed login message buys an HMAC-signed session cookie. */
+/** Sign-In-With-Solana-lite: a signed login message buys an HMAC-signed sponsor session cookie. */
 
-export const SESSION_COOKIE = "polliny_shop";
+export const SESSION_COOKIE = "polliny_sponsor";
 export const SESSION_TTL_SECONDS = 12 * 60 * 60;
 /** A login message dated this far in the future is still accepted (clock skew). */
 const MAX_CLOCK_SKEW_SECONDS = 60;
@@ -51,7 +51,7 @@ export function verifySession(
 export type LoginCheck = { ok: true; authority: string } | { ok: false; error: string };
 
 /**
- * Checks a login: `message` must be exactly `shopLoginMessage(authority, issuedAt)`
+ * Checks a login: `message` must be exactly `sponsorLoginMessage(authority, issuedAt)`
  * for an issuedAt within the last 5 minutes, signed (base58 ed25519) by `authority`.
  */
 export function checkLogin(
@@ -62,10 +62,10 @@ export function checkLogin(
   if (!wallet) return { ok: false, error: "invalid authority" };
   const authority = wallet.toBase58();
   if (typeof input.message !== "string") return { ok: false, error: "missing message" };
-  const match = /^Polliny shop login: ([1-9A-HJ-NP-Za-km-z]{32,44}):(\d{1,12})$/.exec(input.message);
+  const match = /^Polliny sponsor sign-in: ([1-9A-HJ-NP-Za-km-z]{32,44}):(\d{1,12})$/.exec(input.message);
   if (!match || match[1] !== authority) return { ok: false, error: "malformed message" };
   const issuedAt = Number(match[2]);
-  if (input.message !== shopLoginMessage(authority, issuedAt)) {
+  if (input.message !== sponsorLoginMessage(authority, issuedAt)) {
     return { ok: false, error: "malformed message" };
   }
   if (issuedAt > nowUnix + MAX_CLOCK_SKEW_SECONDS || nowUnix - issuedAt > LOGIN_MESSAGE_TTL_SECONDS) {
@@ -101,9 +101,9 @@ export function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
-/** The signed-in shop authority, or a 401 response to return as is. */
-export function requireShopSession(request: Request): { authority: string } | Response {
+/** The signed-in sponsor wallet, or a 401 response to return as is. */
+export function requireSponsorSession(request: Request): { authority: string } | Response {
   const authority = verifySession(readCookie(request, SESSION_COOKIE));
-  if (!authority) return jsonError(401, "sign in with the shop wallet first");
+  if (!authority) return jsonError(401, "sign in with the sponsor wallet first");
   return { authority };
 }

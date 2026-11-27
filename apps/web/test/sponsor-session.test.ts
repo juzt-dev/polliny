@@ -6,19 +6,19 @@ import {
   SESSION_COOKIE,
   checkLogin,
   readCookie,
-  requireShopSession,
+  requireSponsorSession,
   sessionCookie,
   signSession,
   verifySession,
 } from "@/lib/session";
-import { shopLoginMessage } from "@/lib/shopRules";
+import { sponsorLoginMessage } from "@/lib/research/login";
 
 const SECRET = "x".repeat(32);
-const shop = Keypair.generate();
-const AUTHORITY = shop.publicKey.toBase58();
+const sponsor = Keypair.generate();
+const AUTHORITY = sponsor.publicKey.toBase58();
 const NOW = 1_800_000_000;
 
-function sign(message: string, kp: Keypair = shop): string {
+function sign(message: string, kp: Keypair = sponsor): string {
   return utils.bytes.bs58.encode(
     ed25519.sign(new TextEncoder().encode(message), kp.secretKey.slice(0, 32)),
   );
@@ -72,15 +72,15 @@ describe("session token", () => {
       headers: { cookie: `a=1; ${SESSION_COOKIE}=${token}` },
     });
     expect(readCookie(req, SESSION_COOKIE)).toBe(token);
-    expect(requireShopSession(req)).toEqual({ authority: AUTHORITY });
-    const denied = requireShopSession(new Request("http://x/"));
+    expect(requireSponsorSession(req)).toEqual({ authority: AUTHORITY });
+    const denied = requireSponsorSession(new Request("http://x/"));
     expect(denied).toBeInstanceOf(Response);
     expect((denied as Response).status).toBe(401);
   });
 });
 
 describe("checkLogin", () => {
-  const message = shopLoginMessage(AUTHORITY, NOW - 10);
+  const message = sponsorLoginMessage(AUTHORITY, NOW - 10);
 
   it("accepts a fresh message signed by the authority", () => {
     expect(checkLogin({ authority: AUTHORITY, message, signature: sign(message) }, NOW)).toEqual({
@@ -90,9 +90,9 @@ describe("checkLogin", () => {
   });
 
   it("rejects a message older than 5 minutes or from the future", () => {
-    const old = shopLoginMessage(AUTHORITY, NOW - 301);
+    const old = sponsorLoginMessage(AUTHORITY, NOW - 301);
     expect(checkLogin({ authority: AUTHORITY, message: old, signature: sign(old) }, NOW).ok).toBe(false);
-    const future = shopLoginMessage(AUTHORITY, NOW + 120);
+    const future = sponsorLoginMessage(AUTHORITY, NOW + 120);
     expect(
       checkLogin({ authority: AUTHORITY, message: future, signature: sign(future) }, NOW).ok,
     ).toBe(false);
@@ -103,7 +103,7 @@ describe("checkLogin", () => {
     expect(
       checkLogin({ authority: AUTHORITY, message, signature: sign(message, other) }, NOW).ok,
     ).toBe(false);
-    const theirs = shopLoginMessage(other.publicKey.toBase58(), NOW);
+    const theirs = sponsorLoginMessage(other.publicKey.toBase58(), NOW);
     expect(
       checkLogin({ authority: AUTHORITY, message: theirs, signature: sign(theirs, other) }, NOW).ok,
     ).toBe(false);

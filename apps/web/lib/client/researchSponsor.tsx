@@ -3,13 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { researchApi, signText } from "@/lib/client/research";
 import { useWallet } from "@/lib/client/wallet";
-import { shopLoginMessage } from "@/lib/shopRules";
+import { sponsorLoginMessage } from "@/lib/research/login";
 
-/**
- * Sponsor sign-in for the research console. It reuses the wallet login of the
- * shop dashboard (`/api/shop/session`, a signed message buys a 12 h cookie)
- * but does not need a Shopify shop row.
- */
+/** Sponsor sign-in for the research console: a signed message buys a 12 h cookie (`/api/research/session`). */
 export function useSponsorSession() {
   const wallet = useWallet();
   /** undefined while loading; the signed-in wallet or null. */
@@ -18,7 +14,7 @@ export function useSponsorSession() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    researchApi<{ authority: string | null }>("GET", "/api/shop/session")
+    researchApi<{ authority: string | null }>("GET", "/api/research/session")
       .then((s) => setSession(s.authority))
       .catch(() => setSession(null));
   }, []);
@@ -30,9 +26,9 @@ export function useSponsorSession() {
       // The address only updates on the next render, so connecting is its own step.
       const address = wallet.address;
       if (!address) throw new Error("Connect your wallet first");
-      const message = shopLoginMessage(address, Math.floor(Date.now() / 1000));
+      const message = sponsorLoginMessage(address, Math.floor(Date.now() / 1000));
       const signature = await signText(wallet.signMessage, message);
-      const res = await researchApi<{ authority: string }>("POST", "/api/shop/session", {
+      const res = await researchApi<{ authority: string }>("POST", "/api/research/session", {
         authority: address,
         message,
         signature,
@@ -46,7 +42,7 @@ export function useSponsorSession() {
   }, [wallet]);
 
   const signOut = useCallback(async () => {
-    await researchApi("DELETE", "/api/shop/session").catch(() => undefined);
+    await researchApi("DELETE", "/api/research/session").catch(() => undefined);
     setSession(null);
   }, []);
 
