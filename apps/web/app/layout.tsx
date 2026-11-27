@@ -19,9 +19,9 @@ const code = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Polliny",
+  title: "Polliny — on-chain customer research",
   description:
-    "Shopify shops pay AI agents USDC commissions, locked and released by a Solana program.",
+    "Don't just track wallets. Understand the people behind them: behavioral signals on Solana, AI voice interviews and USDC rewards in escrow.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
