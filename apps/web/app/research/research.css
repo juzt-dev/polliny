@@ -5,7 +5,7 @@
  * every rule here targets an `rs-` class so it cannot restyle other pages after navigation.
  */
 
-/* ---------- Frame (mirrors the dashboard's pl-app frame) ---------- */
+/* ---------- Frame ---------- */
 
 .rs-app {
   display: flex;

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * Section heading: numbered title on the left; on the right a headline with a muted second
- * line, then a lead. `as` picks the left heading element (dashboard pages use "h1").
+ * line, then a lead. `as` picks the left heading element (a page's own title uses "h1").
  */
 export function SectionHead({
   id,

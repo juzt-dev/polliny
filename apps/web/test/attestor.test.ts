@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { classifyChainError, parseSecretKey } from "@/lib/attestor";
 
 describe("classifyChainError", () => {
-  it("treats an existing Commission PDA as already processed", () => {
+  it("treats an existing reward PDA as already processed", () => {
     const err = Object.assign(new Error("Simulation failed."), {
       logs: [
         "Program 11111111111111111111111111111111 invoke [2]",
@@ -14,41 +14,23 @@ describe("classifyChainError", () => {
     expect(classifyChainError(err)).toEqual({ kind: "already_in_use" });
   });
 
-  it("recognizes AgentNotRegistered by Anchor log, hex code or confirm status", () => {
+  it("recognizes program errors by Anchor log, hex code or confirm status", () => {
     const viaLog = Object.assign(new Error("Simulation failed."), {
       logs: ["Program log: AnchorError ... Error Code: AgentNotRegistered."],
     });
-    expect(classifyChainError(viaLog)).toEqual({
+    expect(classifyChainError(viaLog)).toEqual({ kind: "permanent", name: "AgentNotRegistered" });
+    expect(classifyChainError(new Error("custom program error: 0x1777"))).toEqual({
       kind: "permanent",
       name: "AgentNotRegistered",
     });
     expect(
-      classifyChainError(new Error("custom program error: 0x1777")),
-    ).toEqual({ kind: "permanent", name: "AgentNotRegistered" });
-    expect(
-      classifyChainError(
-        new Error('Transaction x failed ({"err":{"InstructionError":[0,{"Custom":6004}]}})'),
-      ),
+      classifyChainError(new Error('Transaction x failed ({"err":{"InstructionError":[0,{"Custom":6004}]}})')),
     ).toEqual({ kind: "permanent", name: "NotLocked" });
   });
 
-  it("treats the planned on-chain hold-window error as permanent", () => {
-    const err = Object.assign(new Error("Simulation failed."), {
-      logs: ["Program log: AnchorError occurred. Error Code: HoldWindowPassed."],
-    });
-    expect(classifyChainError(err)).toEqual({
-      kind: "permanent",
-      name: "HoldWindowPassed",
-    });
-  });
-
   it("treats RPC and unknown failures as transient", () => {
-    expect(classifyChainError(new Error("fetch failed"))).toEqual({
-      kind: "transient",
-    });
-    expect(classifyChainError("block height exceeded")).toEqual({
-      kind: "transient",
-    });
+    expect(classifyChainError(new Error("fetch failed"))).toEqual({ kind: "transient" });
+    expect(classifyChainError("block height exceeded")).toEqual({ kind: "transient" });
   });
 });
 
@@ -59,15 +41,14 @@ describe("parseSecretKey", () => {
     expect(parsed.publicKey.equals(kp.publicKey)).toBe(true);
   });
 
-  it("parses a base58 64-byte secret key (Phantom export format), trimmed", () => {
+  it("parses a base58 64-byte secret key, trimmed", () => {
     const kp = Keypair.generate();
     const parsed = parseSecretKey(` ${utils.bytes.bs58.encode(kp.secretKey)}\n`);
     expect(parsed.publicKey.equals(kp.publicKey)).toBe(true);
   });
 
   it("rejects missing or malformed values without echoing them", () => {
-    const message =
-      "ATTESTOR_SECRET_KEY must be a JSON array of 64 bytes or a base58 64-byte secret key";
+    const message = "ATTESTOR_SECRET_KEY must be a JSON array of 64 bytes or a base58 64-byte secret key";
     expect(() => parseSecretKey(undefined)).toThrow(/ATTESTOR_SECRET_KEY/);
     expect(() => parseSecretKey("not-json-secret")).toThrow(message);
     expect(() => parseSecretKey("[1,2,3]")).toThrow(message);

@@ -6,8 +6,6 @@ import {
   assertDevnet,
   ixCreateShop,
   ixDeposit,
-  ixRelease,
-  ixWithdraw,
   shopPda,
   toUnits,
 } from "@polliny/chain";
@@ -105,37 +103,15 @@ async function ixUpdateShop(
 
 const key = (address: string) => new PublicKey(address);
 
-export const shopTx = {
-  createShop: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
+/** The sponsor's vault (the program's Shop account), signed by the connected sponsor wallet. */
+export const vaultTx = {
+  createVault: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
     sendInstructions(wallet, [await ixCreateShop(key(wallet.address!), commissionBps, holdSeconds)]),
 
-  updateShop: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
+  updateVault: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
     sendInstructions(wallet, [await ixUpdateShop(key(wallet.address!), commissionBps, holdSeconds)]),
 
   /** `usd` like "20" or "2.5". */
   deposit: async (wallet: WalletState, usd: string) =>
     sendInstructions(wallet, [await ixDeposit(key(wallet.address!), toUnits(usd))]),
-
-  withdraw: async (wallet: WalletState, usd: string) =>
-    sendInstructions(wallet, [await ixWithdraw(key(wallet.address!), toUnits(usd))]),
-
-  /** Permissionless payout of a commission past its hold; the connected wallet pays the fee. */
-  release: async (
-    wallet: WalletState,
-    c: { shopAuthority: string; agentWallet: string; orderRef: string; treasury: string },
-  ) =>
-    sendInstructions(wallet, [
-      await ixRelease(
-        key(wallet.address!),
-        key(c.shopAuthority),
-        key(c.agentWallet),
-        hexToBytes(c.orderRef),
-        key(c.treasury),
-      ),
-    ]),
 };
-
-function hexToBytes(hex: string): Uint8Array {
-  if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error("invalid order reference");
-  return Uint8Array.from(hex.match(/../g)!.map((b) => parseInt(b, 16)));
-}

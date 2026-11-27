@@ -5,7 +5,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { TxNotice, useTxRunner } from "@/components/TxNotice";
 import { ErrorNote, Figure, SourceChip } from "@/components/research/bits";
 import { Button } from "@/components/ui";
-import { shopTx } from "@/lib/client/chain";
+import { vaultTx } from "@/lib/client/chain";
 import { researchApi, unitsToUsd, useHydrated } from "@/lib/client/research";
 import type { WalletState } from "@/lib/client/wallet";
 import type { Campaign, FundingStatus } from "@/lib/research/contract";
@@ -126,7 +126,7 @@ export function FundingPanel({
             <Button
               size="sm"
               disabled={tx.busy || wrongWallet}
-              onClick={() => tx.run("Creating the vault…", "Vault created.", () => shopTx.createShop(wallet, 0, 0))}
+              onClick={() => tx.run("Creating the vault…", "Vault created.", () => vaultTx.createVault(wallet, 0, 0))}
             >
               Create vault
             </Button>
@@ -137,15 +137,15 @@ export function FundingPanel({
             <div className="rs-steps__text">
               <h3 className="t-body">Set the hold to 0 seconds</h3>
               <p className="t-small muted">
-                Research rewards are paid right after verification. Warning: this wallet already has a shop
-                with a {funding.holdSeconds}s hold, and changing it also changes affiliate commissions on this
-                wallet. Prefer a dedicated sponsor wallet.
+                Research rewards are paid right after verification. This wallet’s vault already has a{" "}
+                {funding.holdSeconds}s hold from earlier use; setting it to 0 applies to everything this vault
+                pays. Prefer a dedicated sponsor wallet.
               </p>
             </div>
             <Button
               size="sm"
               disabled={tx.busy || wrongWallet}
-              onClick={() => tx.run("Updating the hold…", "Hold set to 0.", () => shopTx.updateShop(wallet, 0, 0))}
+              onClick={() => tx.run("Updating the hold…", "Hold set to 0.", () => vaultTx.updateVault(wallet, 0, 0))}
             >
               Set hold to 0
             </Button>
@@ -167,7 +167,7 @@ export function FundingPanel({
               size="sm"
               disabled={tx.busy || wrongWallet || !funding.shopExists || walletShort}
               onClick={() =>
-                tx.run("Depositing…", "Deposit confirmed.", () => shopTx.deposit(wallet, unitsToUsd(shortfall)))
+                tx.run("Depositing…", "Deposit confirmed.", () => vaultTx.deposit(wallet, unitsToUsd(shortfall)))
               }
             >
               Deposit

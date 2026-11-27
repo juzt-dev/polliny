@@ -40,7 +40,7 @@ export function ResearchShell({ children, nav }: { children: ReactNode; nav?: Re
             © 2026 Polliny. Behavioral data is read-only from the network shown on each study.
           </p>
           <p className="t-caption muted">
-            <Link href="/research">Research console</Link> · <Link href="/demo">Affiliate demo (legacy)</Link>
+            <Link href="/">Home</Link> · <Link href="/research">Research console</Link>
           </p>
           <p className="pl-foot__net t-caption">
             <span className="pl-livedot" aria-hidden />

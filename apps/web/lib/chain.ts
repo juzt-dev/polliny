@@ -1,24 +1,25 @@
 import "server-only";
 import { Program } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
-import {
-  type Polliny,
-  USDC_MINT,
-  agentPda,
-  assertDevnet,
-  commissionPda,
-  configPda,
-  parseRpcUrl,
-  shopPda,
-} from "@polliny/chain";
+import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl, shopPda } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
-import { COMMISSION_STATUSES, type CommissionStatus } from "@/lib/shopify/events";
-import type { OnchainShop } from "@/lib/views";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
   connection: Connection;
   program: Program<Polliny>;
+};
+
+/** States of a reward (Commission) account, as the program names them. */
+export const COMMISSION_STATUSES = ["Locked", "Released", "Cancelled", "Unfunded"] as const;
+export type CommissionStatus = (typeof COMMISSION_STATUSES)[number];
+
+/** A sponsor's vault account (the program's Shop), balances in USDC base units. */
+export type OnchainShop = {
+  holdSeconds: number;
+  freeUnits: string;
+  lockedUnits: string;
+  amountReleasedUnits: string;
 };
 
 let chainPromise: Promise<ChainContext> | undefined;
@@ -60,7 +61,7 @@ export function parseWallet(value: unknown): PublicKey | null {
   }
 }
 
-/** Anchor decodes an enum as `{ locked: {} }`; map it to the DB string. */
+/** Anchor decodes an enum as `{ locked: {} }`; map it to the status name. */
 export function commissionStatusOf(status: object): CommissionStatus {
   const key = Object.keys(status)[0] ?? "";
   const name = key.charAt(0).toUpperCase() + key.slice(1);
@@ -75,96 +76,21 @@ function toPubkey(value: string, label: string): PublicKey {
   return key;
 }
 
-/** Whether the permissionless `register_agent` created this wallet's Agent account. */
-export async function agentAccountExists(wallet: string): Promise<boolean> {
+/** A sponsor's vault account, uncached (balances change), or null if not created. */
+export async function fetchShopAccount(sponsor: string): Promise<OnchainShop | null> {
   const { program } = await getChain();
-  const agent = await program.account.agent.fetchNullable(
-    agentPda(toPubkey(wallet, "agent wallet")),
-  );
-  return agent !== null;
-}
-
-export type ShopStats = {
-  commissionBps: number;
-  ordersLocked: number;
-  ordersCancelled: number;
-  /** orders_cancelled / max(orders_locked, 1). */
-  refundRate: number;
-};
-
-const SHOP_STATS_TTL_MS = 60_000;
-const shopStatsCache = new Map<string, { at: number; stats: ShopStats | null }>();
-
-/** Test helper: forget cached shop stats. */
-export function clearShopStatsCache(): void {
-  shopStatsCache.clear();
-}
-
-/**
- * The on-chain Shop counters for a shop authority (null when the Shop account
- * does not exist), cached per process for 60 s.
- */
-export async function getShopStats(authority: string): Promise<ShopStats | null> {
-  const hit = shopStatsCache.get(authority);
-  if (hit && Date.now() - hit.at < SHOP_STATS_TTL_MS) return hit.stats;
-
-  const { program } = await getChain();
-  const shop = await program.account.shop.fetchNullable(
-    shopPda(toPubkey(authority, "shop authority")),
-  );
-  let stats: ShopStats | null = null;
-  if (shop) {
-    const ordersLocked = Number(shop.ordersLocked.toString());
-    const ordersCancelled = Number(shop.ordersCancelled.toString());
-    stats = {
-      commissionBps: shop.commissionBps,
-      ordersLocked,
-      ordersCancelled,
-      refundRate: ordersCancelled / Math.max(ordersLocked, 1),
-    };
-  }
-  shopStatsCache.set(authority, { at: Date.now(), stats });
-  return stats;
-}
-
-/** The Shop account of an authority, uncached (balances change), or null if not created. */
-export async function fetchShopAccount(authority: string): Promise<OnchainShop | null> {
-  const { program } = await getChain();
-  const shop = await program.account.shop.fetchNullable(
-    shopPda(toPubkey(authority, "shop authority")),
-  );
+  const shop = await program.account.shop.fetchNullable(shopPda(toPubkey(sponsor, "sponsor wallet")));
   if (!shop) return null;
   return {
-    commissionBps: shop.commissionBps,
     holdSeconds: Number(shop.holdSeconds.toString()),
     freeUnits: shop.freeBalance.toString(),
     lockedUnits: shop.lockedBalance.toString(),
-    ordersLocked: Number(shop.ordersLocked.toString()),
-    ordersCancelled: Number(shop.ordersCancelled.toString()),
-    ordersUnfunded: Number(shop.ordersUnfunded.toString()),
     amountReleasedUnits: shop.amountReleased.toString(),
   };
 }
 
-let treasuryPromise: Promise<string> | undefined;
-
-/** `Config.treasury` (base58); `release` needs it and it cannot be derived. Cached per process. */
-export function getTreasury(): Promise<string> {
-  treasuryPromise ??= (async () => {
-    const { program } = await getChain();
-    const config = await program.account.config.fetch(configPda());
-    return config.treasury.toBase58();
-  })().catch((err: unknown) => {
-    treasuryPromise = undefined;
-    throw err;
-  });
-  return treasuryPromise;
-}
-
 /** A wallet's SOL (lamports) and devnet USDC (base units; 0 when it has no USDC account). */
-export async function fetchWalletBalances(
-  wallet: string,
-): Promise<{ lamports: number; usdcUnits: string }> {
+export async function fetchWalletBalances(wallet: string): Promise<{ lamports: number; usdcUnits: string }> {
   const { connection } = await getChain();
   const owner = toPubkey(wallet, "wallet");
   const [lamports, tokens] = await Promise.all([
@@ -176,38 +102,4 @@ export async function fetchWalletBalances(
     return typeof amount === "string" && /^\d+$/.test(amount) ? sum + BigInt(amount) : sum;
   }, 0n);
   return { lamports, usdcUnits: usdcUnits.toString() };
-}
-
-/**
- * The newest successful transaction that touched a commission account. Once
- * the commission is Released, that is the `release` (nothing touches it after).
- */
-export async function findLatestCommissionTx(
-  shopAuthority: string,
-  orderRefHex: string,
-): Promise<string | null> {
-  const { connection } = await getChain();
-  const pda = commissionPda(
-    shopPda(toPubkey(shopAuthority, "shop authority")),
-    Buffer.from(orderRefHex, "hex"),
-  );
-  const sigs = await connection.getSignaturesForAddress(pda, { limit: 5 });
-  return sigs.find((s) => s.err === null)?.signature ?? null;
-}
-
-/** Current on-chain status of a commission, or null if its account is gone. */
-export async function fetchCommissionStatus(
-  shopAuthority: string,
-  orderRefHex: string,
-): Promise<CommissionStatus | null> {
-  if (!/^[0-9a-f]{64}$/.test(orderRefHex)) {
-    throw new Error(`Invalid order_ref: ${orderRefHex}`);
-  }
-  const { program } = await getChain();
-  const pda = commissionPda(
-    shopPda(toPubkey(shopAuthority, "shop authority")),
-    Buffer.from(orderRefHex, "hex"),
-  );
-  const account = await program.account.commission.fetchNullable(pda);
-  return account ? commissionStatusOf(account.status) : null;
 }
