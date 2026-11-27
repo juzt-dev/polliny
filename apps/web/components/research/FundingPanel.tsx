@@ -12,8 +12,8 @@ import type { Campaign, FundingStatus } from "@/lib/research/contract";
 import { usdc } from "@/lib/format";
 
 /**
- * Sponsor funds the campaign from their own wallet on devnet: the vault is the
- * program's shop vault (hold 0), and the sponsor signs every transaction.
+ * Sponsor funds the study from their own wallet on devnet into their reward
+ * vault (hold 0), and signs every transaction.
  */
 export function FundingPanel({
   campaign,
@@ -117,22 +117,22 @@ export function FundingPanel({
       <ol className="pl-setup rs-steps">
         <li>
           <div className="rs-steps__text">
-            <h3 className={`t-body${funding.shopExists ? " rs-steps__done" : ""}`}>Open a reward vault</h3>
+            <h3 className={`t-body${funding.vaultExists ? " rs-steps__done" : ""}`}>Open a reward vault</h3>
             <p className="t-small muted">Creates your program account and USDC vault (one-time, about 0.004 SOL rent).</p>
           </div>
-          {funding.shopExists ? (
+          {funding.vaultExists ? (
             <span className="t-small pollen-text">Done</span>
           ) : (
             <Button
               size="sm"
               disabled={tx.busy || wrongWallet}
-              onClick={() => tx.run("Creating the vault…", "Vault created.", () => vaultTx.createVault(wallet, 0, 0))}
+              onClick={() => tx.run("Creating the vault…", "Vault created.", () => vaultTx.open(wallet))}
             >
               Create vault
             </Button>
           )}
         </li>
-        {funding.shopExists && funding.holdSeconds !== 0 ? (
+        {funding.vaultExists && funding.holdSeconds !== 0 ? (
           <li>
             <div className="rs-steps__text">
               <h3 className="t-body">Set the hold to 0 seconds</h3>
@@ -145,7 +145,7 @@ export function FundingPanel({
             <Button
               size="sm"
               disabled={tx.busy || wrongWallet}
-              onClick={() => tx.run("Updating the hold…", "Hold set to 0.", () => vaultTx.updateVault(wallet, 0, 0))}
+              onClick={() => tx.run("Updating the hold…", "Hold set to 0.", () => vaultTx.clearHold(wallet))}
             >
               Set hold to 0
             </Button>
@@ -153,7 +153,7 @@ export function FundingPanel({
         ) : null}
         <li>
           <div className="rs-steps__text">
-            <h3 className={`t-body${funding.shopExists && !needDeposit ? " rs-steps__done" : ""}`}>
+            <h3 className={`t-body${funding.vaultExists && !needDeposit ? " rs-steps__done" : ""}`}>
               Deposit {needDeposit ? `${usdc(shortfall)} USDC` : "the budget"}
             </h3>
             <p className="t-small muted">
@@ -165,7 +165,7 @@ export function FundingPanel({
           {needDeposit ? (
             <Button
               size="sm"
-              disabled={tx.busy || wrongWallet || !funding.shopExists || walletShort}
+              disabled={tx.busy || wrongWallet || !funding.vaultExists || walletShort}
               onClick={() =>
                 tx.run("Depositing…", "Deposit confirmed.", () => vaultTx.deposit(wallet, unitsToUsd(shortfall)))
               }
@@ -173,7 +173,7 @@ export function FundingPanel({
               Deposit
             </Button>
           ) : (
-            <span className="t-small pollen-text">{funding.shopExists ? "Funded" : "—"}</span>
+            <span className="t-small pollen-text">{funding.vaultExists ? "Funded" : "—"}</span>
           )}
         </li>
       </ol>

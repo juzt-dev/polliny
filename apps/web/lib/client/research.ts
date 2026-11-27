@@ -6,7 +6,7 @@ import type { RewardView, VerifyResult } from "@/lib/research/contract";
 
 /**
  * Browser helpers for the research pages. Sponsor calls ride on the
- * `polliny_shop` session cookie; participant calls carry the bearer token
+ * `polliny_sponsor` session cookie; participant calls carry the bearer token
  * from `/api/research/participants/verify`, kept per campaign in
  * sessionStorage (never localStorage: it should not outlive the tab).
  */

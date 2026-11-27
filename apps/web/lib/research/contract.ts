@@ -110,7 +110,7 @@ export type Campaign = {
 
 /** `GET /api/research/campaigns/:id/funding` (sponsor). */
 export type FundingStatus = {
-  shopExists: boolean;
+  vaultExists: boolean;
   holdSeconds: number | null;
   vaultFreeUnits: string;
   vaultLockedUnits: string;
@@ -273,8 +273,9 @@ export type PublicLedger = {
     maxParticipants: number;
     slotsLeft: number;
     completedInterviews: number;
-    sponsorShop: string;
-    vault: string;
+    /** The reward vault's account and the token account holding its USDC. */
+    vaultAccount: string;
+    vaultTokens: string;
     vaultFreeUnits: string | null;
     vaultLockedUnits: string | null;
     paidCount: number;

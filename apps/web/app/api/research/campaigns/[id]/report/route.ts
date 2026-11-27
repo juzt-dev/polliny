@@ -1,4 +1,4 @@
-import { fetchShopAccount } from "@/lib/chain";
+import { fetchRewardVault } from "@/lib/chain";
 import { internalError, jsonError } from "@/lib/http";
 import { RESEARCH_MODEL, analyzeTranscripts, type TranscriptInput } from "@/lib/research/ai";
 import type { Campaign, Report } from "@/lib/research/contract";
@@ -21,7 +21,7 @@ async function buildReport(campaign: Campaign): Promise<Report> {
     listRewards(campaign.id),
     getInsights(campaign.id),
     campaign.snapshotId ? getSnapshot(campaign.snapshotId) : Promise.resolve(null),
-    fetchShopAccount(campaign.sponsorWallet).catch(() => null),
+    fetchRewardVault(campaign.sponsorWallet).catch(() => null),
   ]);
   const now = Date.now();
   const paid = rewards.filter((r) => r.status === "paid");

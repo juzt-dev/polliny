@@ -7,7 +7,7 @@ const store = vi.hoisted(() => ({
   listCampaignSessions: vi.fn(),
   listRewards: vi.fn(),
 }));
-const chain = vi.hoisted(() => ({ fetchShopAccount: vi.fn() }));
+const chain = vi.hoisted(() => ({ fetchRewardVault: vi.fn() }));
 
 vi.mock("@/lib/research/store", () => store);
 vi.mock("@/lib/chain", () => chain);
@@ -16,6 +16,8 @@ const { buildPublicLedger, slotsTaken } = await import("@/lib/research/ledger");
 
 const SPONSOR = Keypair.generate().publicKey.toBase58();
 const WALLET = Keypair.generate().publicKey.toBase58();
+// "_" is not base58, so no address in the ledger can contain it by chance.
+const SESSION = "session_9f2c";
 const NOW = Date.now();
 const later = new Date(NOW + 60_000).toISOString();
 const earlier = new Date(NOW - 60_000).toISOString();
@@ -60,12 +62,12 @@ describe("buildPublicLedger", () => {
       sponsorWallet: SPONSOR,
     });
     store.listCampaignSessions.mockResolvedValue([
-      { id: "s1", status: "completed", expires_at: earlier, transcript: [{ role: "user", message: "secret" }] },
+      { id: SESSION, status: "completed", expires_at: earlier, transcript: [{ role: "user", message: "secret" }] },
     ]);
     store.listRewards.mockResolvedValue([
       {
         id: "r1",
-        session_id: "s1",
+        session_id: SESSION,
         wallet: WALLET,
         amount_units: "5000000",
         gross_units: "5102040",
@@ -76,7 +78,7 @@ describe("buildPublicLedger", () => {
         created_at: earlier,
       },
     ]);
-    chain.fetchShopAccount.mockRejectedValue(new Error("devnet down"));
+    chain.fetchRewardVault.mockRejectedValue(new Error("devnet down"));
 
     const ledger = await buildPublicLedger();
     const study = ledger.study!;
@@ -89,6 +91,6 @@ describe("buildPublicLedger", () => {
     const body = JSON.stringify(ledger);
     expect(body).not.toContain(WALLET);
     expect(body).not.toContain("secret");
-    expect(body).not.toContain("s1");
+    expect(body).not.toContain(SESSION);
   });
 });

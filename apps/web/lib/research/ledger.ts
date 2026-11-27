@@ -1,7 +1,8 @@
 import "server-only";
-import { PROGRAM_ID, shopPda, vaultPda } from "@polliny/chain";
+import { PROGRAM_ID } from "@polliny/chain";
 import { PublicKey } from "@solana/web3.js";
-import { fetchShopAccount } from "@/lib/chain";
+import { fetchRewardVault } from "@/lib/chain";
+import { vaultAddress, vaultTokenAddress } from "@/lib/escrow";
 import { shortAddr } from "@/lib/format";
 import type { PublicLedger } from "@/lib/research/contract";
 import {
@@ -38,9 +39,9 @@ export async function buildPublicLedger(): Promise<PublicLedger> {
       listCampaignSessions(campaign.id),
       listRewards(campaign.id),
       // Devnet down must not hide the payouts the database already knows about.
-      fetchShopAccount(campaign.sponsorWallet).catch(() => null),
+      fetchRewardVault(campaign.sponsorWallet).catch(() => null),
     ]);
-    const shop = shopPda(new PublicKey(campaign.sponsorWallet));
+    const sponsor = new PublicKey(campaign.sponsorWallet);
     const paid = rewards.filter((r) => r.status === "paid");
     study = {
       id: campaign.id,
@@ -51,8 +52,8 @@ export async function buildPublicLedger(): Promise<PublicLedger> {
       maxParticipants: campaign.maxParticipants,
       slotsLeft: Math.max(0, campaign.maxParticipants - slotsTaken(sessions, now)),
       completedInterviews: sessions.filter((s) => s.status === "completed").length,
-      sponsorShop: shop.toBase58(),
-      vault: vaultPda(shop).toBase58(),
+      vaultAccount: vaultAddress(sponsor).toBase58(),
+      vaultTokens: vaultTokenAddress(sponsor).toBase58(),
       vaultFreeUnits: vault?.freeUnits ?? null,
       vaultLockedUnits: vault?.lockedUnits ?? null,
       paidCount: paid.length,

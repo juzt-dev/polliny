@@ -1,7 +1,7 @@
 "use client";
 
 import { PublicKey } from "@solana/web3.js";
-import { ixRegisterAgent } from "@polliny/chain";
+import { registerParticipantIx } from "@/lib/escrow";
 import { useEffect, useRef, useState } from "react";
 import { TxLink } from "@/components/Addr";
 import { ErrorNote, RewardLine, SourceChip, StatusPill } from "@/components/research/bits";
@@ -417,7 +417,7 @@ function ResultCard({
           "/api/research/rewards/prepare-registration",
         );
         setBusy("Approve the one-time registration in your wallet…");
-        const sig = await sendInstructions(wallet, [await ixRegisterAgent(new PublicKey(participant.wallet))]);
+        const sig = await sendInstructions(wallet, [await registerParticipantIx(new PublicKey(participant.wallet))]);
         setRegisterTx(sig);
         setBusy("Allocating and paying your reward on devnet…");
         if ((await claimOnce()) === "needs_registration") {

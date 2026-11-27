@@ -1,25 +1,14 @@
 import "server-only";
 import { Program } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
-import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl, shopPda } from "@polliny/chain";
+import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
+import { type RewardVault, readVault } from "@/lib/escrow";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
   connection: Connection;
   program: Program<Polliny>;
-};
-
-/** States of a reward (Commission) account, as the program names them. */
-export const COMMISSION_STATUSES = ["Locked", "Released", "Cancelled", "Unfunded"] as const;
-export type CommissionStatus = (typeof COMMISSION_STATUSES)[number];
-
-/** A sponsor's vault account (the program's Shop), balances in USDC base units. */
-export type OnchainShop = {
-  holdSeconds: number;
-  freeUnits: string;
-  lockedUnits: string;
-  amountReleasedUnits: string;
 };
 
 let chainPromise: Promise<ChainContext> | undefined;
@@ -61,32 +50,16 @@ export function parseWallet(value: unknown): PublicKey | null {
   }
 }
 
-/** Anchor decodes an enum as `{ locked: {} }`; map it to the status name. */
-export function commissionStatusOf(status: object): CommissionStatus {
-  const key = Object.keys(status)[0] ?? "";
-  const name = key.charAt(0).toUpperCase() + key.slice(1);
-  const found = COMMISSION_STATUSES.find((s) => s === name);
-  if (!found) throw new Error(`Unknown commission status ${key}`);
-  return found;
-}
-
 function toPubkey(value: string, label: string): PublicKey {
   const key = parseWallet(value);
   if (!key) throw new Error(`Invalid ${label}: ${value}`);
   return key;
 }
 
-/** A sponsor's vault account, uncached (balances change), or null if not created. */
-export async function fetchShopAccount(sponsor: string): Promise<OnchainShop | null> {
+/** A sponsor's reward vault, uncached (balances change), or null if not opened. */
+export async function fetchRewardVault(sponsor: string): Promise<RewardVault | null> {
   const { program } = await getChain();
-  const shop = await program.account.shop.fetchNullable(shopPda(toPubkey(sponsor, "sponsor wallet")));
-  if (!shop) return null;
-  return {
-    holdSeconds: Number(shop.holdSeconds.toString()),
-    freeUnits: shop.freeBalance.toString(),
-    lockedUnits: shop.lockedBalance.toString(),
-    amountReleasedUnits: shop.amountReleased.toString(),
-  };
+  return readVault(program, toPubkey(sponsor, "sponsor wallet"));
 }
 
 /** A wallet's SOL (lamports) and devnet USDC (base units; 0 when it has no USDC account). */

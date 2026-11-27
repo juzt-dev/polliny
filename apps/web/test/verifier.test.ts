@@ -1,7 +1,7 @@
 import { utils } from "@anchor-lang/core";
 import { Keypair } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
-import { classifyChainError, parseSecretKey } from "@/lib/attestor";
+import { classifyChainError, parseSecretKey } from "@/lib/verifier";
 
 describe("classifyChainError", () => {
   it("treats an existing reward PDA as already processed", () => {

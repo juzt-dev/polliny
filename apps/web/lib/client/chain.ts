@@ -1,17 +1,11 @@
 "use client";
 
-import { BN, Program, utils } from "@anchor-lang/core";
-import {
-  type Polliny,
-  assertDevnet,
-  ixCreateShop,
-  ixDeposit,
-  shopPda,
-  toUnits,
-} from "@polliny/chain";
+import { utils } from "@anchor-lang/core";
+import { assertDevnet, toUnits } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
 import { Connection, PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { WalletState } from "@/lib/client/wallet";
+import { clearVaultHoldIx, depositIx, openVaultIx } from "@/lib/escrow";
 
 /**
  * Browser-side transaction building. Reads use a public devnet RPC (the
@@ -86,32 +80,15 @@ export async function sendInstructions(
   return signature;
 }
 
-let offlineProgram: Program<Polliny> | undefined;
-
-/** `update_shop` is not in @polliny/chain; build it from the IDL here. */
-async function ixUpdateShop(
-  authority: PublicKey,
-  commissionBps: number,
-  holdSeconds: number,
-): Promise<TransactionInstruction> {
-  offlineProgram ??= new Program<Polliny>(idl as Polliny, { connection: getConnection() });
-  return offlineProgram.methods
-    .updateShop(commissionBps, new BN(holdSeconds))
-    .accountsStrict({ authority, shop: shopPda(authority) })
-    .instruction();
-}
-
 const key = (address: string) => new PublicKey(address);
 
-/** The sponsor's vault (the program's Shop account), signed by the connected sponsor wallet. */
+/** The sponsor's reward vault, signed by the connected sponsor wallet. */
 export const vaultTx = {
-  createVault: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
-    sendInstructions(wallet, [await ixCreateShop(key(wallet.address!), commissionBps, holdSeconds)]),
+  open: async (wallet: WalletState) => sendInstructions(wallet, [await openVaultIx(key(wallet.address!))]),
 
-  updateVault: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
-    sendInstructions(wallet, [await ixUpdateShop(key(wallet.address!), commissionBps, holdSeconds)]),
+  clearHold: async (wallet: WalletState) => sendInstructions(wallet, [await clearVaultHoldIx(key(wallet.address!))]),
 
   /** `usd` like "20" or "2.5". */
   deposit: async (wallet: WalletState, usd: string) =>
-    sendInstructions(wallet, [await ixDeposit(key(wallet.address!), toUnits(usd))]),
+    sendInstructions(wallet, [await depositIx(key(wallet.address!), toUnits(usd))]),
 };

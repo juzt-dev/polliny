@@ -209,7 +209,7 @@ img {
   animation: pl-row-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.pl-row-in--Locked { --row-wash: var(--pollen-soft); }
+.pl-row-in--allocated { --row-wash: var(--pollen-soft); }
 
 /* Keyed on its value, so it replays each time the number changes. */
 @keyframes pl-tick {

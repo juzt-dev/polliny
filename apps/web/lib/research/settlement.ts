@@ -8,10 +8,11 @@ import {
   type TransactionInstruction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
-import { type Polliny, agentPda, commissionPda, configPda, ixLock, ixRelease, shopPda } from "@polliny/chain";
+import { type Polliny, configPda } from "@polliny/chain";
 import type { Program } from "@anchor-lang/core";
-import { classifyChainError, parseSecretKey } from "@/lib/attestor";
-import { commissionStatusOf, fetchShopAccount, fetchWalletBalances, getChain } from "@/lib/chain";
+import { classifyChainError, parseSecretKey } from "@/lib/verifier";
+import { fetchRewardVault, fetchWalletBalances, getChain } from "@/lib/chain";
+import { allocateIx, isRegistered, payOutIx, readRewardState, rewardAddress } from "@/lib/escrow";
 import type { Campaign, RewardView } from "@/lib/research/contract";
 import { rewardRef, toHex } from "@/lib/research/rewards";
 import {
@@ -25,12 +26,12 @@ import {
 } from "@/lib/research/store";
 
 /**
- * Devnet settlement on the deployed escrow program (unchanged, not upgraded):
- * - the sponsor's Shop vault (hold 0) holds the research budget;
- * - after a verified completion the backend verifier (Config.attestor) locks
- *   the grossed-up reward in a Commission PDA seeded by rewardRef(campaign,
- *   wallet), which makes a second allocation for the same wallet fail on chain;
- * - `release` then pays exactly the reward to the participant's ATA and the
+ * Devnet settlement through the escrow adapter (lib/escrow.ts):
+ * - the sponsor's reward vault (hold 0) holds the research budget;
+ * - after a verified completion the verifier allocates the grossed-up reward
+ *   at rewardAddress(sponsor, rewardRef(campaign, wallet)), so a second
+ *   allocation for the same wallet fails on chain;
+ * - the payout then sends exactly the reward to the participant and the
  *   platform fee to the treasury. The verifier pays the fees and ATA rent.
  * Claude and ElevenLabs never sign anything; only this module does.
  */
@@ -105,21 +106,21 @@ export async function sponsorObligation(sponsor: string, extra?: Campaign): Prom
 }
 
 export async function fundingStatus(campaign: Campaign) {
-  const [shop, balances, required] = await Promise.all([
-    fetchShopAccount(campaign.sponsorWallet),
+  const [vault, balances, required] = await Promise.all([
+    fetchRewardVault(campaign.sponsorWallet),
     fetchWalletBalances(campaign.sponsorWallet),
     sponsorObligation(campaign.sponsorWallet, campaign),
   ]);
   const problems: string[] = [];
-  const free = BigInt(shop?.freeUnits ?? "0");
-  if (!shop) problems.push("The sponsor wallet has no on-chain vault yet (create_shop).");
-  else if (shop.holdSeconds !== 0) problems.push("The vault hold must be 0 seconds so rewards pay out right after verification.");
+  const free = BigInt(vault?.freeUnits ?? "0");
+  if (!vault) problems.push("The sponsor wallet has no reward vault yet.");
+  else if (vault.holdSeconds !== 0) problems.push("The vault hold must be 0 seconds so rewards pay out right after verification.");
   if (free < required) problems.push(`The vault needs ${required - free} more USDC units free.`);
   return {
-    shopExists: Boolean(shop),
-    holdSeconds: shop?.holdSeconds ?? null,
+    vaultExists: Boolean(vault),
+    holdSeconds: vault?.holdSeconds ?? null,
     vaultFreeUnits: free.toString(),
-    vaultLockedUnits: shop?.lockedUnits ?? "0",
+    vaultLockedUnits: vault?.lockedUnits ?? "0",
     requiredUnits: required.toString(),
     sponsorUsdcUnits: balances.usdcUnits,
     sponsorLamports: balances.lamports,
@@ -128,13 +129,8 @@ export async function fundingStatus(campaign: Campaign) {
   };
 }
 
-async function commissionState(ctx: Ctx, sponsor: PublicKey, ref: Uint8Array) {
-  const account = await ctx.program.account.commission.fetchNullable(commissionPda(shopPda(sponsor), ref));
-  return account ? commissionStatusOf(account.status) : null;
-}
-
 async function latestTx(ctx: Ctx, sponsor: PublicKey, ref: Uint8Array): Promise<string | null> {
-  const sigs = await ctx.connection.getSignaturesForAddress(commissionPda(shopPda(sponsor), ref), { limit: 5 });
+  const sigs = await ctx.connection.getSignaturesForAddress(rewardAddress(sponsor, ref), { limit: 5 });
   return sigs.find((s) => s.err === null)?.signature ?? null;
 }
 
@@ -148,28 +144,27 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
   const sponsor = new PublicKey(campaign.sponsorWallet);
   const recipient = new PublicKey(wallet);
   const ref = rewardRef(campaign.id, wallet);
-  const pda = commissionPda(shopPda(sponsor), ref);
 
   let row: RewardRow | null = await getReward(campaign.id, wallet);
   if (row?.status === "paid") {
     throw new ClaimError(
-      `Duplicate claim rejected: this wallet was already paid for this study (on-chain record ${pda.toBase58()}).`,
+      `Duplicate claim rejected: this wallet was already paid for this study (on-chain record ${rewardAddress(sponsor, ref).toBase58()}).`,
       409,
       "already_claimed",
       toRewardView(row),
     );
   }
 
-  if (!(await ctx.program.account.agent.fetchNullable(agentPda(recipient)))) {
+  if (!(await isRegistered(ctx.program, recipient))) {
     throw new ClaimError("Register the wallet on chain once before claiming.", 409, "needs_registration");
   }
 
   const gross = BigInt(campaign.grossUnitsPerReward);
   if (!row) {
-    // Off-chain backstop of the on-chain balance check: an Unfunded lock would
-    // burn this wallet's one reward reference, so refuse before sending it.
-    const shop = await fetchShopAccount(campaign.sponsorWallet);
-    if (!shop || BigInt(shop.freeUnits) < gross) {
+    // An underfunded allocation would burn this wallet's one reward
+    // reference on chain, so refuse before sending it.
+    const vault = await fetchRewardVault(campaign.sponsorWallet);
+    if (!vault || BigInt(vault.freeUnits) < gross) {
       throw new ClaimError("The study's reward vault does not have enough funds right now.", 402, "insufficient_funds");
     }
     row = await insertReward({
@@ -184,32 +179,32 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
   }
 
   try {
-    let state = await commissionState(ctx, sponsor, ref);
+    let state = await readRewardState(ctx.program, sponsor, ref);
     if (state === null) {
       try {
-        const lockTx = await send(ctx, await ixLock(ctx.verifier.publicKey, sponsor, recipient, ref, gross, gross));
+        const lockTx = await send(ctx, await allocateIx(ctx.verifier.publicKey, sponsor, recipient, ref, gross));
         row = await updateReward(row.id, { lock_tx: lockTx, status: "allocating" });
       } catch (err) {
         if (classifyChainError(err).kind !== "already_in_use") throw err;
       }
-      state = await commissionState(ctx, sponsor, ref);
+      state = await readRewardState(ctx.program, sponsor, ref);
     }
-    if (state === "Unfunded") {
+    if (state === "unfunded") {
       row = await updateReward(row.id, { status: "failed", error: "vault was underfunded at allocation" });
       throw new ClaimError("The vault was underfunded when the reward was allocated.", 402, "unfunded", toRewardView(row));
     }
-    if (state === "Locked") {
+    if (state === "allocated") {
       row = await updateReward(row.id, { status: "allocated", error: null });
-      const releaseTx = await send(ctx, await ixRelease(ctx.verifier.publicKey, sponsor, recipient, ref, ctx.treasury));
+      const releaseTx = await send(ctx, await payOutIx(ctx.verifier.publicKey, sponsor, recipient, ref, ctx.treasury));
       row = await updateReward(row.id, { status: "paid", release_tx: releaseTx });
-    } else if (state === "Released") {
+    } else if (state === "paid") {
       row = await updateReward(row.id, {
         status: "paid",
         release_tx: row.release_tx ?? (await latestTx(ctx, sponsor, ref)),
         error: null,
       });
     } else {
-      throw new Error(`unexpected commission state ${state}`);
+      throw new Error(`unexpected reward state ${state}`);
     }
     return toRewardView(row);
   } catch (err) {
@@ -220,18 +215,19 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
   }
 }
 
-/** Lamports a participant needs to create its Agent account and pay the fee. */
+/** Lamports a participant needs to create its participant account and pay the fee. */
 const REGISTRATION_LAMPORTS = 3_000_000;
 const MAX_DRIP_LAMPORTS = 5_000_000;
 
 /**
- * Devnet only: tops up an eligible participant so it can sign `register_agent`
- * (which the wallet itself must pay for). Capped; skipped when not needed.
+ * Devnet only: tops up an eligible participant so it can sign its
+ * registration (which the wallet itself must pay for). Capped; skipped when
+ * not needed.
  */
 export async function prepareRegistration(wallet: string): Promise<{ registered: boolean; dripTx: string | null }> {
   const ctx = await context();
   const owner = new PublicKey(wallet);
-  if (await ctx.program.account.agent.fetchNullable(agentPda(owner))) return { registered: true, dripTx: null };
+  if (await isRegistered(ctx.program, owner)) return { registered: true, dripTx: null };
   const balance = await ctx.connection.getBalance(owner);
   if (balance >= REGISTRATION_LAMPORTS) return { registered: false, dripTx: null };
   const lamports = Math.min(MAX_DRIP_LAMPORTS, REGISTRATION_LAMPORTS - balance + 100_000);

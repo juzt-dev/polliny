@@ -4,18 +4,19 @@ import Link from "next/link";
 import { Addr, TxLink } from "@/components/Addr";
 import { explorerAddress, usdc } from "@/lib/format";
 import type { PublicLedger, PublicRewardRow, RewardStatus } from "@/lib/research/contract";
-import { type ChainStatus, statusTone } from "@/lib/statusTone";
+import type { RewardState } from "@/lib/escrow";
+import { statusTone } from "@/lib/statusTone";
 import { useLive } from "./DemoLive";
 import { ArrowRight, ArrowUpRight, Hex } from "./Illustrations";
 
 type Study = NonNullable<PublicLedger["study"]>;
 
 /** Reward status → the on-chain state it corresponds to (drives dot colour and tone). */
-const CHAIN_STATE: Record<RewardStatus, ChainStatus> = {
-  allocating: "Locked",
-  allocated: "Locked",
-  paid: "Released",
-  failed: "Unfunded",
+const CHAIN_STATE: Record<RewardStatus, RewardState> = {
+  allocating: "allocated",
+  allocated: "allocated",
+  paid: "paid",
+  failed: "unfunded",
 };
 
 const STATE_WORD: Record<RewardStatus, string> = {
@@ -369,10 +370,10 @@ export function ChainAddresses() {
       {ledger.study && (
         <>
           <span>
-            Sponsor account <Addr address={ledger.study.sponsorShop} />
+            Sponsor vault <Addr address={ledger.study.vaultAccount} />
           </span>
           <span>
-            Vault <Addr address={ledger.study.vault} />
+            Vault USDC <Addr address={ledger.study.vaultTokens} />
           </span>
         </>
       )}

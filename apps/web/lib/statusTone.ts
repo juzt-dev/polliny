@@ -1,16 +1,15 @@
-/** On-chain states of a reward account in the escrow program. */
-export type ChainStatus = "Locked" | "Released" | "Cancelled" | "Unfunded";
+import type { RewardState } from "@/lib/escrow";
 
-/** How an amount reads: locked money in pollen, released in plain ink, the rest muted. */
-export const STATUS_TONE: Record<ChainStatus, "pollen-text" | "ink" | "muted"> = {
-  Locked: "pollen-text",
-  Released: "ink",
-  Cancelled: "muted",
-  Unfunded: "muted",
+/** How an amount reads: allocated money in pollen, paid in plain ink, the rest muted. */
+export const STATUS_TONE: Record<RewardState, "pollen-text" | "ink" | "muted"> = {
+  allocated: "pollen-text",
+  paid: "ink",
+  cancelled: "muted",
+  unfunded: "muted",
 };
 
-/** Utility class for an on-chain status; ink is the default text colour, so it adds no class. */
-export function statusTone(status: ChainStatus): string {
-  const tone = STATUS_TONE[status];
+/** Utility class for a reward state; ink is the default text colour, so it adds no class. */
+export function statusTone(state: RewardState): string {
+  const tone = STATUS_TONE[state];
   return tone === "ink" ? "" : tone;
 }

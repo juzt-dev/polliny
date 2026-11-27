@@ -16,7 +16,7 @@ export type ChainErrorKind =
 
 /**
  * Classify a send/confirm failure from its message and simulation logs:
- * `already in use` means the reward (Commission) PDA exists, so it was locked
+ * `already in use` means the reward account exists, so it was allocated
  * before; listed program errors are permanent; anything else is transient.
  */
 export function classifyChainError(err: unknown): ChainErrorKind {

@@ -1,15 +1,16 @@
 import { BN } from "@anchor-lang/core";
 import { Keypair } from "@solana/web3.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ChainContext, commissionStatusOf, fetchShopAccount, parseWallet, setChainForTests } from "@/lib/chain";
+import { type ChainContext, fetchRewardVault, parseWallet, setChainForTests } from "@/lib/chain";
+import { rewardStateOf } from "@/lib/escrow";
 
-const shopFetch = vi.fn();
+const vaultFetch = vi.fn();
 
 beforeEach(() => {
-  shopFetch.mockReset();
+  vaultFetch.mockReset();
   setChainForTests({
     connection: {},
-    program: { account: { shop: { fetchNullable: shopFetch } } },
+    program: { account: { shop: { fetchNullable: vaultFetch } } },
   } as unknown as ChainContext);
 });
 
@@ -17,35 +18,40 @@ afterEach(() => {
   setChainForTests(undefined);
 });
 
-describe("fetchShopAccount", () => {
+describe("fetchRewardVault", () => {
   const sponsor = Keypair.generate().publicKey.toBase58();
 
   it("returns the vault balances as base-unit strings", async () => {
-    shopFetch.mockResolvedValueOnce({
+    vaultFetch.mockResolvedValueOnce({
       holdSeconds: new BN(0),
       freeBalance: new BN(12_000_000),
       lockedBalance: new BN(1_020_408),
       amountReleased: new BN(2_000_000),
     });
-    expect(await fetchShopAccount(sponsor)).toEqual({
+    expect(await fetchRewardVault(sponsor)).toEqual({
       holdSeconds: 0,
       freeUnits: "12000000",
       lockedUnits: "1020408",
-      amountReleasedUnits: "2000000",
     });
   });
 
-  it("returns null when the vault account does not exist", async () => {
-    shopFetch.mockResolvedValueOnce(null);
-    expect(await fetchShopAccount(sponsor)).toBeNull();
+  it("returns null when the vault does not exist", async () => {
+    vaultFetch.mockResolvedValueOnce(null);
+    expect(await fetchRewardVault(sponsor)).toBeNull();
+  });
+
+  it("rejects a sponsor that is not a wallet address", async () => {
+    await expect(fetchRewardVault("not-a-wallet")).rejects.toThrow(/Invalid sponsor wallet/);
   });
 });
 
-describe("commissionStatusOf", () => {
-  it("maps the Anchor enum to the status name", () => {
-    expect(commissionStatusOf({ released: {} })).toBe("Released");
-    expect(commissionStatusOf({ unfunded: {} })).toBe("Unfunded");
-    expect(() => commissionStatusOf({ other: {} })).toThrow(/Unknown/);
+describe("rewardStateOf", () => {
+  it("maps the program's status enum to research states", () => {
+    expect(rewardStateOf({ locked: {} })).toBe("allocated");
+    expect(rewardStateOf({ released: {} })).toBe("paid");
+    expect(rewardStateOf({ cancelled: {} })).toBe("cancelled");
+    expect(rewardStateOf({ unfunded: {} })).toBe("unfunded");
+    expect(() => rewardStateOf({ other: {} })).toThrow(/Unknown/);
   });
 });
 

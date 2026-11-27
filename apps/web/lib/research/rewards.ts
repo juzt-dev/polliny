@@ -36,7 +36,7 @@ export function grossForPayout(reward: bigint, feeBps: number): bigint {
 
 /**
  * 32-byte reference of one wallet's reward in one campaign. It seeds the
- * on-chain Commission PDA, so a second allocation for the same pair fails on
+ * on-chain reward account, so a second allocation for the same pair fails on
  * chain ("already in use"): one claim per wallet per campaign.
  */
 export function rewardRef(campaignId: string, wallet: string): Uint8Array {

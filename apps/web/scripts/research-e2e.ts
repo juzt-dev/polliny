@@ -26,15 +26,8 @@ import { utils } from "@anchor-lang/core";
 import { ed25519 } from "@noble/curves/ed25519";
 import { createClient } from "@supabase/supabase-js";
 import { Connection, Keypair, PublicKey, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
-import {
-  USDC_MINT,
-  assertDevnet,
-  explorerTx,
-  fromUnits,
-  ixCreateShop,
-  ixDeposit,
-  ixRegisterAgent,
-} from "@polliny/chain";
+import { USDC_MINT, assertDevnet, explorerTx, fromUnits } from "@polliny/chain";
+import { depositIx, openVaultIx, registerParticipantIx } from "../lib/escrow";
 
 const BASE = process.env.BASE_URL?.trim() || "http://localhost:3000";
 const TOKEN_PROGRAM = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
@@ -143,13 +136,13 @@ async function main() {
   );
 
   step("Fund the devnet vault (sponsor signs)");
-  type Funding = { shopExists: boolean; holdSeconds: number | null; vaultFreeUnits: string; requiredUnits: string; ready: boolean; problems: string[] };
+  type Funding = { vaultExists: boolean; holdSeconds: number | null; vaultFreeUnits: string; requiredUnits: string; ready: boolean; problems: string[] };
   let funding = (await call<Funding>("GET", `/api/research/campaigns/${campaignId}/funding`)).json;
   console.log(funding);
-  if (!funding.shopExists) await sendTx("create_shop (hold 0)", sponsor, [await ixCreateShop(sponsor.publicKey, 0, 0)]);
-  else if (funding.holdSeconds !== 0) throw new Error("sponsor shop has a non-zero hold; use a dedicated sponsor wallet");
+  if (!funding.vaultExists) await sendTx("open reward vault (hold 0)", sponsor, [await openVaultIx(sponsor.publicKey)]);
+  else if (funding.holdSeconds !== 0) throw new Error("sponsor vault has a non-zero hold; use a dedicated sponsor wallet");
   const short = BigInt(funding.requiredUnits) - BigInt(funding.vaultFreeUnits);
-  if (short > 0n) await sendTx(`deposit ${fromUnits(short)} USDC`, sponsor, [await ixDeposit(sponsor.publicKey, short)]);
+  if (short > 0n) await sendTx(`deposit ${fromUnits(short)} USDC`, sponsor, [await depositIx(sponsor.publicKey, short)]);
   funding = (await call<Funding>("GET", `/api/research/campaigns/${campaignId}/funding`)).json;
   console.log(funding);
 
@@ -229,7 +222,7 @@ async function main() {
     if (prep.json.dripTx) {
       await connection.confirmTransaction(prep.json.dripTx, "confirmed");
     }
-    await sendTx("register_agent (participant signs)", participant, [await ixRegisterAgent(participant.publicKey)]);
+    await sendTx("register participant (participant signs)", participant, [await registerParticipantIx(participant.publicKey)]);
     claim = await call("POST", "/api/research/rewards/claim", { sessionId }, auth);
   }
   expectStatus(claim, 200, "claim");
