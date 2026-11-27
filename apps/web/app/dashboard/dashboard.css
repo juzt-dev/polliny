@@ -85,7 +85,20 @@
 @media (max-width: 640px) {
   .pl-app__main { padding: 40px 0 64px; }
   .pl.pl-app .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
-  .pl-app .pl-app__end { gap: 12px 16px; margin-left: 0; }
+  /* The end group takes its own line below the logo: tag and demo link, then the account row. */
+  .pl-app .pl-app__end {
+    flex-basis: 100%;
+    min-width: 0;
+    gap: 12px 16px;
+    margin-left: 0;
+  }
+
+  .pl-app .pl-app__account {
+    flex-basis: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
 
   /* The tab row scrolls sideways instead of wrapping; it bleeds to the screen edge. */
   .pl-app__tabs {
