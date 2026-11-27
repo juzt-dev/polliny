@@ -22,4 +22,12 @@ pub enum PollinyError {
     MathOverflow,
     #[msg("Hold period has ended; the commission can no longer be cancelled")]
     HoldWindowPassed,
+    #[msg("A study needs a positive reward and at least one participant")]
+    InvalidStudy,
+    #[msg("The study is closed")]
+    StudyClosed,
+    #[msg("Every reward of the study is already allocated")]
+    StudyFull,
+    #[msg("The reward reference does not match the study and wallet")]
+    InvalidRewardRef,
 }

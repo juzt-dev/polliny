@@ -28,6 +28,11 @@ export function commissionPda(shop: PublicKey, orderRef: Uint8Array): PublicKey 
   return find([utf8("commission"), shop.toBytes(), orderRef]);
 }
 
+export function studyPda(shop: PublicKey, studyId: Uint8Array): PublicKey {
+  if (studyId.length !== 16) throw new Error("studyId must be 16 bytes");
+  return find([utf8("study"), shop.toBytes(), studyId]);
+}
+
 /** The program's ProgramData account (holds the upgrade authority); needed by init_config. */
 export function programDataPda(): PublicKey {
   return PublicKey.findProgramAddressSync([PROGRAM_ID.toBytes()], BPF_UPGRADEABLE_LOADER_ID)[0];

@@ -65,4 +65,21 @@ pub mod polliny {
     pub fn release(ctx: Context<Release>) -> Result<()> {
         instructions::commission::handle_release(ctx)
     }
+
+    pub fn create_study(
+        ctx: Context<CreateStudy>,
+        study_id: [u8; 16],
+        reward_units: u64,
+        max_rewards: u32,
+    ) -> Result<()> {
+        instructions::study::handle_create_study(ctx, study_id, reward_units, max_rewards)
+    }
+
+    pub fn allocate_reward(ctx: Context<AllocateReward>, reward_ref: [u8; 32]) -> Result<()> {
+        instructions::study::handle_allocate_reward(ctx, reward_ref)
+    }
+
+    pub fn close_study(ctx: Context<CloseStudy>) -> Result<()> {
+        instructions::study::handle_close_study(ctx)
+    }
 }

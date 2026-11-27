@@ -4,7 +4,7 @@ import { Connection, PublicKey, SystemProgram, TransactionInstruction } from "@s
 import { PROGRAM_ID, USDC_MINT } from "./constants";
 import idl from "./idl/polliny.json";
 import type { Polliny } from "./idl/polliny";
-import { agentPda, commissionPda, configPda, programDataPda, shopPda, vaultPda } from "./pda";
+import { agentPda, commissionPda, configPda, programDataPda, shopPda, studyPda, vaultPda } from "./pda";
 
 // The runtime JSON is snake_case; `Polliny` is the generated camelCase type of
 // the same IDL (Anchor's documented pattern). programId.test.ts guards the address.
@@ -182,5 +182,61 @@ export function ixRelease(
       associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
       systemProgram: SystemProgram.programId,
     })
+    .instruction();
+}
+
+/** Shop-authority-signed: reserves `maxRewards` grossed-up rewards of `rewardUnits` for a study. */
+export function ixCreateStudy(
+  authority: PublicKey,
+  studyId: Uint8Array,
+  rewardUnits: bigint,
+  maxRewards: number,
+): Promise<TransactionInstruction> {
+  const shop = shopPda(authority);
+  return builder()
+    .methods.createStudy(Array.from(studyId), bn(rewardUnits), maxRewards)
+    .accountsStrict({
+      authority,
+      config: configPda(),
+      shop,
+      study: studyPda(shop, studyId),
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+}
+
+/**
+ * Attestor-signed: allocates the study's fixed reward to `agentWallet`.
+ * `rewardRef` must be sha256("research" || study address || wallet).
+ */
+export function ixAllocateReward(
+  attestor: PublicKey,
+  shopAuthority: PublicKey,
+  studyId: Uint8Array,
+  agentWallet: PublicKey,
+  rewardRef: Uint8Array,
+): Promise<TransactionInstruction> {
+  const shop = shopPda(shopAuthority);
+  return builder()
+    .methods.allocateReward(Array.from(rewardRef))
+    .accountsStrict({
+      attestor,
+      config: configPda(),
+      shop,
+      study: studyPda(shop, studyId),
+      agentWallet,
+      agent: agentPda(agentWallet),
+      commission: commissionPda(shop, rewardRef),
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+}
+
+/** Shop-authority-signed: closes the study and returns its unallocated budget to the free balance. */
+export function ixCloseStudy(authority: PublicKey, studyId: Uint8Array): Promise<TransactionInstruction> {
+  const shop = shopPda(authority);
+  return builder()
+    .methods.closeStudy()
+    .accountsStrict({ authority, shop, study: studyPda(shop, studyId) })
     .instruction();
 }
