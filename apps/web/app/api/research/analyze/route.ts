@@ -2,7 +2,8 @@ import { parseWallet } from "@/lib/chain";
 import { internalError, jsonError, readJsonObject } from "@/lib/http";
 import { KNOWN_PROGRAMS } from "@/lib/research/contract";
 import { MAX_COHORT, MAX_SCAN_LIMIT, analyzeCohort } from "@/lib/research/service";
-import { noStore, requireSponsor } from "@/lib/research/routes";
+import { noStore } from "@/lib/research/routes";
+import { requireSponsorSession } from "@/lib/session";
 
 /**
  * `POST /api/research/analyze { programIds, wallets, inactivityDays, scanLimit? }`
@@ -10,7 +11,7 @@ import { noStore, requireSponsor } from "@/lib/research/routes";
  * cohort against the target programs, read from the analytics network.
  */
 export async function POST(request: Request): Promise<Response> {
-  const auth = requireSponsor(request);
+  const auth = requireSponsorSession(request);
   if (auth instanceof Response) return auth;
   const body = await readJsonObject(request);
   if (!body) return jsonError(400, "body must be a JSON object");

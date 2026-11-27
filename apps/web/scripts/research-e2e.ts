@@ -88,7 +88,7 @@ async function main() {
   const loginMessage = `Polliny sponsor sign-in: ${sponsor.publicKey.toBase58()}:${issuedAt}`;
   expectStatus(
     await call("POST", "/api/research/session", {
-      authority: sponsor.publicKey.toBase58(),
+      sponsor: sponsor.publicKey.toBase58(),
       message: loginMessage,
       signature: sign(sponsor, loginMessage),
     }),
@@ -240,7 +240,7 @@ async function main() {
   step("Insufficient funds: a second, larger study cannot go live");
   cookie = "";
   await call("POST", "/api/research/session", {
-    authority: sponsor.publicKey.toBase58(),
+    sponsor: sponsor.publicKey.toBase58(),
     message: loginMessage,
     signature: sign(sponsor, loginMessage),
   });

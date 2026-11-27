@@ -1,6 +1,6 @@
 import { parseWallet } from "@/lib/chain";
 import { internalError, jsonError, readJsonObject } from "@/lib/http";
-import { verifyWalletSignature } from "@/lib/registration";
+import { verifyWalletSignature } from "@/lib/walletSignature";
 import { CHALLENGE_PURPOSE, formatToken, issueToken } from "@/lib/research/auth";
 import { CONSENT_VERSION, type VerifyResult } from "@/lib/research/contract";
 import { noStore } from "@/lib/research/routes";

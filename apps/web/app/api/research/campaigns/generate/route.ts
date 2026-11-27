@@ -3,7 +3,8 @@ import { internalError, jsonError, readJsonObject } from "@/lib/http";
 import { proposeStudy } from "@/lib/research/ai";
 import { readFeeBps } from "@/lib/research/settlement";
 import { grossForPayout } from "@/lib/research/rewards";
-import { noStore, requireSponsor } from "@/lib/research/routes";
+import { noStore } from "@/lib/research/routes";
+import { requireSponsorSession } from "@/lib/session";
 import { getSnapshot, insertCampaign, isUuid } from "@/lib/research/store";
 
 /**
@@ -12,7 +13,7 @@ import { getSnapshot, insertCampaign, isUuid } from "@/lib/research/store";
  * clamps every number and computes the funding amounts itself.
  */
 export async function POST(request: Request): Promise<Response> {
-  const auth = requireSponsor(request);
+  const auth = requireSponsorSession(request);
   if (auth instanceof Response) return auth;
   const body = await readJsonObject(request);
   const snapshotId = typeof body?.snapshotId === "string" ? body.snapshotId : "";

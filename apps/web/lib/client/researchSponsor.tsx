@@ -14,8 +14,8 @@ export function useSponsorSession() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    researchApi<{ authority: string | null }>("GET", "/api/research/session")
-      .then((s) => setSession(s.authority))
+    researchApi<{ sponsor: string | null }>("GET", "/api/research/session")
+      .then((s) => setSession(s.sponsor))
       .catch(() => setSession(null));
   }, []);
 
@@ -28,12 +28,12 @@ export function useSponsorSession() {
       if (!address) throw new Error("Connect your wallet first");
       const message = sponsorLoginMessage(address, Math.floor(Date.now() / 1000));
       const signature = await signText(wallet.signMessage, message);
-      const res = await researchApi<{ authority: string }>("POST", "/api/research/session", {
-        authority: address,
+      const res = await researchApi<{ sponsor: string }>("POST", "/api/research/session", {
+        sponsor: address,
         message,
         signature,
       });
-      setSession(res.authority);
+      setSession(res.sponsor);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed");
     } finally {
