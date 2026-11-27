@@ -197,7 +197,7 @@ img {
 
 /* ---------- Live motion: rows slide in, changed numbers tick ---------- */
 
-/* A row mounts when an order arrives or changes state; it lands with a short wash of colour. */
+/* A row mounts when a reward arrives or changes state; it lands with a short wash of colour. */
 @keyframes pl-row-in {
   from { opacity: 0; transform: translateY(-6px); background-color: var(--row-wash); }
   40% { opacity: 1; transform: none; background-color: var(--row-wash); }

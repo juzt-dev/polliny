@@ -1,7 +1,6 @@
 /*
  * Polliny shared components (buttons, cards, nav, wells, ledger rows, stat band, code card,
- * footer base row, product tiles, ...). Moved here from the landing so every screen can use them;
- * later tasks add tables, forms and panels.
+ * footer base row, forms). The landing and the research console both use them.
  */
 
 .pl-card {
@@ -632,23 +631,6 @@
   color: var(--ink-muted);
 }
 
-/* ---------- Hold bar: how much of a commission's hold window has passed ---------- */
-
-.pl .pl-holdbar {
-  height: 2px;
-  margin-top: 8px;
-  border-radius: 1000px;
-  background: var(--secondary-fill);
-  overflow: hidden;
-}
-
-.pl .pl-holdbar > span {
-  display: block;
-  height: 100%;
-  background: var(--pollen);
-  transition: width 1s linear;
-}
-
 /* ---------- Stat band ---------- */
 
 .pl-stats {
@@ -669,63 +651,6 @@
 
 .pl-stats > div:last-child {
   border-right: 0;
-}
-
-/* ---------- Product tiles (markup from components/ProductTiles) ---------- */
-
-.pl .tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 16px;
-}
-
-.pl .tile {
-  background: var(--surface);
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-
-.pl .tile a {
-  display: block;
-  height: 100%;
-}
-
-.pl .tile-img {
-  aspect-ratio: 1 / 1;
-  background: var(--fill-subtle);
-  border-radius: 10px;
-  border: 1px solid #d8dae6;
-  overflow: hidden;
-}
-
-.pl .tile-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.pl .tile h3 {
-  padding: 16px 16px 0;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 450;
-}
-
-.pl .tile-meta {
-  padding: 4px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.pl .tile-earn {
-  color: var(--pollen-text);
-  font-weight: 600;
 }
 
 /* ---------- Step band ---------- */
