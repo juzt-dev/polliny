@@ -48,10 +48,8 @@ describe("design system class coverage", () => {
   ];
   const cssFiles = [
     ...files("styles", (n) => n.endsWith(".css")),
-    "app/demo/landing.css",
-    ...(existsSync(new URL("../app/dashboard/dashboard.css", import.meta.url))
-      ? ["app/dashboard/dashboard.css"]
-      : []),
+    "app/(landing)/landing.css",
+    "app/research/research.css",
   ];
   const css = cssFiles.map(read).join("\n");
 

@@ -1,7 +1,7 @@
 /*
- * Polliny landing (/demo), built on the Polliny design system: dark theme first,
+ * Polliny landing (/), built on the Polliny design system: dark theme first,
  * one accent (pollen), PP Neue Montreal, 96px section rhythm at 1440.
- * Everything is scoped under .pl so the dashboard keeps its own styles.
+ * Everything is scoped under .pl- classes so other routes keep their own styles.
  */
 
 /*
@@ -86,10 +86,9 @@
   transition: color 0.15s;
 }
 
-/* Heights balance the marks optically: Shopify's bag and the USDC coin sit taller than their wordmarks. */
+/* Heights balance the marks optically: the USDC coin sits taller than its wordmark. */
 .pl-partner--solana { height: 20px; }
 .pl-partner--usdc { height: 30px; }
-.pl-partner--shopify { height: 32px; }
 .pl-partner--claude { height: 26px; }
 .pl-partner--elevenlabs { font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -0.4px; }
 .pl-partner .cut { fill: var(--canvas); }
@@ -306,7 +305,7 @@
   border-top: 2px dashed var(--pollen);
 }
 
-/* ---------- 01 Shops and agents ---------- */
+/* ---------- 01 Sponsors and participants ---------- */
 
 .pl-sides {
   display: grid;

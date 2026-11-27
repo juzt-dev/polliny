@@ -7,7 +7,7 @@ export type NavLink = { href: string; label: string };
 
 /**
  * The landing's compact navigation below 1024px: a "Menu" disclosure that opens a panel with the
- * section links (and, on phones, the shop dashboard). Closes on a link, Escape or a click outside.
+ * section links (and, on phones, the sponsor console). Closes on a link, Escape or a click outside.
  */
 export function NavMenu({ links }: { links: readonly NavLink[] }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -44,8 +44,8 @@ export function NavMenu({ links }: { links: readonly NavLink[] }) {
             {link.label}
           </a>
         ))}
-        <Link href="/dashboard" className="t-nav pl-menu__extra" onClick={close}>
-          Shop dashboard
+        <Link href="/research" className="t-nav pl-menu__extra" onClick={close}>
+          Sponsor console
         </Link>
       </nav>
     </details>

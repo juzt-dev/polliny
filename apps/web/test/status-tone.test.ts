@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STATUS_TONE, statusTone } from "@/lib/statusTone";
 
 describe("statusTone", () => {
-  it("colours a locked commission pollen", () => {
+  it("colours a locked reward pollen", () => {
     expect(statusTone("Locked")).toBe("pollen-text");
   });
 

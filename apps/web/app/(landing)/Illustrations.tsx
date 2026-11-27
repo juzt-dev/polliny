@@ -30,7 +30,7 @@ export function ArrowUpRight() {
   );
 }
 
-/** 01: one agent sends one tagged link to a shop. */
+/** 01: a signal travels from a wallet cohort to a study. */
 export function IlLink() {
   return (
     <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A signal travels from a wallet cohort to a study">
@@ -50,7 +50,7 @@ export function IlLink() {
   );
 }
 
-/** 02: a commission moves from the vault's free ring into its locked core. */
+/** 02: funding moves from the vault's free ring into its locked core. */
 export function IlLock() {
   return (
     <svg className="il" viewBox="0 0 120 120" role="img" aria-label="Funding moves from the outer free ring of the vault into its locked core">
@@ -86,7 +86,7 @@ const TICKS: [number, number, number, number][] = [
   [42.5, 29.7, 41, 27.1],
 ];
 
-/** 03: a countdown ring around the held commission, with a refund branch. */
+/** 03: a timer ring around the interview, with a branch for wallets that do not qualify. */
 export function IlHold() {
   return (
     <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A timer ring around the interview, with a branch for wallets that do not qualify">
@@ -103,7 +103,7 @@ export function IlHold() {
   );
 }
 
-/** 04: one payout splits into a wide stream to the agent and a thin one to the platform. */
+/** 04: one payout splits into a wide stream to the participant and a thin one to the platform. */
 export function IlRelease() {
   return (
     <svg className="il" viewBox="0 0 120 120" role="img" aria-label="One payout splits into a wide stream to the participant and a thin one to the platform">
@@ -152,7 +152,7 @@ export function IlBudget() {
   );
 }
 
-/** Honeycomb cells for "Paid only on real sales": [cx, cy, kind]. */
+/** Honeycomb cells for "Paid for completed interviews": [cx, cy, kind]. */
 const COMB: [number, number, "g2" | "f1" | "fp" | "gone"][] = [
   [28.8, 39.7, "g2"], [44.4, 39.7, "f1"], [60.0, 39.7, "g2"], [75.6, 39.7, "g2"], [91.2, 39.7, "g2"],
   [36.6, 53.25, "g2"], [52.2, 53.25, "g2"], [67.8, 53.25, "f1"], [83.4, 53.25, "fp"],
@@ -176,7 +176,7 @@ function hexPoints(cx: number, cy: number): string {
     .join(" ");
 }
 
-/** Why 2: a honeycomb of orders; most are kept, one refunded cell stays empty. */
+/** Why 2: a honeycomb of interviews; most complete, one empty cell is never paid. */
 export function IlRealSales() {
   return (
     <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A honeycomb of interviews: most complete, one empty cell is never paid">
