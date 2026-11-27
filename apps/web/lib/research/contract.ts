@@ -247,6 +247,44 @@ export const CONSENT_TEXT: string[] = [
   "Wallet activity is not proof of identity. One reward per wallet per study.",
 ];
 
+/** One reward on the public ledger: only what the chain already shows (short wallet, amount, txs). */
+export type PublicRewardRow = {
+  status: RewardStatus;
+  walletShort: string;
+  amountUnits: string;
+  lockTx: string | null;
+  releaseTx: string | null;
+  createdAt: string;
+};
+
+/**
+ * `GET /api/research/ledger` (public, read-only): the featured study's reward
+ * vault and payouts. No transcripts, participant ids or full wallets.
+ */
+export type PublicLedger = {
+  network: "devnet";
+  programId: string;
+  study: {
+    id: string;
+    title: string;
+    objective: string;
+    status: CampaignStatus;
+    rewardUnits: string;
+    maxParticipants: number;
+    slotsLeft: number;
+    completedInterviews: number;
+    sponsorShop: string;
+    vault: string;
+    vaultFreeUnits: string | null;
+    vaultLockedUnits: string | null;
+    paidCount: number;
+    paidUnits: string;
+    rows: PublicRewardRow[];
+  } | null;
+  totals: { liveStudies: number; paidCount: number; paidUnits: string };
+  serverNow: string;
+};
+
 export const DEFAULT_REWARD_USD = "5";
 export const MAX_REWARD_USD = 50;
 export const MAX_PARTICIPANTS = 200;

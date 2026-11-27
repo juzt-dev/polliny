@@ -19,8 +19,8 @@ import type { TranscriptTurn } from "@/lib/research/elevenlabs";
 
 /**
  * Persistence for the research tables (migration 0003). Server only, service
- * key (RLS denies everyone else). The research tables are not in the
- * generated affiliate types, so rows are typed here.
+ * key (RLS denies everyone else). Rows are typed here; there are no
+ * generated database types.
  */
 
 let cached: SupabaseClient | undefined;
@@ -177,6 +177,49 @@ export async function setCampaignStatus(id: string, status: CampaignStatus): Pro
 export async function listLiveCampaigns(sponsor: string): Promise<Campaign[]> {
   const res = await db().from("research_campaigns").select("*").eq("sponsor_wallet", sponsor).eq("status", "live");
   return (must(res, "list live campaigns") as CampaignRow[]).map(toCampaign);
+}
+
+/**
+ * The study the public ledger features: the one behind the newest paid reward
+ * (if it is still published), else the newest live study, else null.
+ */
+export async function featuredCampaign(): Promise<Campaign | null> {
+  const paid = await db()
+    .from("research_rewards")
+    .select("campaign_id")
+    .eq("status", "paid")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (paid.error) throw new Error(`featured reward: ${paid.error.message}`);
+  if (paid.data) {
+    const campaign = await getCampaign((paid.data as { campaign_id: string }).campaign_id);
+    if (campaign && campaign.status !== "draft") return campaign;
+  }
+  const live = await db()
+    .from("research_campaigns")
+    .select("*")
+    .eq("status", "live")
+    .order("published_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (live.error) throw new Error(`featured campaign: ${live.error.message}`);
+  return live.data ? toCampaign(live.data as CampaignRow) : null;
+}
+
+/** Counts across every study: live studies and paid rewards. */
+export async function publicTotals(): Promise<{ liveStudies: number; paidCount: number; paidUnits: string }> {
+  const [live, paid] = await Promise.all([
+    db().from("research_campaigns").select("id", { count: "exact", head: true }).eq("status", "live"),
+    db().from("research_rewards").select("amount_units").eq("status", "paid"),
+  ]);
+  if (live.error) throw new Error(`count live studies: ${live.error.message}`);
+  const rows = must(paid, "list paid rewards") as { amount_units: number | string }[];
+  return {
+    liveStudies: live.count ?? 0,
+    paidCount: rows.length,
+    paidUnits: rows.reduce((sum, r) => sum + BigInt(r.amount_units), 0n).toString(),
+  };
 }
 
 // ---------------------------------------------------------------- challenges

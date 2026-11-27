@@ -1,5 +1,6 @@
 import { internalError, jsonError } from "@/lib/http";
 import { CONSENT_TEXT, CONSENT_VERSION, type PublicCampaign } from "@/lib/research/contract";
+import { slotsTaken } from "@/lib/research/ledger";
 import { noStore } from "@/lib/research/routes";
 import { getCampaign, listCampaignSessions } from "@/lib/research/store";
 
@@ -8,12 +9,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   try {
     const campaign = await getCampaign((await params).id);
     if (!campaign || campaign.status === "draft") return jsonError(404, "study not found");
-    const now = Date.now();
-    const taken = (await listCampaignSessions(campaign.id)).filter(
-      (s) =>
-        s.status === "completed" ||
-        ((s.status === "reserved" || s.status === "in_progress") && new Date(s.expires_at).getTime() > now),
-    ).length;
+    const taken = slotsTaken(await listCampaignSessions(campaign.id), Date.now());
     const body: PublicCampaign = {
       id: campaign.id,
       status: campaign.status,
