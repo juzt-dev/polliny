@@ -1,0 +1,765 @@
+/*
+ * Polliny landing (/demo), built on the Polliny design system: dark theme first,
+ * one accent (pollen), PP Neue Montreal, 96px section rhythm at 1440.
+ * Everything is scoped under .pl so the dashboard keeps its own styles.
+ */
+
+/*
+ * Tokens live in styles/tokens.css; the reset, links, type scale, layout helpers (.pl-wrap,
+ * .pl-sec, .pl-head*, .pl-lead) and live-motion keyframes live in styles/base.css.
+ */
+
+.pl-body {
+  margin-top: 96px;
+}
+
+/* Shared components (buttons, cards, nav, wells, feed rows, stat band, code card, tiles) live in styles/components.css. */
+
+/* ---------- Hero ---------- */
+
+.pl-hero {
+  padding-top: 64px;
+  padding-bottom: 96px;
+}
+
+.pl-hero .pl-btns {
+  margin-top: 40px;
+}
+
+.pl-hero__grid {
+  margin-top: 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 56px;
+  align-items: center;
+}
+
+.pl-hero__side {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pl-hero__flow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pl-hero__flow ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- Logo strip under the hero ---------- */
+
+.pl-logos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-logos > p {
+  align-self: center;
+  padding: 32px 0;
+}
+
+.pl-logos__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 128px;
+  border-left: 1px solid var(--hairline);
+  color: var(--ink-muted);
+}
+
+.pl .pl-logos__cell:hover {
+  opacity: 1;
+  color: var(--ink);
+}
+
+/* Partner marks; not .pl-logo, which is Polliny's own lockup in the nav and footer. */
+.pl-partner {
+  display: block;
+  width: auto;
+  transition: color 0.15s;
+}
+
+/* Heights balance the marks optically: Shopify's bag and the USDC coin sit taller than their wordmarks. */
+.pl-partner--solana { height: 20px; }
+.pl-partner--usdc { height: 30px; }
+.pl-partner--shopify { height: 32px; }
+.pl-partner--claude { height: 26px; }
+.pl-partner .cut { fill: var(--canvas); }
+
+/* ---------- Product shots and the floating panel ---------- */
+
+.pl-shot {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--shot-ground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pl-shot > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1);
+}
+
+.pl-shot--hero {
+  padding: 48px 56px;
+}
+
+/* Decorative photo: soft shadow and ripples with a pollen glow, kept in colour unlike the hero. */
+.pl-shot--ledger {
+  padding: 80px 96px;
+  background: var(--shot-ground) url("/landing/214e39a9fecb32906db20fcb3b4102d0.jpg") center / cover no-repeat;
+}
+
+.pl-panel {
+  position: relative;
+  width: 100%;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+.pl-panel__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-panel__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 550;
+}
+
+.pl-panel__cols {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.pl-panel__col {
+  flex: 1 1 240px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pl-panel__col + .pl-panel__col {
+  border-left: 1px solid var(--hairline);
+  flex: 1.3 1 280px;
+}
+
+.pl-panel__msg {
+  padding: 32px 24px;
+  color: var(--ink-muted);
+}
+
+.pl-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pl-stat__label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  letter-spacing: 0.24px;
+  color: var(--ink-muted);
+}
+
+.pl-pair {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pl-pair > .pl-stat:last-child {
+  text-align: right;
+}
+
+.pl-split {
+  display: flex;
+}
+
+.pl-split > .pl-stat:first-child {
+  flex: 1;
+  padding-right: 16px;
+  border-right: 1px solid var(--hairline);
+}
+
+.pl-split > .pl-stat:last-child {
+  flex: 1.6;
+  padding-left: 16px;
+}
+
+.pl-minirows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl-minirow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.14px;
+}
+
+.pl-minirow > :nth-child(2) {
+  flex-grow: 1;
+  text-align: right;
+  color: var(--ink-muted);
+}
+
+.pl-minirow > :last-child {
+  min-width: 48px;
+  text-align: right;
+}
+
+.pl-next {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  letter-spacing: 0.14px;
+}
+
+.pl-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pl-chart .grid {
+  stroke: var(--hairline);
+  stroke-width: 1;
+}
+
+.pl-chart .area {
+  fill: url(#pl-fade);
+}
+
+.pl-chart .released {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.pl-chart .locked {
+  fill: none;
+  stroke: var(--pollen);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 4;
+}
+
+.pl-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.pl-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pl-legend i {
+  width: 12px;
+  height: 0;
+  border-top: 2px solid var(--ink);
+}
+
+.pl-legend i.dashed {
+  border-top: 2px dashed var(--pollen);
+}
+
+/* ---------- 01 Shops and agents ---------- */
+
+.pl-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pl-side {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pl-side__head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl-side .pl-tlink {
+  margin-top: auto;
+}
+
+/* ---------- 02 Live ledger ---------- */
+
+.pl-counters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pl-counters > div {
+  padding: 16px 24px;
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl-counters > div:last-child {
+  border-right: 0;
+}
+
+.pl-panel__foot {
+  padding: 12px 24px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.pl-subsec {
+  margin-top: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pl-subsec__head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl .muted:is(p) {
+  color: var(--ink-muted);
+}
+
+/* ---------- 03 Step band ---------- */
+
+.pl-band-wrap {
+  margin-top: 96px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* ---------- Illustrations ---------- */
+
+.pl .il {
+  width: 256px;
+  height: 256px;
+  max-width: 100%;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.pl .il * { vector-effect: non-scaling-stroke; }
+.pl .il .g1 { fill: none; stroke: var(--illo-1); stroke-width: 1; }
+.pl .il .g2 { fill: none; stroke: var(--illo-2); stroke-width: 1; }
+.pl .il .g3 { fill: none; stroke: var(--illo-3); stroke-width: 1; }
+.pl .il .n1 { fill: var(--cellbg, var(--canvas)); stroke: var(--illo-1); stroke-width: 1; }
+.pl .il .n2 { fill: var(--cellbg, var(--canvas)); stroke: var(--illo-2); stroke-width: 1; }
+.pl .il .f1 { fill: var(--illo-1); }
+.pl .il .f3 { fill: var(--illo-3); }
+.pl .il .fp { fill: var(--pollen); }
+.pl .il .sp { fill: none; stroke: var(--pollen); stroke-width: 1; }
+.pl .il .dash { stroke-dasharray: 2 3; }
+.pl .il .flow { stroke-dasharray: 2 3; animation: pl-flow 1.2s linear infinite; }
+.pl .il .pulse { animation: pl-pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.pl .il .sweep { stroke-dasharray: 100 100; animation: pl-sweep 6s linear infinite; }
+
+@keyframes pl-flow {
+  to { stroke-dashoffset: -10; }
+}
+
+@keyframes pl-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pl-sweep {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl .il * { animation: none !important; }
+  .pl .il .moving { display: none; }
+}
+
+/* ---------- 04 Comparison ---------- */
+
+/*
+ * Flat like the rest of the page: hairline rows, one vertical rule before Polliny's column.
+ * Emphasis is colour only: the classic answers stay muted, Polliny's read in full ink with pollen marks.
+ */
+.pl-compare table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.pl-compare__col-label { width: 22%; }
+
+.pl-compare th,
+.pl-compare td {
+  padding: 22px 28px;
+  vertical-align: middle;
+  font-weight: 450;
+}
+
+.pl-compare thead th {
+  padding-top: 28px;
+  padding-bottom: 22px;
+}
+
+.pl-compare__corner { padding-left: 0 !important; }
+.pl-compare tbody th { padding-left: 0; }
+
+.pl-compare tbody th,
+.pl-compare tbody td {
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-compare tbody tr:last-child > * {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-compare .pl-compare__us {
+  border-left: 1px solid var(--hairline);
+}
+
+.pl-compare__cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pl-compare__chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.pl-compare__chip svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pl-compare__chip--no { color: var(--ink-muted); }
+.pl-compare__chip--yes { color: var(--pollen); }
+
+/* ---------- 05 Developers ---------- */
+
+/* Setup steps on the left, the config card on the right, the five tools in one strip below. */
+.pl-dev {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 64px;
+  align-items: start;
+}
+
+/* Five cells split by hairlines (the 1px gaps show the hairline ground). */
+.pl .pl-tools {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 64px;
+  background: var(--hairline);
+  border-block: 1px solid var(--hairline);
+}
+
+.pl-tools > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 24px 28px;
+  background: var(--canvas);
+}
+
+.pl-tools > div:first-child { padding-left: 0; }
+
+/* ---------- 06 Why on chain ---------- */
+
+.pl-whys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.pl-why {
+  display: flex;
+  flex-direction: column;
+}
+
+.pl-why__fig {
+  --cellbg: var(--surface);
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pl-why h3 {
+  margin-top: 24px;
+}
+
+.pl-why p {
+  margin-top: 8px;
+}
+
+.pl-why .pl-tlink {
+  margin-top: 16px;
+}
+
+/* ---------- 07 Questions ---------- */
+
+.pl-faq {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-faq details {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-faq summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 0;
+}
+
+.pl-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.pl-faq__n {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 1000px;
+  border: 1px solid var(--hairline);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pl-faq__plus {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transition: transform 0.2s;
+}
+
+.pl-faq__plus path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.pl-faq details[open] .pl-faq__plus {
+  transform: rotate(45deg);
+}
+
+.pl-faq details p {
+  padding: 0 32px 24px 44px;
+}
+
+/* ---------- Closing and footer ---------- */
+
+.pl-close h2 {
+  max-width: 760px;
+}
+
+.pl-close .pl-btns {
+  margin-top: 40px;
+}
+
+/* Brand on the left, the three link columns grouped on the right. */
+.pl-foot {
+  border-top: 1px solid var(--hairline);
+  padding: 80px 0 96px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 56px 64px;
+}
+
+.pl-foot__brand {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.pl .pl-foot__brand p {
+  max-width: 280px;
+}
+
+.pl-foot__brand .pl-btn {
+  margin-top: 16px;
+}
+
+.pl-foot__links {
+  display: grid;
+  grid-template-columns: repeat(3, 152px);
+  gap: 48px;
+}
+
+.pl-foot__col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pl .pl-foot__col h3 {
+  font-weight: 550;
+}
+
+.pl .pl-foot__col ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pl .pl-foot__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-muted);
+  transition: color 0.15s ease;
+}
+
+.pl .pl-foot__link:hover {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.pl-foot__link svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1200px) {
+  .pl-hero__grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  /* Logos: the caption takes its own row, the four marks share the next. */
+  .pl-logos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pl-logos > p { grid-column: 1 / -1; padding-bottom: 0; }
+  .pl-logos__cell:nth-child(2) { border-left: 0; }
+  /* Below the shot: the heading keeps a readable measure and the list sits beside it. */
+  .pl-hero__side { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 32px 80px; }
+  .pl-hero__side > h2 { flex: 1 1 320px; max-width: 520px; }
+  .pl-hero__flow { flex: 0 0 auto; }
+  .pl-shot--ledger { padding: 48px; }
+}
+
+@media (max-width: 900px) {
+  .pl-head,
+  .pl-sides,
+  .pl-dev,
+  .pl-whys { grid-template-columns: minmax(0, 1fr); }
+  .pl-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-foot { flex-direction: column; padding: 64px 0 72px; }
+  .pl-foot__brand { flex: none; }
+  .pl-foot__links { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; }
+  .pl .pl-tools { grid-template-columns: minmax(0, 1fr); margin-top: 48px; }
+  .pl-tools > div { gap: 4px; padding: 16px 0; }
+}
+
+/* Tablet: the three "why" cards stack in one column; a wide figure keeps each card short. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .pl-why__fig { aspect-ratio: 16 / 9; }
+}
+
+@media (max-width: 640px) {
+  /* Comparison: each row becomes the label on top, then the two answers side by side. */
+  .pl-compare table,
+  .pl-compare thead,
+  .pl-compare tbody { display: block; }
+  .pl-compare colgroup,
+  .pl-compare__corner { display: none; }
+  .pl-compare tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pl-compare th,
+  .pl-compare td { padding: 12px 14px; }
+  .pl-compare tbody th { grid-column: 1 / -1; padding: 20px 0 4px; }
+  .pl-compare tr { gap: 0; }
+  .pl-compare tbody td,
+  .pl-compare tbody tr:last-child > td { border-top: 0; border-bottom: 0; padding-top: 4px; }
+  .pl-compare tbody tr:last-child > th { border-bottom: 0; }
+  .pl-compare tbody .pl-compare__old,
+  .pl-compare thead .pl-compare__old { padding-left: 0; }
+  .pl-compare__cell { align-items: flex-start; gap: 8px; }
+  .pl-compare__chip { margin-top: 2px; }
+  .pl .pl-compare td { font-size: 14px; line-height: 20px; }
+  .pl-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-logos__cell { min-height: 88px; }
+  .pl-logos__cell:nth-child(4) { border-left: 0; }
+  .pl-logos__cell:nth-child(n + 4) { border-top: 1px solid var(--hairline); }
+  .pl-sec { padding: 64px 0; }
+  .pl-body,
+  .pl-band-wrap { margin-top: 48px; }
+  .pl .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
+  .pl .t-title { font-size: 24px; line-height: 32px; letter-spacing: -0.12px; }
+  .pl-shot--hero,
+  .pl-shot--ledger { padding: 16px; }
+  .pl-side { padding: 24px; }
+  .pl-foot { padding: 48px 0 56px; gap: 48px; }
+  .pl-foot__links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; }
+}

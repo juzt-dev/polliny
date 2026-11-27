@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { TxNotice, useTxRunner } from "@/components/TxNotice";
+import { Button, Field, SectionHead } from "@/components/ui";
 import { VaultMeter } from "@/components/VaultMeter";
 import { shopTx } from "@/lib/client/chain";
 import { useShop } from "@/lib/client/shop";
@@ -26,11 +27,20 @@ export default function BudgetPage() {
 
   if (!view.onchain) {
     return (
-      <div className="wrap">
-        <h1>Budget</h1>
-        <p className="lede">
-          <Link href="/dashboard/connect">Create your shop on Solana</Link> to open its USDC vault.
-        </p>
+      <div className="pl-wrap">
+        <SectionHead
+          id="budget-title"
+          as="h1"
+          title="Budget"
+          lead={
+            <>
+              <Link href="/dashboard/connect" className="dash-link">
+                Create your shop on Solana
+              </Link>{" "}
+              to open its USDC vault.
+            </>
+          }
+        />
       </div>
     );
   }
@@ -39,58 +49,59 @@ export default function BudgetPage() {
   const free = BigInt(view.onchain.freeUnits);
 
   return (
-    <>
-      <div className="wrap">
-        <h1>Budget</h1>
-        <p className="lede">
-          Commissions are paid from USDC you deposit here. Locked USDC belongs to orders still in their
-          hold window; only the free balance can be withdrawn.
-        </p>
-      </div>
-      <div style={{ marginTop: 28 }}>
+    <div className="pl-wrap">
+      <SectionHead
+        id="budget-title"
+        as="h1"
+        title="Budget"
+        lead="Commissions are paid from USDC you deposit here. Locked USDC belongs to orders still in their hold window; only the free balance can be withdrawn."
+      />
+      <div className="pl-block">
         <VaultMeter view={view} />
       </div>
-      <div className="wrap">
-        <div className="balances panel">
-          <section aria-labelledby="dep-title">
-            <h2 id="dep-title">Deposit</h2>
-            <MoveForm
-              id="deposit"
-              label="From your wallet to the vault"
-              available={walletUsdc}
-              availableLabel={`Wallet holds ${usdc(walletUsdc)} USDC`}
-              button="Deposit"
-              onSubmit={(amount) => shopTx.deposit(wallet, amount)}
-              onDone={refresh}
-            />
-            <p className="small muted" style={{ marginTop: 12 }}>
-              Need test USDC? Get devnet USDC from{" "}
-              <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">
-                faucet.circle.com
-              </a>{" "}
-              and a little SOL for fees from{" "}
-              <a href="https://faucet.solana.com" target="_blank" rel="noreferrer">
-                faucet.solana.com
-              </a>
-              .
-              {view.wallet && ` Your wallet has ${(view.wallet.lamports / 1e9).toFixed(3)} SOL.`}
-            </p>
-          </section>
-          <section aria-labelledby="wd-title">
-            <h2 id="wd-title">Withdraw</h2>
-            <MoveForm
-              id="withdraw"
-              label="From the vault back to your wallet"
-              available={free}
-              availableLabel={`${usdc(free)} USDC free to withdraw`}
-              button="Withdraw"
-              onSubmit={(amount) => shopTx.withdraw(wallet, amount)}
-              onDone={refresh}
-            />
-          </section>
-        </div>
+      <div className="pl-block dash-cards">
+        <section className="pl-card" aria-labelledby="dep-title">
+          <h2 id="dep-title" className="t-body">
+            Deposit
+          </h2>
+          <MoveForm
+            id="deposit"
+            label="From your wallet to the vault"
+            available={walletUsdc}
+            availableLabel={`Wallet holds ${usdc(walletUsdc)} USDC`}
+            button="Deposit"
+            onSubmit={(amount) => shopTx.deposit(wallet, amount)}
+            onDone={refresh}
+          />
+          <p className="t-small muted">
+            Need test USDC? Get devnet USDC from{" "}
+            <a href="https://faucet.circle.com" target="_blank" rel="noreferrer" className="dash-link">
+              faucet.circle.com
+            </a>{" "}
+            and a little SOL for fees from{" "}
+            <a href="https://faucet.solana.com" target="_blank" rel="noreferrer" className="dash-link">
+              faucet.solana.com
+            </a>
+            .
+            {view.wallet && ` Your wallet has ${(view.wallet.lamports / 1e9).toFixed(3)} SOL.`}
+          </p>
+        </section>
+        <section className="pl-card" aria-labelledby="wd-title">
+          <h2 id="wd-title" className="t-body">
+            Withdraw
+          </h2>
+          <MoveForm
+            id="withdraw"
+            label="From the vault back to your wallet"
+            available={free}
+            availableLabel={`${usdc(free)} USDC free to withdraw`}
+            button="Withdraw"
+            onSubmit={(amount) => shopTx.withdraw(wallet, amount)}
+            onDone={refresh}
+          />
+        </section>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -133,29 +144,30 @@ function MoveForm({
   };
 
   return (
-    <form className="form" onSubmit={submit}>
-      <div className="form-row">
-        <div className="field">
-          <label htmlFor={id}>{label}</label>
-          <span className="hint">{availableLabel}</span>
-          <span className="suffix-input">
-            <input
-              id={id}
-              type="text"
-              inputMode="decimal"
-              placeholder="20"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              aria-invalid={tooMuch || undefined}
-            />
-            USDC
-          </span>
-        </div>
-        <button type="submit" className="btn" disabled={!valid || busy}>
+    <form className="pl-form" onSubmit={submit}>
+      <Field
+        id={id}
+        label={label}
+        hint={availableLabel}
+        error={tooMuch ? `More than ${availableLabel.toLowerCase()}.` : null}
+        suffix="USDC"
+      >
+        <input
+          id={id}
+          className="pl-input"
+          type="text"
+          inputMode="decimal"
+          placeholder="20"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-invalid={tooMuch || undefined}
+        />
+      </Field>
+      <div>
+        <Button type="submit" disabled={!valid || busy}>
           {button}
-        </button>
+        </Button>
       </div>
-      {tooMuch && <p className="small" style={{ color: "var(--rust)" }}>More than {availableLabel.toLowerCase()}.</p>}
       <TxNotice status={status} />
     </form>
   );

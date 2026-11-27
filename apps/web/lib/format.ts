@@ -21,6 +21,14 @@ export function dollars(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+/**
+ * USDC base units an agent earns on one sale: the commission rate applies to the price after the
+ * buyer's agent-code discount. Cents → USDC units (×10_000), minus the discount, times bps / 10_000.
+ */
+export function agentEarnUnits(priceCents: number, commissionBps: number, buyerDiscountPct: number): bigint {
+  return (BigInt(priceCents) * 10_000n * BigInt(100 - buyerDiscountPct) * BigInt(commissionBps)) / 1_000_000n;
+}
+
 /** Basis points → "15%" / "12.5%". */
 export function pct(bps: number): string {
   return `${Number((bps / 100).toFixed(2))}%`;

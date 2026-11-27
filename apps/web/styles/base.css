@@ -1,0 +1,228 @@
+/*
+ * Polliny base layer: reset, links, focus, type scale, layout helpers and motion.
+ * Component styles are scoped under .pl; the element-level reset below applies to the whole document.
+ */
+
+/* Element-level reset, ported from the retired globals.css so nothing depends on browser defaults. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--canvas);
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-variant-numeric: tabular-nums;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
+
+.pl {
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 450;
+  letter-spacing: 0.24px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pl *,
+.pl *::before,
+.pl *::after {
+  box-sizing: border-box;
+}
+
+/* Headings take no size or weight of their own; the t-* classes below set them. */
+.pl h1,
+.pl h2,
+.pl h3 {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  letter-spacing: inherit;
+  font-variation-settings: normal;
+  max-width: none;
+}
+
+.pl p {
+  max-width: none;
+}
+
+.pl h1,
+.pl h2,
+.pl h3,
+.pl p,
+.pl dl,
+.pl dd,
+.pl ol,
+.pl ul {
+  margin: 0;
+}
+
+.pl .mono {
+  font-family: var(--font-mono);
+  font-size: inherit;
+}
+
+.pl ol,
+.pl ul {
+  padding: 0;
+  list-style: none;
+}
+
+/* Links never underline: hover dims them. Buttons have their own hover below. */
+.pl a {
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.pl a:hover {
+  text-decoration: none;
+  opacity: 0.7;
+}
+
+.pl :focus-visible {
+  outline: 2px solid var(--pollen);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.pl .muted {
+  color: var(--ink-muted);
+}
+
+.pl .pollen-text {
+  color: var(--pollen-text);
+}
+
+.pl .num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Type (DS styles) ---------- */
+
+.pl .t-display { font-size: 40px; line-height: 48px; font-weight: 400; letter-spacing: -0.4px; }
+.pl .t-title { font-size: 30px; line-height: 40px; font-weight: 400; letter-spacing: -0.3px; }
+.pl .t-heading { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: -0.12px; }
+.pl .t-subheading,
+.pl .t-lead { font-size: 20px; line-height: 28px; font-weight: 400; letter-spacing: 0.1px; }
+.pl .t-body,
+.pl .t-nav { font-size: 16px; line-height: 24px; font-weight: 450; letter-spacing: 0.24px; }
+.pl .t-small { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0.14px; }
+.pl .t-small-strong { font-size: 14px; line-height: 20px; font-weight: 550; letter-spacing: 0.14px; }
+.pl .t-caption { font-size: 12px; line-height: 16px; font-weight: 450; letter-spacing: 0.24px; }
+.pl .t-logo { font-size: 18px; line-height: 24px; font-weight: 550; letter-spacing: 0; }
+.pl .t-num-xl { font-size: 44px; line-height: 48px; font-weight: 400; letter-spacing: -0.88px; font-variant-numeric: tabular-nums; }
+.pl .t-num-lg { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: -0.12px; font-variant-numeric: tabular-nums; }
+.pl .t-code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; letter-spacing: 0; }
+.pl .t-code-small { font-family: var(--font-mono); font-size: 12px; line-height: 16px; letter-spacing: 0; }
+
+/* ---------- Layout ---------- */
+
+.pl-wrap {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.pl-sec {
+  border-top: 1px solid var(--hairline);
+  /* 96px; tokens.css drops it to 64px at max-width 640px. */
+  padding: var(--section-space) 0;
+}
+
+.pl-head {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.pl-head__r {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pl-head__n {
+  color: var(--ink-muted);
+  margin-right: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pl-lead {
+  max-width: 560px;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 900px) {
+  .pl-head { grid-template-columns: minmax(0, 1fr); }
+}
+
+/*
+ * Phone type step. Same selectors and values as landing.css, so a page looks the same on a fresh
+ * load and after client navigation from /demo (route CSS stays loaded once fetched).
+ */
+@media (max-width: 640px) {
+  .pl .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
+  .pl .t-title { font-size: 24px; line-height: 32px; letter-spacing: -0.12px; }
+}
+
+/* ---------- Live motion: rows slide in, changed numbers tick ---------- */
+
+/* A row mounts when an order arrives or changes state; it lands with a short wash of colour. */
+@keyframes pl-row-in {
+  from { opacity: 0; transform: translateY(-6px); background-color: var(--row-wash); }
+  40% { opacity: 1; transform: none; background-color: var(--row-wash); }
+  to { background-color: transparent; }
+}
+
+.pl-row-in {
+  --row-wash: var(--fill-subtle);
+  animation: pl-row-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pl-row-in--Locked { --row-wash: var(--pollen-soft); }
+
+/* Keyed on its value, so it replays each time the number changes. */
+@keyframes pl-tick {
+  from { opacity: 0.2; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.pl-tick {
+  display: inline-block;
+  animation: pl-tick 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-row-in,
+  .pl-tick { animation: none; }
+}

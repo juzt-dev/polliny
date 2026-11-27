@@ -175,6 +175,30 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 
+/**
+ * A fixed wallet for the development preview: connected as `address`; connecting and
+ * disconnecting do nothing, signing returns empty bytes.
+ */
+export function WalletFixtureProvider({ address, children }: { address: string; children: ReactNode }) {
+  const value = useMemo<WalletState>(
+    () => ({
+      walletName: "Phantom",
+      address,
+      connecting: false,
+      async connect() {},
+      async disconnect() {},
+      async signMessage() {
+        return new Uint8Array();
+      },
+      async signAndSend() {
+        return new Uint8Array();
+      },
+    }),
+    [address],
+  );
+  return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
+}
+
 export function useWallet(): WalletState {
   const ctx = useContext(WalletContext);
   if (!ctx) throw new Error("useWallet must be used inside <WalletProvider>");
