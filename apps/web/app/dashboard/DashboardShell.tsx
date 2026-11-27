@@ -1,51 +1,25 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { Button } from "@/components/ui";
 import { ShopProvider, useShop } from "@/lib/client/shop";
 import { WalletProvider, useWallet } from "@/lib/client/wallet";
 import { shortAddr } from "@/lib/format";
+import { DashboardFrame } from "./DashboardFrame";
 
-const NAV = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/dashboard/connect", label: "Connect store" },
-  { href: "/dashboard/products", label: "Products" },
-  { href: "/dashboard/budget", label: "Budget" },
-  { href: "/dashboard/commissions", label: "Commissions" },
-];
-
+/** The live dashboard: wallet and shop providers, the frame, and the sign-in gate around the page. */
 export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <WalletProvider>
       <ShopProvider>
-        <AccountBar />
-        <DashNav />
-        <main className="dash-main">
-          <Gate>{children}</Gate>
-        </main>
+        <ShellBody>{children}</ShellBody>
       </ShopProvider>
     </WalletProvider>
   );
 }
 
-function AccountBar() {
-  const wallet = useWallet();
-  const shop = useShop();
-  if (!wallet.address) return null;
-  return (
-    <div className="wrap" style={{ display: "flex", justifyContent: "flex-end", gap: 12, paddingTop: 10 }}>
-      <span className="small muted">
-        Wallet <span className="mono">{shortAddr(wallet.address)}</span>
-      </span>
-      <button type="button" className="btn btn-quiet btn-small" onClick={() => shop.signOut()}>
-        Sign out
-      </button>
-    </div>
-  );
-}
-
-function DashNav() {
+function ShellBody({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { refresh, view } = useShop();
   const signedIn = view !== null;
@@ -54,19 +28,9 @@ function DashNav() {
     if (signedIn) void refresh();
   }, [pathname, signedIn, refresh]);
   return (
-    <nav className="dash-nav" aria-label="Dashboard">
-      <div className="wrap">
-        <ul>
-          {NAV.map((item) => (
-            <li key={item.href}>
-              <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </nav>
+    <DashboardFrame active={pathname}>
+      <Gate>{children}</Gate>
+    </DashboardFrame>
   );
 }
 
@@ -93,54 +57,64 @@ function Gate({ children }: { children: ReactNode }) {
   if (!wallet.address) {
     content = (
       <>
-        <h1>Run your shop&apos;s affiliate program from one wallet</h1>
-        <p className="lede">
-          Your wallet owns the shop on Solana: it creates the vault, deposits and withdraws USDC, and
-          sets the commission. Use Phantom on devnet (Settings, Developer settings, Testnet mode).
+        <h1 className="t-display">
+          Run your shop&apos;s affiliate program from one wallet
+          <br />
+          <span className="muted">
+            Your wallet owns the shop on Solana: it creates the vault, deposits and withdraws USDC, and
+            sets the commission.
+          </span>
+        </h1>
+        <p className="pl-app__gate-note t-body muted">
+          Use Phantom on devnet (Settings, Developer settings, Testnet mode).
         </p>
-        {wallet.walletName ? (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || wallet.connecting}
-            onClick={() => act(wallet.connect)}
-          >
-            {wallet.connecting ? "Connecting…" : `Connect ${wallet.walletName}`}
-          </button>
-        ) : (
-          <a className="btn" href="https://phantom.com/download" target="_blank" rel="noreferrer">
-            Install Phantom
-          </a>
-        )}
+        <div className="pl-btns">
+          {wallet.walletName ? (
+            <Button disabled={busy || wallet.connecting} onClick={() => act(wallet.connect)}>
+              {wallet.connecting ? "Connecting…" : `Connect ${wallet.walletName}`}
+            </Button>
+          ) : (
+            <Button href="https://phantom.com/download" external>
+              Install Phantom
+            </Button>
+          )}
+        </div>
       </>
     );
   } else if (shop.session === undefined) {
-    content = <p className="muted">Checking your session…</p>;
+    content = <p className="t-body muted">Checking your session…</p>;
   } else if (shop.session !== wallet.address) {
     content = (
       <>
-        <h1>Sign in as {shortAddr(wallet.address)}</h1>
-        <p className="lede">
-          Sign a short message to prove you own this wallet. It costs nothing and sends no
-          transaction. The session lasts 12 hours.
+        <h1 className="t-display">
+          Sign in as {shortAddr(wallet.address)}
+          <br />
+          <span className="muted">Sign a short message to prove you own this wallet.</span>
+        </h1>
+        <p className="pl-app__gate-note t-body muted">
+          It costs nothing and sends no transaction. The session lasts 12 hours.
         </p>
-        <button type="button" className="btn" disabled={busy} onClick={() => act(shop.signIn)}>
-          {busy ? "Waiting for your wallet…" : "Sign in with wallet"}
-        </button>
+        <div className="pl-btns">
+          <Button disabled={busy} onClick={() => act(shop.signIn)}>
+            {busy ? "Waiting for your wallet…" : "Sign in with wallet"}
+          </Button>
+        </div>
       </>
     );
   } else if (!shop.view) {
     content = shop.loadError ? (
       <>
-        <p className="notice notice-error" role="alert">
+        <p className="pl-notice pl-notice--error" role="alert">
           {shop.loadError}
         </p>
-        <button type="button" className="btn btn-quiet" onClick={() => shop.refresh()}>
-          Try again
-        </button>
+        <div className="pl-btns">
+          <Button variant="secondary" onClick={() => shop.refresh()}>
+            Try again
+          </Button>
+        </div>
       </>
     ) : (
-      <p className="muted">Loading your shop from devnet…</p>
+      <p className="t-body muted">Loading your shop from devnet…</p>
     );
   } else {
     return <>{children}</>;
@@ -150,14 +124,14 @@ function Gate({ children }: { children: ReactNode }) {
   // the route segment always renders (instant-navigation validation).
   return (
     <>
-      <div className="wrap gate">
+      <section className="pl-wrap pl-app__gate">
         {content}
         {error && (
-          <p className="notice notice-error" role="alert">
+          <p className="pl-notice pl-notice--error" role="alert">
             {error}
           </p>
         )}
-      </div>
+      </section>
       {children}
     </>
   );

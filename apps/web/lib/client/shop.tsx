@@ -112,6 +112,20 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
 
+const noop = async () => undefined;
+
+/**
+ * A fixed shop for the development preview: signed in as the view's authority, every action
+ * resolves without doing anything.
+ */
+export function ShopFixtureProvider({ view, children }: { view: DashboardView; children: ReactNode }) {
+  const value = useMemo<ShopState>(
+    () => ({ session: view.authority, view, loadError: null, refresh: noop, signIn: noop, signOut: noop }),
+    [view],
+  );
+  return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
+}
+
 export function useShop(): ShopState {
   const ctx = useContext(ShopContext);
   if (!ctx) throw new Error("useShop must be used inside <ShopProvider>");
