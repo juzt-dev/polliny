@@ -11,7 +11,7 @@ use {
     anchor_spl::token::spl_token,
     litesvm::{types::FailedTransactionMetadata, LiteSVM},
     litesvm_token::{get_spl_account, CreateAccount, CreateMint, MintTo},
-    polliny::state::{Agent, Commission, Config, Shop},
+    polliny::state::{Agent, Commission, Config, Shop, Study},
     solana_clock::Clock,
     solana_keypair::Keypair,
     solana_signer::Signer,
@@ -440,6 +440,67 @@ pub fn ix_release(
             system_program: system_program::ID,
         },
         polliny::instruction::Release {},
+    )
+}
+
+pub fn study_pda(shop: &Pubkey, study_id: &[u8; 16]) -> Pubkey {
+    Pubkey::find_program_address(&[Study::SEED, shop.as_ref(), study_id], &polliny::ID).0
+}
+
+pub fn ix_create_study(
+    authority: &Pubkey,
+    study_id: [u8; 16],
+    reward_units: u64,
+    max_rewards: u32,
+) -> Instruction {
+    let shop = shop_pda(authority);
+    ix(
+        polliny::accounts::CreateStudy {
+            authority: *authority,
+            config: config_pda(),
+            shop,
+            study: study_pda(&shop, &study_id),
+            system_program: system_program::ID,
+        },
+        polliny::instruction::CreateStudy {
+            study_id,
+            reward_units,
+            max_rewards,
+        },
+    )
+}
+
+/// `signer` is normally the config attestor; tests pass another key to check access control.
+pub fn ix_allocate_reward(
+    signer: &Pubkey,
+    shop: &Pubkey,
+    study: &Pubkey,
+    agent_wallet: &Pubkey,
+    reward_ref: [u8; 32],
+) -> Instruction {
+    ix(
+        polliny::accounts::AllocateReward {
+            attestor: *signer,
+            config: config_pda(),
+            shop: *shop,
+            study: *study,
+            agent_wallet: *agent_wallet,
+            agent: agent_pda(agent_wallet),
+            commission: commission_pda(shop, &reward_ref),
+            system_program: system_program::ID,
+        },
+        polliny::instruction::AllocateReward { reward_ref },
+    )
+}
+
+pub fn ix_close_study(authority: &Pubkey, study: &Pubkey) -> Instruction {
+    ix(
+        polliny::accounts::CloseStudy {
+            authority: *authority,
+            shop: shop_pda(authority),
+            study: *study,
+        },
+        polliny::instruction::CloseStudy {},
     )
 }
 

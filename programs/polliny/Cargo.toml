@@ -1,7 +1,7 @@
 [package]
 name = "polliny"
 version = "0.1.0"
-description = "Polliny: onchain affiliate commissions for AI agents"
+description = "Polliny: USDC escrow for on-chain research rewards"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -28,6 +28,10 @@ path = "tests/cancel.rs"
 name = "release"
 path = "tests/release.rs"
 
+[[test]]
+name = "research"
+path = "tests/research.rs"
+
 [features]
 default = []
 cpi = ["no-entrypoint"]
@@ -42,6 +46,8 @@ custom-panic = []
 anchor-lang = { version = "1.2.2", features = ["init-if-needed"] }
 # token_2022 is unused by the program but anchor-spl 1.2.2's idl-build needs it to compile.
 anchor-spl = { version = "1.2.2", default-features = false, features = ["associated_token", "token", "token_2022", "solana-v3"] }
+# sha2 backs hashv off chain (tests); on chain it uses the sol_sha256 syscall.
+solana-sha256-hasher = { version = "3.1.0", features = ["sha2"] }
 
 [dev-dependencies]
 # Cargo.lock pins LiteSVM's Rust-1.89-compatible dependency graph.

@@ -7,12 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
-    "db:types": "supabase gen types typescript --local > lib/database.types.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
     "@anthropic-ai/sdk": "^1.14.0",
+    "@elevenlabs/client": "1.36.1",
     "@noble/curves": "^1.9.7",
     "@polliny/chain": "workspace:*",
     "@solana/wallet-standard-features": "^1",

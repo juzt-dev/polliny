@@ -16,11 +16,6 @@ export function usdc(units: string | number | bigint): string {
   return `${negative ? "-" : ""}${whole.toLocaleString("en-US")}.${fraction}`;
 }
 
-/** Cents → "$24.00". */
-export function dollars(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
-}
-
 /** Basis points → "15%" / "12.5%". */
 export function pct(bps: number): string {
   return `${Number((bps / 100).toFixed(2))}%`;
@@ -39,26 +34,3 @@ export function explorerTx(signature: string): string {
   return `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
 }
 
-/** Seconds → "1:05" / "12s". */
-export function clock(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-/** Hold window in words: 120 → "2 minutes", 86400 → "1 day". */
-export function holdWords(seconds: number): string {
-  const units: [number, string][] = [
-    [86_400, "day"],
-    [3_600, "hour"],
-    [60, "minute"],
-  ];
-  for (const [size, name] of units) {
-    if (seconds >= size && seconds % size === 0) {
-      const n = seconds / size;
-      return `${n} ${name}${n === 1 ? "" : "s"}`;
-    }
-  }
-  return `${seconds} seconds`;
-}

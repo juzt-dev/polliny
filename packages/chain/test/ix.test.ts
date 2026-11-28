@@ -7,17 +7,20 @@ import {
   commissionPda,
   configPda,
   explorerTx,
+  ixAllocateReward,
   ixCancel,
+  ixCloseStudy,
   ixCreateShop,
+  ixCreateStudy,
   ixDeposit,
   ixInitConfig,
   ixLock,
   ixRegisterAgent,
   ixRelease,
   ixWithdraw,
-  orderRef,
   programDataPda,
   shopPda,
+  studyPda,
   vaultPda,
 } from "../src";
 
@@ -25,7 +28,7 @@ const attestor = Keypair.generate().publicKey;
 const shopAuthority = Keypair.generate().publicKey;
 const agent = Keypair.generate().publicKey;
 const treasury = Keypair.generate().publicKey;
-const ref = orderRef("demo.myshopify.com", 1001);
+const ref = new Uint8Array(32).fill(7);
 
 describe("instruction builders", () => {
   it("target the polliny program and need no network", async () => {
@@ -51,6 +54,26 @@ describe("instruction builders", () => {
       ),
     );
     expect(ix.keys[0]).toMatchObject({ isSigner: true, isWritable: true });
+  });
+
+  it("study builders target the study PDA of the sponsor's shop", async () => {
+    const studyId = new Uint8Array(16).fill(3);
+    const shop = shopPda(shopAuthority);
+    const study = studyPda(shop, studyId);
+    const [create, allocate, close] = await Promise.all([
+      ixCreateStudy(shopAuthority, studyId, 5_000_000n, 3),
+      ixAllocateReward(attestor, shopAuthority, studyId, agent, ref),
+      ixCloseStudy(shopAuthority, studyId),
+    ]);
+    expect(create.keys[3]?.pubkey.equals(study)).toBe(true);
+    expect(create.data).toHaveLength(8 + 16 + 8 + 4);
+    expect(allocate.keys.map((k) => k.pubkey.toBase58())).toEqual(
+      [attestor, configPda(), shop, study, agent, agentPda(agent), commissionPda(shop, ref), new PublicKey("11111111111111111111111111111111")].map((k) =>
+        k.toBase58(),
+      ),
+    );
+    expect(close.keys.map((k) => k.pubkey.toBase58())).toEqual([shopAuthority, shop, study].map((k) => k.toBase58()));
+    expect(() => studyPda(shop, new Uint8Array(15))).toThrow(/16 bytes/);
   });
 
   it("release has the 13 accounts in program order and no args", async () => {

@@ -4,9 +4,170 @@
     "name": "polliny",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Polliny: onchain affiliate commissions for AI agents"
+    "description": "Polliny: USDC escrow for on-chain research rewards"
   },
   "instructions": [
+    {
+      "name": "allocate_reward",
+      "discriminator": [
+        68,
+        207,
+        168,
+        44,
+        221,
+        213,
+        46,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "attestor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "shop",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop.authority",
+                "account": "Shop"
+              }
+            ]
+          },
+          "relations": [
+            "study"
+          ]
+        },
+        {
+          "name": "study",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  117,
+                  100,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "account",
+                "path": "study.study_id",
+                "account": "Study"
+              }
+            ]
+          }
+        },
+        {
+          "name": "agent_wallet"
+        },
+        {
+          "name": "agent",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  103,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "agent_wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "commission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  109,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "arg",
+                "path": "reward_ref"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "reward_ref",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "cancel_commission",
       "discriminator": [
@@ -108,6 +269,81 @@
       ]
     },
     {
+      "name": "close_study",
+      "discriminator": [
+        220,
+        240,
+        58,
+        21,
+        46,
+        1,
+        126,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "shop"
+          ]
+        },
+        {
+          "name": "shop",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop.authority",
+                "account": "Shop"
+              }
+            ]
+          },
+          "relations": [
+            "study"
+          ]
+        },
+        {
+          "name": "study",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  117,
+                  100,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "account",
+                "path": "study.study_id",
+                "account": "Study"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "create_shop",
       "discriminator": [
         83,
@@ -206,6 +442,118 @@
         {
           "name": "hold_seconds",
           "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "create_study",
+      "discriminator": [
+        35,
+        135,
+        157,
+        59,
+        235,
+        207,
+        253,
+        28
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "shop"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "shop",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop.authority",
+                "account": "Shop"
+              }
+            ]
+          }
+        },
+        {
+          "name": "study",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  117,
+                  100,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "arg",
+                "path": "study_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "study_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "reward_units",
+          "type": "u64"
+        },
+        {
+          "name": "max_rewards",
+          "type": "u32"
         }
       ]
     },
@@ -1080,6 +1428,19 @@
         11,
         77
       ]
+    },
+    {
+      "name": "Study",
+      "discriminator": [
+        106,
+        2,
+        73,
+        193,
+        206,
+        176,
+        189,
+        46
+      ]
     }
   ],
   "errors": [
@@ -1132,6 +1493,26 @@
       "code": 6009,
       "name": "HoldWindowPassed",
       "msg": "Hold period has ended; the commission can no longer be cancelled"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidStudy",
+      "msg": "A study needs a positive reward and at least one participant"
+    },
+    {
+      "code": 6011,
+      "name": "StudyClosed",
+      "msg": "The study is closed"
+    },
+    {
+      "code": 6012,
+      "name": "StudyFull",
+      "msg": "Every reward of the study is already allocated"
+    },
+    {
+      "code": 6013,
+      "name": "InvalidRewardRef",
+      "msg": "The reward reference does not match the study and wallet"
     }
   ],
   "types": [
@@ -1359,6 +1740,76 @@
           },
           {
             "name": "vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Study",
+      "docs": [
+        "A research study's reward budget, reserved out of the sponsor's shop vault.",
+        "Rewards of a study are Commission accounts with a fixed amount, so the",
+        "existing `release` pays them out."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "shop",
+            "type": "pubkey"
+          },
+          {
+            "name": "study_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "reward_units",
+            "docs": [
+              "What each participant receives."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "gross_units",
+            "docs": [
+              "What each allocation locks: the reward plus the fee at `fee_bps`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "fee_bps",
+            "docs": [
+              "`Config.fee_bps` when the study was created; every reward pays at this fee."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_rewards",
+            "type": "u32"
+          },
+          {
+            "name": "rewards_allocated",
+            "type": "u32"
+          },
+          {
+            "name": "reserved_units",
+            "docs": [
+              "Vault tokens still held for this study's unallocated rewards."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
             "type": "u8"
           }
         ]

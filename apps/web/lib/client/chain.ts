@@ -1,19 +1,11 @@
 "use client";
 
-import { BN, Program, utils } from "@anchor-lang/core";
-import {
-  type Polliny,
-  assertDevnet,
-  ixCreateShop,
-  ixDeposit,
-  ixRelease,
-  ixWithdraw,
-  shopPda,
-  toUnits,
-} from "@polliny/chain";
+import { utils } from "@anchor-lang/core";
+import { assertDevnet, toUnits } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
 import { Connection, PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { WalletState } from "@/lib/client/wallet";
+import { depositIx, openVaultIx, reserveStudyIx } from "@/lib/escrow";
 
 /**
  * Browser-side transaction building. Reads use a public devnet RPC (the
@@ -88,54 +80,18 @@ export async function sendInstructions(
   return signature;
 }
 
-let offlineProgram: Program<Polliny> | undefined;
-
-/** `update_shop` is not in @polliny/chain; build it from the IDL here. */
-async function ixUpdateShop(
-  authority: PublicKey,
-  commissionBps: number,
-  holdSeconds: number,
-): Promise<TransactionInstruction> {
-  offlineProgram ??= new Program<Polliny>(idl as Polliny, { connection: getConnection() });
-  return offlineProgram.methods
-    .updateShop(commissionBps, new BN(holdSeconds))
-    .accountsStrict({ authority, shop: shopPda(authority) })
-    .instruction();
-}
-
 const key = (address: string) => new PublicKey(address);
 
-export const shopTx = {
-  createShop: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
-    sendInstructions(wallet, [await ixCreateShop(key(wallet.address!), commissionBps, holdSeconds)]),
-
-  updateShop: async (wallet: WalletState, commissionBps: number, holdSeconds: number) =>
-    sendInstructions(wallet, [await ixUpdateShop(key(wallet.address!), commissionBps, holdSeconds)]),
+/** The sponsor's reward vault and study budget, signed by the connected sponsor wallet. */
+export const vaultTx = {
+  open: async (wallet: WalletState) => sendInstructions(wallet, [await openVaultIx(key(wallet.address!))]),
 
   /** `usd` like "20" or "2.5". */
   deposit: async (wallet: WalletState, usd: string) =>
-    sendInstructions(wallet, [await ixDeposit(key(wallet.address!), toUnits(usd))]),
+    sendInstructions(wallet, [await depositIx(key(wallet.address!), toUnits(usd))]),
 
-  withdraw: async (wallet: WalletState, usd: string) =>
-    sendInstructions(wallet, [await ixWithdraw(key(wallet.address!), toUnits(usd))]),
-
-  /** Permissionless payout of a commission past its hold; the connected wallet pays the fee. */
-  release: async (
-    wallet: WalletState,
-    c: { shopAuthority: string; agentWallet: string; orderRef: string; treasury: string },
-  ) =>
+  reserveStudy: async (wallet: WalletState, campaignId: string, rewardUnits: string, maxParticipants: number) =>
     sendInstructions(wallet, [
-      await ixRelease(
-        key(wallet.address!),
-        key(c.shopAuthority),
-        key(c.agentWallet),
-        hexToBytes(c.orderRef),
-        key(c.treasury),
-      ),
+      await reserveStudyIx(key(wallet.address!), campaignId, BigInt(rewardUnits), maxParticipants),
     ]),
 };
-
-function hexToBytes(hex: string): Uint8Array {
-  if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error("invalid order reference");
-  return Uint8Array.from(hex.match(/../g)!.map((b) => parseInt(b, 16)));
-}

@@ -10,9 +10,170 @@ export type Polliny = {
     "name": "polliny",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Polliny: onchain affiliate commissions for AI agents"
+    "description": "Polliny: USDC escrow for on-chain research rewards"
   },
   "instructions": [
+    {
+      "name": "allocateReward",
+      "discriminator": [
+        68,
+        207,
+        168,
+        44,
+        221,
+        213,
+        46,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "attestor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "shop",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop.authority",
+                "account": "shop"
+              }
+            ]
+          },
+          "relations": [
+            "study"
+          ]
+        },
+        {
+          "name": "study",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  117,
+                  100,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "account",
+                "path": "study.studyId",
+                "account": "study"
+              }
+            ]
+          }
+        },
+        {
+          "name": "agentWallet"
+        },
+        {
+          "name": "agent",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  103,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "agentWallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "commission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  109,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "arg",
+                "path": "rewardRef"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "rewardRef",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "cancelCommission",
       "discriminator": [
@@ -114,6 +275,81 @@ export type Polliny = {
       ]
     },
     {
+      "name": "closeStudy",
+      "discriminator": [
+        220,
+        240,
+        58,
+        21,
+        46,
+        1,
+        126,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "shop"
+          ]
+        },
+        {
+          "name": "shop",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop.authority",
+                "account": "shop"
+              }
+            ]
+          },
+          "relations": [
+            "study"
+          ]
+        },
+        {
+          "name": "study",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  117,
+                  100,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "account",
+                "path": "study.studyId",
+                "account": "study"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "createShop",
       "discriminator": [
         83,
@@ -212,6 +448,118 @@ export type Polliny = {
         {
           "name": "holdSeconds",
           "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "createStudy",
+      "discriminator": [
+        35,
+        135,
+        157,
+        59,
+        235,
+        207,
+        253,
+        28
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "shop"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "shop",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop.authority",
+                "account": "shop"
+              }
+            ]
+          }
+        },
+        {
+          "name": "study",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  117,
+                  100,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "shop"
+              },
+              {
+                "kind": "arg",
+                "path": "studyId"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "studyId",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "rewardUnits",
+          "type": "u64"
+        },
+        {
+          "name": "maxRewards",
+          "type": "u32"
         }
       ]
     },
@@ -1086,6 +1434,19 @@ export type Polliny = {
         11,
         77
       ]
+    },
+    {
+      "name": "study",
+      "discriminator": [
+        106,
+        2,
+        73,
+        193,
+        206,
+        176,
+        189,
+        46
+      ]
     }
   ],
   "errors": [
@@ -1138,6 +1499,26 @@ export type Polliny = {
       "code": 6009,
       "name": "holdWindowPassed",
       "msg": "Hold period has ended; the commission can no longer be cancelled"
+    },
+    {
+      "code": 6010,
+      "name": "invalidStudy",
+      "msg": "A study needs a positive reward and at least one participant"
+    },
+    {
+      "code": 6011,
+      "name": "studyClosed",
+      "msg": "The study is closed"
+    },
+    {
+      "code": 6012,
+      "name": "studyFull",
+      "msg": "Every reward of the study is already allocated"
+    },
+    {
+      "code": 6013,
+      "name": "invalidRewardRef",
+      "msg": "The reward reference does not match the study and wallet"
     }
   ],
   "types": [
@@ -1365,6 +1746,76 @@ export type Polliny = {
           },
           {
             "name": "vaultBump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "study",
+      "docs": [
+        "A research study's reward budget, reserved out of the sponsor's shop vault.",
+        "Rewards of a study are Commission accounts with a fixed amount, so the",
+        "existing `release` pays them out."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "shop",
+            "type": "pubkey"
+          },
+          {
+            "name": "studyId",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "rewardUnits",
+            "docs": [
+              "What each participant receives."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "grossUnits",
+            "docs": [
+              "What each allocation locks: the reward plus the fee at `fee_bps`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "feeBps",
+            "docs": [
+              "`Config.fee_bps` when the study was created; every reward pays at this fee."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxRewards",
+            "type": "u32"
+          },
+          {
+            "name": "rewardsAllocated",
+            "type": "u32"
+          },
+          {
+            "name": "reservedUnits",
+            "docs": [
+              "Vault tokens still held for this study's unallocated rewards."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
             "type": "u8"
           }
         ]

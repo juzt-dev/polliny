@@ -1,82 +1,96 @@
 import { BN } from "@anchor-lang/core";
 import { Keypair } from "@solana/web3.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type ChainContext,
-  clearShopStatsCache,
-  fetchCommissionStatus,
-  getShopStats,
-  parseWallet,
-  setChainForTests,
-} from "@/lib/chain";
-import { centsFromUsd, usdFromCents, usdFromUnits } from "@/lib/usd";
+import { type ChainContext, fetchRewardVault, fetchStudy, parseWallet, setChainForTests } from "@/lib/chain";
+import { rewardStateOf, studyId } from "@/lib/escrow";
 
-const shopFetch = vi.fn();
-const commissionFetch = vi.fn();
+const vaultFetch = vi.fn();
+const studyFetch = vi.fn();
+const CAMPAIGN = "4f6c1a52-9d1e-4b7a-8c3e-2a5b6d7e8f90";
 
 beforeEach(() => {
-  vi.useFakeTimers();
-  shopFetch.mockReset();
-  commissionFetch.mockReset();
-  clearShopStatsCache();
+  vaultFetch.mockReset();
+  studyFetch.mockReset();
   setChainForTests({
     connection: {},
-    program: {
-      account: {
-        shop: { fetchNullable: shopFetch },
-        commission: { fetchNullable: commissionFetch },
-      },
-    },
+    program: { account: { shop: { fetchNullable: vaultFetch }, study: { fetchNullable: studyFetch } } },
   } as unknown as ChainContext);
 });
 
+describe("studyId", () => {
+  it("is the campaign UUID as 16 bytes", () => {
+    expect(Buffer.from(studyId(CAMPAIGN)).toString("hex")).toBe(CAMPAIGN.replaceAll("-", ""));
+    expect(() => studyId("c1")).toThrow(/not a UUID/);
+  });
+});
+
+describe("fetchStudy", () => {
+  const sponsor = Keypair.generate().publicKey.toBase58();
+
+  it("returns the study's terms and budget as base-unit strings", async () => {
+    studyFetch.mockResolvedValueOnce({
+      rewardUnits: new BN(5_000_000),
+      grossUnits: new BN(5_102_041),
+      feeBps: 200,
+      maxRewards: 3,
+      rewardsAllocated: 1,
+      reservedUnits: new BN(10_204_082),
+      closed: false,
+    });
+    expect(await fetchStudy(sponsor, CAMPAIGN)).toEqual({
+      rewardUnits: "5000000",
+      grossUnits: "5102041",
+      feeBps: 200,
+      maxRewards: 3,
+      rewardsAllocated: 1,
+      reservedUnits: "10204082",
+      closed: false,
+    });
+  });
+
+  it("returns null before the sponsor reserved the budget", async () => {
+    studyFetch.mockResolvedValueOnce(null);
+    expect(await fetchStudy(sponsor, CAMPAIGN)).toBeNull();
+  });
+});
+
 afterEach(() => {
-  vi.useRealTimers();
   setChainForTests(undefined);
 });
 
-describe("getShopStats", () => {
-  const authority = Keypair.generate().publicKey.toBase58();
+describe("fetchRewardVault", () => {
+  const sponsor = Keypair.generate().publicKey.toBase58();
 
-  it("derives the refund rate and caches the account for 60 s", async () => {
-    shopFetch.mockResolvedValue({
-      commissionBps: 1500,
-      ordersLocked: new BN(8),
-      ordersCancelled: new BN(2),
+  it("returns the vault balances as base-unit strings", async () => {
+    vaultFetch.mockResolvedValueOnce({
+      holdSeconds: new BN(0),
+      freeBalance: new BN(12_000_000),
+      lockedBalance: new BN(1_020_408),
+      amountReleased: new BN(2_000_000),
     });
-    expect(await getShopStats(authority)).toEqual({
-      commissionBps: 1500,
-      ordersLocked: 8,
-      ordersCancelled: 2,
-      refundRate: 0.25,
+    expect(await fetchRewardVault(sponsor)).toEqual({
+      freeUnits: "12000000",
+      lockedUnits: "1020408",
     });
-    await getShopStats(authority);
-    expect(shopFetch).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(60_001);
-    await getShopStats(authority);
-    expect(shopFetch).toHaveBeenCalledTimes(2);
   });
 
-  it("uses max(orders_locked, 1) and returns null for a missing Shop account", async () => {
-    shopFetch.mockResolvedValueOnce({
-      commissionBps: 1000,
-      ordersLocked: new BN(0),
-      ordersCancelled: new BN(0),
-    });
-    expect((await getShopStats(authority))?.refundRate).toBe(0);
+  it("returns null when the vault does not exist", async () => {
+    vaultFetch.mockResolvedValueOnce(null);
+    expect(await fetchRewardVault(sponsor)).toBeNull();
+  });
 
-    clearShopStatsCache();
-    shopFetch.mockResolvedValueOnce(null);
-    expect(await getShopStats(authority)).toBeNull();
+  it("rejects a sponsor that is not a wallet address", async () => {
+    await expect(fetchRewardVault("not-a-wallet")).rejects.toThrow(/Invalid sponsor wallet/);
   });
 });
 
-describe("fetchCommissionStatus", () => {
-  it("maps the Anchor enum to the DB status", async () => {
-    commissionFetch.mockResolvedValueOnce({ status: { released: {} } });
-    const authority = Keypair.generate().publicKey.toBase58();
-    expect(await fetchCommissionStatus(authority, "ab".repeat(32))).toBe("Released");
+describe("rewardStateOf", () => {
+  it("maps the program's status enum to research states", () => {
+    expect(rewardStateOf({ locked: {} })).toBe("allocated");
+    expect(rewardStateOf({ released: {} })).toBe("paid");
+    expect(rewardStateOf({ cancelled: {} })).toBe("cancelled");
+    expect(rewardStateOf({ unfunded: {} })).toBe("unfunded");
+    expect(() => rewardStateOf({ other: {} })).toThrow(/Unknown/);
   });
 });
 
@@ -84,26 +98,9 @@ describe("parseWallet", () => {
   it("accepts only canonical base58 32-byte keys", () => {
     const wallet = Keypair.generate().publicKey.toBase58();
     expect(parseWallet(wallet)?.toBase58()).toBe(wallet);
-    for (const bad of [undefined, 42, "", "abc", "0".repeat(44), `${wallet}x`]) {
+    // `${wallet}x` was flaky: a 43-char key plus one char can be another valid key.
+    for (const bad of [undefined, 42, "", "abc", "0".repeat(44), `${wallet}xx`]) {
       expect(parseWallet(bad)).toBeNull();
     }
-  });
-});
-
-describe("usd helpers", () => {
-  it("formats units and cents with at least two decimals", () => {
-    expect(usdFromUnits(3_000_000)).toBe("3.00");
-    expect(usdFromUnits(1_250_000n)).toBe("1.25");
-    expect(usdFromUnits(2_255_000)).toBe("2.255");
-    expect(usdFromUnits(0)).toBe("0.00");
-    expect(usdFromCents(4505)).toBe("45.05");
-  });
-
-  it("parses USD amounts into cents", () => {
-    expect(centsFromUsd("50")).toBe(5000);
-    expect(centsFromUsd("25.5")).toBe(2550);
-    expect(centsFromUsd("25.55")).toBe(2555);
-    expect(centsFromUsd("2.555")).toBeNull();
-    expect(centsFromUsd("-1")).toBeNull();
   });
 });

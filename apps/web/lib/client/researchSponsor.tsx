@@ -1,0 +1,52 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { researchApi, signText } from "@/lib/client/research";
+import { useWallet } from "@/lib/client/wallet";
+import { sponsorLoginMessage } from "@/lib/research/login";
+
+/** Sponsor sign-in for the research console: a signed message buys a 12 h cookie (`/api/research/session`). */
+export function useSponsorSession() {
+  const wallet = useWallet();
+  /** undefined while loading; the signed-in wallet or null. */
+  const [session, setSession] = useState<string | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    researchApi<{ sponsor: string | null }>("GET", "/api/research/session")
+      .then((s) => setSession(s.sponsor))
+      .catch(() => setSession(null));
+  }, []);
+
+  const signIn = useCallback(async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      // The address only updates on the next render, so connecting is its own step.
+      const address = wallet.address;
+      if (!address) throw new Error("Connect your wallet first");
+      const message = sponsorLoginMessage(address, Math.floor(Date.now() / 1000));
+      const signature = await signText(wallet.signMessage, message);
+      const res = await researchApi<{ sponsor: string }>("POST", "/api/research/session", {
+        sponsor: address,
+        message,
+        signature,
+      });
+      setSession(res.sponsor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed");
+    } finally {
+      setBusy(false);
+    }
+  }, [wallet]);
+
+  const signOut = useCallback(async () => {
+    await researchApi("DELETE", "/api/research/session").catch(() => undefined);
+    setSession(null);
+  }, []);
+
+  /** Signed in with the wallet that is connected right now. */
+  const ready = Boolean(session) && session === wallet.address;
+  return { session, ready, error, busy, signIn, signOut, wallet };
+}
