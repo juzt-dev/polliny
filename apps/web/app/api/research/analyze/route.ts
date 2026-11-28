@@ -1,14 +1,15 @@
 import { parseWallet } from "@/lib/chain";
 import { internalError, jsonError, readJsonObject } from "@/lib/http";
-import { KNOWN_PROGRAMS } from "@/lib/research/contract";
+import { programTarget } from "@/lib/research/programs";
 import { MAX_COHORT, MAX_SCAN_LIMIT, analyzeCohort } from "@/lib/research/service";
 import { noStore } from "@/lib/research/routes";
 import { requireSponsorSession } from "@/lib/session";
 
 /**
- * `POST /api/research/analyze { programIds, wallets, inactivityDays, scanLimit? }`
+ * `POST /api/research/analyze { programIds, programLabel?, wallets, inactivityDays, scanLimit? }`
  * → Snapshot: deterministic inactivity metrics of a sponsor-supplied wallet
  * cohort against the target programs, read from the analytics network.
+ * `programLabel` names the programs for participants; presets have a default.
  */
 export async function POST(request: Request): Promise<Response> {
   const auth = requireSponsorSession(request);
@@ -16,11 +17,8 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readJsonObject(request);
   if (!body) return jsonError(400, "body must be a JSON object");
 
-  const programIds = Array.isArray(body.programIds) ? body.programIds : [];
-  const known = programIds.map((id) => KNOWN_PROGRAMS.find((p) => p.id === id));
-  if (known.length === 0 || known.length > 4 || known.some((p) => !p)) {
-    return jsonError(400, "pick 1 to 4 supported programs");
-  }
+  const target = programTarget(body.programIds, body.programLabel);
+  if ("error" in target) return jsonError(400, target.error);
   const rawWallets = Array.isArray(body.wallets) ? body.wallets : [];
   const wallets = [...new Set(rawWallets.map((w) => (typeof w === "string" ? w.trim() : "")).filter(Boolean))];
   if (wallets.length === 0 || wallets.length > MAX_COHORT) {
@@ -41,8 +39,8 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const snapshot = await analyzeCohort({
       sponsor: auth.sponsor,
-      programIds: programIds as string[],
-      programLabel: known.map((p) => p!.label).join(" + "),
+      programIds: target.programIds,
+      programLabel: target.programLabel,
       wallets: parsed.map((p) => p!),
       inactivityDays,
       scanLimit,

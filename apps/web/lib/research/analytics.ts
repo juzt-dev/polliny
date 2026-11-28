@@ -5,10 +5,12 @@ import type { CohortMetrics, WalletActivity } from "@/lib/research/contract";
  * here is computed from RPC data; Claude only reads the results.
  *
  * A wallet "interacted" with a target program when a successful transaction
- * of the wallet lists the program among its account keys (static keys or
- * address-lookup-table keys). Only the newest `scanLimit` transactions of each
- * wallet are checked, so a last interaction older than that window is
- * reported as "not found in the scanned window", never guessed.
+ * of the wallet calls the program directly, in a top-level instruction. A
+ * program reached only through another one (a DEX pool a Jupiter swap routes
+ * into) or merely listed as an account does not count, so each program is
+ * credited to the app the wallet actually used. Only the newest `scanLimit`
+ * transactions of each wallet are checked, so a last interaction older than
+ * that window is reported as "not found in the scanned window", never guessed.
  */
 
 const DAY_MS = 86_400_000;
@@ -28,28 +30,31 @@ export type ActivityRpc = {
 /** The parts of a confirmed transaction the scan reads. */
 export type TxLike = {
   blockTime?: number | null;
-  meta: {
-    err: unknown;
-    loadedAddresses?: { writable: { toBase58(): string }[]; readonly: { toBase58(): string }[] } | null;
-  } | null;
+  meta: { err: unknown } | null;
   transaction: {
     message: {
       staticAccountKeys?: { toBase58(): string }[];
       accountKeys?: { toBase58(): string }[];
+      /** v0 and legacy messages (web3.js exposes both shapes on legacy ones). */
+      compiledInstructions?: { programIdIndex: number }[];
+      instructions?: { programIdIndex: number }[];
     };
   };
 };
 
-/** Program ids a transaction touches (static + lookup-table keys). */
-export function txAccountKeys(tx: TxLike): Set<string> {
-  const keys = new Set<string>();
+/**
+ * Programs a transaction calls directly: the program of each top-level instruction. Solana requires
+ * those to be static keys, so lookup-table keys are never read. Inner (CPI) calls are left out on purpose.
+ */
+export function txCalledPrograms(tx: TxLike): Set<string> {
   const message = tx.transaction.message;
-  for (const key of message.staticAccountKeys ?? message.accountKeys ?? []) keys.add(key.toBase58());
-  const loaded = tx.meta?.loadedAddresses;
-  if (loaded) {
-    for (const key of [...loaded.writable, ...loaded.readonly]) keys.add(key.toBase58());
+  const keys = message.staticAccountKeys ?? message.accountKeys ?? [];
+  const called = new Set<string>();
+  for (const ix of message.compiledInstructions ?? message.instructions ?? []) {
+    const key = keys[ix.programIdIndex];
+    if (key) called.add(key.toBase58());
   }
-  return keys;
+  return called;
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -75,10 +80,10 @@ export type ScanOptions = {
 /** One signature of the page, newest first: its block time and whether the transaction failed. */
 export type ScannedSig = { ts: number | null; failed: boolean };
 
-/** One wallet's scanned window: every signature, and each successful transaction's position, keys and time. */
+/** One wallet's scanned window: every signature, and each successful transaction's position, called programs and time. */
 type ScanWindow = {
   sigs: ScannedSig[];
-  hits: { idx: number; keys: Set<string>; ts: number | null }[];
+  hits: { idx: number; called: Set<string>; ts: number | null }[];
 };
 
 /** The fetch step shared by the scans: one signature page, then the successful transactions. Throws on RPC errors. */
@@ -100,7 +105,7 @@ async function readWindow(
   txs.forEach((tx, i) => {
     if (!tx || tx.meta?.err) return;
     const { idx } = ok[i];
-    hits.push({ idx, keys: txAccountKeys(tx), ts: tx.blockTime ?? sigs[idx].ts });
+    hits.push({ idx, called: txCalledPrograms(tx), ts: tx.blockTime ?? sigs[idx].ts });
   });
   return { sigs, hits };
 }
@@ -139,8 +144,8 @@ export async function scanWallet(
 
     let count = 0;
     let lastTs: number | null = null;
-    for (const { keys, ts } of window.hits) {
-      if (![...targets].some((t) => keys.has(t))) continue;
+    for (const { called, ts } of window.hits) {
+      if (![...targets].some((t) => called.has(t))) continue;
       count++;
       if (ts !== null && (lastTs === null || ts > lastTs)) lastTs = ts;
     }
@@ -196,8 +201,8 @@ export async function scanWalletPrograms(
   for (const id of targets) perProgram[id] = [];
   try {
     const window = await readWindow(rpc, wallet, opts);
-    for (const { idx, keys, ts } of window.hits) {
-      for (const id of targets) if (keys.has(id)) perProgram[id].push({ idx, ts });
+    for (const { idx, called, ts } of window.hits) {
+      for (const id of targets) if (called.has(id)) perProgram[id].push({ idx, ts });
     }
     return {
       wallet: wallet.toBase58(),
@@ -221,7 +226,7 @@ export async function scanWalletPrograms(
 /**
  * One study's view of a program scan, as `scanWallet` with the study's own
  * `scanLimit` would report it: only the newest `scanLimit` signatures count,
- * and a transaction touching several of the study's programs counts once.
+ * and a transaction calling several of the study's programs counts once.
  * `scanLimit` must not exceed the limit the scan ran with.
  */
 export function activityFor(scan: ProgramScan, programIds: string[], now: number, scanLimit: number): WalletActivity {
@@ -295,7 +300,8 @@ export function computeCohortMetrics(
     computedAt: ctx.computedAt,
     definition:
       `A wallet is active with ${ctx.programLabel} when one of its newest ${ctx.scanLimit} successful ` +
-      `transactions (read from ${ctx.network}) lists one of the target program ids among its account keys. ` +
+      `transactions (read from ${ctx.network}) calls one of the target programs directly, in a top-level ` +
+      `instruction. Calls routed through another program (an aggregator into a pool) are not counted. ` +
       `It is inactive when its latest such transaction is at least ${ctx.inactivityDays} days old. ` +
       `Inactive rate = inactive wallets / wallets with any target activity in the scanned window. ` +
       `Wallets without target activity in the window are counted in the cohort but excluded from the rate.`,
