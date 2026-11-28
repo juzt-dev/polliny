@@ -125,7 +125,7 @@ const WHYS = [
   },
   {
     title: "Paid for completed interviews",
-    body: "Rewards follow objective checks: the call ended normally, ran long enough, had enough answers. Never what was said.",
+    body: "Rewards follow published completion checks. Sponsors review answers that appear off-topic; your opinions never affect payment.",
     Figure: IlCompletionChecks,
   },
   {
@@ -142,7 +142,7 @@ const FAQ = [
   },
   {
     q: "Who decides that an interview counts?",
-    a: "Polliny’s verifier, against criteria published before you start: the voice call ended normally, lasted the minimum time and had the minimum number of your answers. What you say never changes the reward.",
+    a: "Polliny checks that the call ends normally, lasts long enough and has enough answers. A sponsor reviews answers that appear off-topic, but your opinions never affect payment.",
   },
   {
     q: "Does the participant pay the platform fee?",

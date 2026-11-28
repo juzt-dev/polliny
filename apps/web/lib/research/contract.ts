@@ -172,6 +172,22 @@ export type CompletionCheck = {
   reasons: string[];
 };
 
+/**
+ * Relevance review, set when the participant first claims. Claude only judges
+ * whether the answers address the study (never their sentiment): `clear` pays,
+ * `flagged` waits for a person at the sponsor, who sets `approved` or
+ * `rejected`. A failed check is flagged, never refused.
+ */
+export type ReviewStatus = "clear" | "flagged" | "approved" | "rejected";
+
+export type RelevanceReview = {
+  status: ReviewStatus;
+  reason: string;
+  model: string | null;
+  checkedAt: string;
+  reviewedAt: string | null;
+};
+
 export type RewardStatus = "allocating" | "allocated" | "paid" | "failed";
 
 export type RewardView = {
@@ -190,13 +206,25 @@ export type SessionView = {
   status: SessionState;
   conversationId: string | null;
   completion: CompletionCheck | null;
+  review: RelevanceReview | null;
   reward: RewardView | null;
 };
 
-/** 409 bodies of `POST /api/research/rewards/claim`. */
+/** 409 bodies of `POST /api/research/rewards/claim` (403 for `review_rejected`). */
 export type ClaimConflict =
   | { error: string; code: "needs_registration" }
+  | { error: string; code: "under_review"; review: RelevanceReview }
+  | { error: string; code: "review_rejected"; review: RelevanceReview }
   | { error: string; code: "already_claimed"; reward: RewardView };
+
+/** A completed interview the relevance check flagged, with the sponsor's decision if any. */
+export type ReviewItem = {
+  sessionId: string;
+  review: RelevanceReview;
+  completedAt: string | null;
+  /** Participant turns only, for the sponsor's decision. */
+  answers: string[];
+};
 
 export type Evidence = { sessionId: string; quote: string; verified: boolean };
 
@@ -232,21 +260,26 @@ export type Report = {
     vaultLockedUnits: string | null;
     reservedSlots: number;
     completedSessions: number;
+    /** Completed interviews that can feed findings: not flagged, with a transcript. */
+    evidenceSessions: number;
     paidCount: number;
     paidUnits: string;
     feeUnits: string;
     rows: LedgerRow[];
   };
+  /** Flagged interviews, pending first; decided ones stay listed. */
+  reviews: ReviewItem[];
   insights: Insights | null;
 };
 
 /** The consent a participant accepts before signing in (versioned). */
-export const CONSENT_VERSION = "2026-11-28";
+export const CONSENT_VERSION = "2026-11-28.2";
 export const CONSENT_TEXT: string[] = [
   "Polliny reads the public on-chain history of the wallet you connect to check eligibility and to give the interviewer context (for example, when you last used the target protocol).",
   "Your interview is a voice conversation processed by ElevenLabs. The transcript is stored by Polliny and analyzed by Anthropic's Claude to produce anonymized research findings for the study sponsor. Audio is not stored by Polliny.",
   "No audio, transcript or personal information is written on-chain. The reward transaction shows only your wallet and the amount.",
-  "The reward depends only on the published completion criteria, never on what you say or whether your feedback is positive.",
+  "The reward depends on the published completion criteria and on your answers addressing the study's questions. It never depends on whether your feedback is positive or negative.",
+  "Before paying, Claude checks only whether your answers are about the study. If they appear off-topic, a person at the study sponsor reviews the interview and decides; Claude never refuses a reward on its own.",
   "Wallet activity is not proof of identity. One reward per wallet per study.",
 ];
 

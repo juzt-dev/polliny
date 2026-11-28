@@ -14,6 +14,7 @@ const NAV_LINKS: readonly NavLink[] = [
   { href: "/#participants", label: "Participants" },
   { href: "/#how", label: "How it works" },
   { href: "/developers", label: "Developers" },
+  { href: "/docs", label: "Docs" },
   { href: "/#faq", label: "FAQ" },
 ];
 
@@ -31,7 +32,10 @@ const FOOT_COLS: { title: string; links: FootItem[] }[] = [
   },
   {
     title: "Developers",
-    links: [{ label: "Research API", href: "/developers" }],
+    links: [
+      { label: "Docs", href: "/docs" },
+      { label: "Research API", href: "/developers" },
+    ],
   },
   {
     title: "Network",

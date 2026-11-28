@@ -222,9 +222,31 @@ async function main() {
   console.log((await call("GET", `/api/research/interviews/${sessionId}`, undefined, auth)).json);
 
   step("Claim the reward (devnet)");
+  type ClaimBody = { code?: string; releaseTx?: string; lockTx?: string; review?: { status: string; reason: string } };
   const ata = usdcAta(participant.publicKey);
   const before = BigInt((await connection.getTokenAccountBalance(ata).catch(() => null))?.value.amount ?? "0");
-  let claim = await call<{ code?: string; releaseTx?: string; lockTx?: string }>("POST", "/api/research/rewards/claim", { sessionId }, auth);
+  let claim = await call<ClaimBody>("POST", "/api/research/rewards/claim", { sessionId }, auth);
+  if (claim.status === 409 && claim.json.code === "under_review") {
+    // Claude flagged the transcript, or could not check it (no ANTHROPIC_API_KEY): the sponsor decides.
+    console.log(`claim held for review -> ${JSON.stringify(claim.json.review)}`);
+    expectStatus(
+      await call("POST", "/api/research/session", {
+        sponsor: sponsor.publicKey.toBase58(),
+        message: loginMessage,
+        signature: sign(sponsor, loginMessage),
+      }),
+      200,
+      "sponsor sign in for review",
+    );
+    const decided = await call("POST", `/api/research/campaigns/${campaignId}/sessions/${sessionId}/review`, { decision: "approve" });
+    expectStatus(decided, 200, "approve review");
+    console.log(`sponsor approved -> ${JSON.stringify(decided.json)}`);
+    claim = await call<ClaimBody>("POST", "/api/research/rewards/claim", { sessionId }, auth);
+  } else {
+    // The review runs before registration and payout, so either answer means it passed.
+    const passed = claim.status === 200 || claim.json.code === "needs_registration";
+    console.log(`relevance check -> ${passed ? "clear" : JSON.stringify(claim.json)}`);
+  }
   if (claim.status === 409 && claim.json.code === "needs_registration") {
     const prep = await call<{ dripTx: string | null }>("POST", "/api/research/rewards/prepare-registration", {}, auth);
     console.log(`prepare-registration -> ${prep.status} ${JSON.stringify(prep.json)}`);

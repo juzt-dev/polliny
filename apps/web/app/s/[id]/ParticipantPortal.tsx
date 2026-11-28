@@ -251,7 +251,9 @@ function StudyRail({ campaign }: { campaign: PublicCampaign }) {
           {e.programLabel} on {e.network}, the last one {e.minInactiveDays} or more days ago. Polliny checks the
           wallet’s {e.scanLimit} most recent transactions.
         </p>
-        <p className="ps-p muted">The reward depends only on these rules and the interview checks, never on what you say.</p>
+        <p className="ps-p muted">
+          Your opinions never affect the reward. Answers that appear off-topic are reviewed by the sponsor before payment.
+        </p>
       </section>
     </aside>
   );

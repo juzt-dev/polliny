@@ -65,7 +65,9 @@ export function ResultStage({
   const [registerTx, setRegisterTx] = useState<string | null>(null);
   const [showTx, setShowTx] = useState(false);
 
-  const mode = resultMode(session.status, reward, busy, !paidOnOpen);
+  const review = session.review;
+  const rejected = review?.status === "rejected";
+  const mode = rejected ? "short" : resultMode(session.status, reward, busy, !paidOnOpen);
   const amount = usdcFixed(reward?.amountUnits ?? campaign.rewardUnits);
   const counted = useCountUp(Number(amount));
   const check = session.completion;
@@ -83,7 +85,7 @@ export function ResultStage({
   ];
   const passed = chips.filter((c) => c.state === "pass").length;
 
-  async function claimOnce(): Promise<"ok" | "needs_registration"> {
+  async function claimOnce(): Promise<"ok" | "needs_registration" | "held"> {
     try {
       const r = await participantApi<RewardView>(participant.token, "POST", "/api/research/rewards/claim", {
         sessionId: session.sessionId,
@@ -92,10 +94,14 @@ export function ResultStage({
       onSession({ ...session, reward: r });
       return "ok";
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && (err.status === 409 || err.status === 403)) {
         const body = err.body as ClaimConflict;
-        if (body.code === "needs_registration") return "needs_registration";
-        if (body.code === "already_claimed" && isRewardView(body.reward)) {
+        if (body.code === "under_review" || body.code === "review_rejected") {
+          onSession({ ...session, review: body.review });
+          return "held";
+        }
+        if (err.status === 409 && body.code === "needs_registration") return "needs_registration";
+        if (err.status === 409 && body.code === "already_claimed" && isRewardView(body.reward)) {
           setReward(body.reward);
           setDuplicate(body.error);
           return "ok";
@@ -160,9 +166,11 @@ export function ResultStage({
 
   const amountLabel =
     mode === "short"
-      ? session.status === "expired"
-        ? "Your reserved place expired before the call finished"
-        : "This interview didn’t qualify for the reward"
+      ? rejected
+        ? "The sponsor found this interview off-topic"
+        : session.status === "expired"
+          ? "Your reserved place expired before the call finished"
+          : "This interview didn’t qualify for the reward"
       : mode === "sending"
         ? "On its way"
         : mode === "paid" || mode === "settled"
@@ -207,11 +215,24 @@ export function ResultStage({
           <MoneyRoute wallet={shortAddr(participant.wallet)} run={mode === "sending"} />
 
           <div className="ps-act">
+            {review && review.status !== "clear" ? (
+              <p
+                className={`pl-notice pl-notice--${rejected ? "error" : review.status === "approved" ? "ok" : "pending"}`}
+                role="status"
+              >
+                {review.status === "flagged"
+                  ? "Your answers appeared off-topic. The study sponsor is reviewing the interview before payment."
+                  : review.status === "approved"
+                    ? "The study sponsor approved your reward."
+                    : "The study sponsor found that this interview did not address the study."}{" "}
+                <span className="muted">Check: {review.reason}</span>
+              </p>
+            ) : null}
             {mode === "ready" ? (
               <>
                 <div className="ps-act__row">
                   <button type="button" className="pl-btn pl-btn--primary ps-cta" onClick={() => void claim()}>
-                    Claim {amount} USDC
+                    {review?.status === "flagged" ? "Check again" : `Claim ${amount} USDC`}
                   </button>
                 </div>
                 <p className="ps-p muted">
@@ -273,7 +294,7 @@ export function ResultStage({
             {mode === "short" ? (
               <>
                 {check?.reasons.length ? <p className="ps-p">{check.reasons.join(" ")}</p> : null}
-                <p className="ps-p muted">The reward depends only on these published checks, never on what you said.</p>
+                <p className="ps-p muted">Your opinions never affect the reward.</p>
                 {lines.length > 0 ? (
                   <div className="ps-act__row">
                     <button
