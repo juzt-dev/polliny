@@ -32,9 +32,10 @@ jobs:
             const repo = context.repo;
             const { repository, workflow_run: completed, pull_request: eventPull } = context.payload;
             const base = repository.default_branch;
+            const labelName = 'automerge';
             const eligible = pr => pr.state === 'open' && !pr.draft &&
               pr.base.ref === base && pr.head.repo?.id === repository.id &&
-              pr.labels.some(label => label.name === 'automerge');
+              pr.labels.some(label => label.name === labelName);
 
             for (const { number } of completed?.pull_requests ?? [eventPull]) {
               const getPull = async () => (await github.rest.pulls.get({ ...repo, pull_number: number })).data;
@@ -57,6 +58,22 @@ jobs:
                 core.notice(`PR #${number} requires a manual merge: CI workflow files changed or the file list is incomplete.`);
                 continue;
               }
+
+              // A triage user can label a PR but must not be able to merge it through the bot.
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                ...repo, issue_number: number, per_page: 100
+              });
+              const labelChange = events.filter(event => event.label?.name === labelName &&
+                ['labeled', 'unlabeled'].includes(event.event))
+                .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)[0];
+              if (labelChange?.event !== 'labeled' || labelChange.actor?.type !== 'User') continue;
+              const access = await github.rest.repos.getCollaboratorPermissionLevel({
+                ...repo, username: labelChange.actor.login
+              }).catch(error => {
+                if (error.status === 404) return null;
+                throw error;
+              });
+              if (!['write', 'admin'].includes(access?.data.permission)) continue;
 
               const current = await getPull();
               if (!eligible(current) || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) continue;
