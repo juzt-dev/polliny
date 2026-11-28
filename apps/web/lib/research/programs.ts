@@ -40,13 +40,43 @@ export function cleanProgramName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
-const NAME_CHARS = /^[\p{L}\p{N}][\p{L}\p{N} .'&()/-]*$/u;
+/** The ids typed in one field: commas, spaces or new lines between them. */
+export function splitProgramIds(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
+}
+
+/** Why the typed ids cannot be the target, or null when they can. */
+export function whyNotProgramIds(text: string): string | null {
+  const ids = splitProgramIds(text);
+  if (ids.length === 0) return "Enter a program id";
+  if (ids.length > MAX_TARGET_PROGRAMS) return `Up to ${MAX_TARGET_PROGRAMS} programs`;
+  for (const id of ids) {
+    const why = whyNotProgramId(id);
+    if (why) return ids.length === 1 ? why : `${id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id}: ${why}`;
+  }
+  return null;
+}
+
+/**
+ * Why the account at `id` cannot be called as a program, read from its metadata on `network`.
+ * A pool, mint or wallet address has a valid key too, but no transaction can call it.
+ */
+export function whyNotDeployed(id: string, account: { executable: boolean } | null, network: string): string | null {
+  const short = `${id.slice(0, 4)}…${id.slice(-4)}`;
+  if (!account) return `Nothing is deployed at ${short} on ${network}. Check the program id.`;
+  if (!account.executable) {
+    return `${short} is an account (a pool, token or wallet), not a program. Use the id of the program that owns it.`;
+  }
+  return null;
+}
+
+const NAME_CHARS = /^[\p{L}\p{N}][\p{L}\p{N} .'&()/+-]*$/u;
 
 /** Why `name` (already cleaned) cannot name a program, or null when it can. */
 export function whyNotProgramName(name: string): string | null {
   if (!name) return "Name the program";
   if (name.length > MAX_PROGRAM_NAME) return `Up to ${MAX_PROGRAM_NAME} characters`;
-  if (!NAME_CHARS.test(name)) return "Letters, numbers, spaces and . ' & ( ) / - only";
+  if (!NAME_CHARS.test(name)) return "Letters, numbers, spaces and . ' & ( ) / + - only";
   return null;
 }
 

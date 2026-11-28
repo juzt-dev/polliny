@@ -26,7 +26,14 @@ import {
   type WalletActivity,
 } from "@/lib/research/contract";
 import { shortAddr } from "@/lib/format";
-import { MAX_PROGRAM_NAME, cleanProgramName, whyNotProgramId, whyNotProgramName } from "@/lib/research/programs";
+import {
+  MAX_PROGRAM_NAME,
+  MAX_TARGET_PROGRAMS,
+  cleanProgramName,
+  splitProgramIds,
+  whyNotProgramIds,
+  whyNotProgramName,
+} from "@/lib/research/programs";
 import {
   MIN_STOPPED,
   type WalletGroups,
@@ -49,17 +56,22 @@ const errText = (err: unknown, fallback: string) => (err instanceof Error ? err.
 /** The program part of the analyze request. */
 function targetOf(f: CohortForm): { programIds: string[]; programLabel?: string } {
   if (f.programId !== OTHER) return { programIds: [f.programId] };
-  return { programIds: [f.otherId.trim()], programLabel: cleanProgramName(f.otherName) };
+  return { programIds: splitProgramIds(f.otherId), programLabel: cleanProgramName(f.otherName) };
 }
 
-/** The cohort form refilled from an earlier analysis (after a reload on the signal step). */
+/**
+ * The cohort form refilled from an earlier analysis (after a reload on the signal step). Anything
+ * but one preset under its own name (several programs, a custom id or name) comes back as Other,
+ * so the next analysis keeps the same target.
+ */
 function cohortFrom(s: Snapshot): CohortForm {
-  const id = s.metrics.programIds[0] ?? EMPTY.programId;
-  const preset = KNOWN_PROGRAMS.some((p) => p.id === id);
+  const ids = s.metrics.programIds;
+  const preset = ids.length === 1 ? KNOWN_PROGRAMS.find((p) => p.id === ids[0]) : undefined;
+  const asPreset = preset !== undefined && preset.label === s.metrics.programLabel;
   return {
-    programId: preset ? id : OTHER,
-    otherId: preset ? "" : id,
-    otherName: preset ? "" : s.metrics.programLabel,
+    programId: asPreset ? preset.id : ids.length ? OTHER : EMPTY.programId,
+    otherId: asPreset ? "" : ids.join(", "),
+    otherName: asPreset ? "" : s.metrics.programLabel,
     text: s.wallets.map((w) => w.wallet).join("\n"),
     days: String(s.metrics.inactivityDays),
     scan: String(s.metrics.scanLimitPerWallet),
@@ -216,7 +228,7 @@ function Cohort({
   const otherId = form.otherId.trim();
   const otherName = cleanProgramName(form.otherName);
   // Problems show once something is typed; an empty field only holds the button back.
-  const idWhy = other ? whyNotProgramId(otherId) : null;
+  const idWhy = other ? whyNotProgramIds(otherId) : null;
   const nameWhy = other ? whyNotProgramName(otherName) : null;
 
   let status: { text: string; bad: boolean } | null = null;
@@ -230,7 +242,7 @@ function Cohort({
   }
 
   let why: string | null = null;
-  if (idWhy || nameWhy) why = "Enter the program id and its name to continue.";
+  if (idWhy || nameWhy) why = "Enter the program ids and a name to continue.";
   else if (n === 0) why = "Paste at least one wallet to analyze.";
   else if (tooMany) why = `Remove ${n - MAX_COHORT} ${n - MAX_COHORT === 1 ? "wallet" : "wallets"}; one study reads up to ${MAX_COHORT}.`;
   else if (daysError || scanError) why = "Fix the numbers above to continue.";
@@ -279,9 +291,10 @@ function Cohort({
               <div className="cv-grid2">
                 <TextField
                   id="cohort-program-id"
-                  label="Program id"
+                  label="Program ids"
                   value={form.otherId}
                   error={otherId ? idWhy : null}
+                  hint={`Up to ${MAX_TARGET_PROGRAMS}, separated by commas.`}
                   mono
                   onChange={(v) => set("otherId", v)}
                 />

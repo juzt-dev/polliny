@@ -6,7 +6,10 @@ import {
   cleanProgramName,
   programTarget,
   sharedProgramIds,
+  splitProgramIds,
+  whyNotDeployed,
   whyNotProgramId,
+  whyNotProgramIds,
   whyNotProgramName,
 } from "@/lib/research/programs";
 
@@ -50,7 +53,23 @@ describe("program target", () => {
     expect(whyNotProgramName("x".repeat(MAX_PROGRAM_NAME + 1))).toMatch(/characters/);
     expect(whyNotProgramName("{{protocol_name}}")).toMatch(/only/);
     expect(whyNotProgramName("Kamino Lend (v2)")).toBeNull();
-    expect(whyNotProgramName("Raydium + Orca")).toMatch(/only/); // " + " joins several programs
+    // A label joined from several presets must survive a round trip through the form.
+    expect(whyNotProgramName(`${KNOWN_PROGRAMS[1].label} + ${KNOWN_PROGRAMS[3].label}`)).toBeNull();
+  });
+
+  it("reads several ids from one field", () => {
+    expect(splitProgramIds(` ${JUP.id}, ${DRIFT}\n${JUP.id} `)).toEqual([JUP.id, DRIFT]);
+    expect(whyNotProgramIds(`${JUP.id}, ${DRIFT}`)).toBeNull();
+    expect(whyNotProgramIds("")).toBe("Enter a program id");
+    expect(whyNotProgramIds(`${JUP.id}, nope`)).toMatch(/^nope: /);
+    const five = [...KNOWN_PROGRAMS.map((p) => p.id), DRIFT].join(",");
+    expect(whyNotProgramIds(five)).toMatch(/Up to 4/);
+  });
+
+  it("refuses an address no transaction can call", () => {
+    expect(whyNotDeployed(DRIFT, { executable: true }, "mainnet-beta")).toBeNull();
+    expect(whyNotDeployed(DRIFT, { executable: false }, "mainnet-beta")).toMatch(/is an account .* not a program/);
+    expect(whyNotDeployed(DRIFT, null, "mainnet-beta")).toMatch(/Nothing is deployed at dRif…33UH on mainnet-beta/);
   });
 
   it("lists only real program ids as shared", () => {
