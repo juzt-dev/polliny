@@ -1,8 +1,8 @@
 import { BN } from "@anchor-lang/core";
 import { Keypair } from "@solana/web3.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ChainContext, fetchRewardVault, fetchStudy, parseWallet, setChainForTests } from "@/lib/chain";
-import { rewardStateOf, studyId } from "@/lib/escrow";
+import { type ChainContext, fetchRewardVault, fetchStudy, fetchVaultMoves, parseWallet, setChainForTests } from "@/lib/chain";
+import { rewardStateOf, studyId, vaultTokenAddress } from "@/lib/escrow";
 
 const vaultFetch = vi.fn();
 const studyFetch = vi.fn();
@@ -80,6 +80,46 @@ describe("fetchRewardVault", () => {
 
   it("rejects a sponsor that is not a wallet address", async () => {
     await expect(fetchRewardVault("not-a-wallet")).rejects.toThrow(/Invalid sponsor wallet/);
+  });
+});
+
+describe("fetchVaultMoves", () => {
+  it("reads a history that holds a version 1 transaction", async () => {
+    const sponsor = Keypair.generate().publicKey;
+    const token = vaultTokenAddress(sponsor);
+    const other = Keypair.generate().publicKey;
+    const parsed = (version: 0 | 1, pre: string, post: string) => ({
+      version,
+      transaction: { message: { accountKeys: [{ pubkey: other }, { pubkey: token }] } },
+      meta: {
+        preTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: pre } }],
+        postTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: post } }],
+      },
+    });
+    const history = [
+      { sig: "pay", blockTime: 1_795_900_000, tx: parsed(1, "12000000", "6897959") },
+      { sig: "fund", blockTime: 1_795_800_000, tx: parsed(0, "0", "12000000") },
+    ];
+    const connection = {
+      async getSignaturesForAddress() {
+        return history.map((h) => ({ signature: h.sig, blockTime: h.blockTime, err: null }));
+      },
+      // Like the RPC: one transaction newer than the version asked for fails the whole batch.
+      async getParsedTransactions(sigs: string[], { maxSupportedTransactionVersion }: { maxSupportedTransactionVersion: number }) {
+        const txs = sigs.map((s) => history.find((h) => h.sig === s)!.tx);
+        const newest = Math.max(...txs.map((t) => t.version));
+        if (newest > maxSupportedTransactionVersion) {
+          throw new Error(`failed to get transactions: Transaction version (${newest}) is not supported by the requesting client.`);
+        }
+        return txs;
+      },
+    };
+    setChainForTests({ connection, program: {} } as unknown as ChainContext);
+
+    expect(await fetchVaultMoves(sponsor.toBase58(), 10)).toEqual([
+      { signature: "pay", at: new Date(1_795_900_000_000).toISOString(), delta: -5_102_041n },
+      { signature: "fund", at: new Date(1_795_800_000_000).toISOString(), delta: 12_000_000n },
+    ]);
   });
 });
 

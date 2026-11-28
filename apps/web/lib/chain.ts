@@ -4,6 +4,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
 import { type RewardVault, type StudyBudget, readStudy, readVault, vaultTokenAddress } from "@/lib/escrow";
+import { MAX_TX_VERSION } from "@/lib/research/analytics";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
@@ -81,9 +82,10 @@ export async function fetchVaultMoves(
   const token = vaultTokenAddress(toPubkey(sponsor, "sponsor wallet"));
   const sigs = (await connection.getSignaturesForAddress(token, { limit })).filter((s) => !s.err);
   if (sigs.length === 0) return [];
+  // One transaction newer than the version asked for fails the whole batch, so ask for the newest one.
   const txs = await connection.getParsedTransactions(
     sigs.map((s) => s.signature),
-    { maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+    { maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: "confirmed" },
   );
   return sigs.flatMap((s, i) => {
     const tx = txs[i];
