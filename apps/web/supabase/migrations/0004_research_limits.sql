@@ -103,14 +103,11 @@ update public.research_sessions s
     and c.rn <= k.max_participants - coalesce(t.n, 0);
 
 -- One devnet SOL top-up per wallet, ever. Registration creates one account
--- per wallet, so a second top-up is never needed. The signed transfer's
--- signature and blockhash expiry are recorded before it is sent, so a retry
--- can tell a landed transfer from one that never will.
+-- per wallet, so a second top-up is never needed.
 create table public.research_registration_drips (
   wallet text primary key,
   lamports bigint not null check (lamports > 0),
   tx text,
-  last_valid_block_height bigint,
   created_at timestamptz not null default now()
 );
 
