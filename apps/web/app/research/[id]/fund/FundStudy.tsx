@@ -10,14 +10,13 @@ import { describeTxError, vaultTx } from "@/lib/client/chain";
 import { researchApi } from "@/lib/client/research";
 import { useSponsorSession } from "@/lib/client/researchSponsor";
 import type { Campaign, FundingStatus, StudyVisibility } from "@/lib/research/contract";
-import { explorerTx, shortAddr, usdc2 } from "@/lib/format";
+import { explorerTx, shortAddr, usdc, usdc2 } from "@/lib/format";
 import { programName, secsToMinutes } from "@/lib/research/wizard";
 
 const USDC_FAUCET = "https://faucet.circle.com";
 const SOL_FAUCET = "https://faucet.solana.com";
 /** Below this the wallet cannot pay vault rent and fees (about 0.004 SOL rent plus fees). */
 const LOW_LAMPORTS = 10_000_000;
-const CENT = 10_000n;
 
 type TxStep = "open" | "deposit" | "reserve";
 type RowState = "done" | "current" | "todo";
@@ -111,10 +110,8 @@ export function FundStudy({ id }: { id: string }) {
 
   const walletName = wallet.walletName ?? "your wallet";
   const need = BigInt(funding.depositUnits);
-  // Deposits round up to the cent, so the amount on the button is the amount sent.
-  const depositUnits = ((need + CENT - 1n) / CENT) * CENT;
-  const depositUsd = usdc2(depositUnits).replace(/,/g, "");
-  const short = BigInt(funding.sponsorUsdcUnits) < depositUnits;
+  const depositUsd = usdc(need);
+  const short = BigInt(funding.sponsorUsdcUnits) < need;
   const lowSol = funding.sponsorLamports < LOW_LAMPORTS;
   const reserved = funding.study !== null;
   const mismatch = reserved && funding.problems.length > 0;
@@ -263,7 +260,7 @@ export function FundStudy({ id }: { id: string }) {
                   <>
                     <span className="cv-bad">
                       Your wallet holds {usdc2(funding.sponsorUsdcUnits, "down")} test USDC,{" "}
-                      {usdc2(depositUnits - BigInt(funding.sponsorUsdcUnits), "up")} short.
+                      {usdc(need - BigInt(funding.sponsorUsdcUnits))} short.
                     </span>{" "}
                     <span className="muted">Get more from the faucet, then check balances again.</span>
                   </>
@@ -291,7 +288,7 @@ export function FundStudy({ id }: { id: string }) {
                   <Button
                     size="sm"
                     disabled={busy}
-                    onClick={() => void send("deposit", () => vaultTx.deposit(wallet, depositUsd))}
+                    onClick={() => void send("deposit", () => vaultTx.depositUnits(wallet, need, false))}
                   >
                     {`Deposit ${depositUsd} USDC`}
                   </Button>
