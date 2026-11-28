@@ -190,7 +190,7 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
       campaign_id: campaign.id,
       session_id: sessionId,
       wallet,
-      order_ref: toHex(ref),
+      reward_ref: toHex(ref),
       amount_units: study.rewardUnits,
       gross_units: study.grossUnits,
     });

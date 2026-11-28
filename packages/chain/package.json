@@ -1,7 +1,7 @@
 {
   "name": "@polliny/chain",
   "version": "0.0.0",
-  "description": "Client for the Polliny escrow program: IDL, PDAs and instruction builders under the program's own names. The web app maps them to research names in apps/web/lib/escrow.ts.",
+  "description": "Client for the Polliny research reward program: IDL, PDAs and instruction builders.",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",

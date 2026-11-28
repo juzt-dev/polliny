@@ -1,19 +1,22 @@
 //! Research studies on chain: the sponsor reserves a study's budget out of
 //! the vault (`create_study`), the verifier allocates the study's fixed reward
-//! to a registered wallet (`allocate_reward`), anyone pays it out (`release`),
+//! to a registered wallet (`allocate_reward`), anyone pays it out (`pay_reward`),
 //! and the sponsor can return the unallocated budget (`close_study`).
 #![allow(clippy::result_large_err)]
 
 mod common;
 
 use {
-    anchor_lang::prelude::Pubkey,
+    anchor_lang::{
+        error::ErrorCode as AnchorError, prelude::Pubkey,
+        solana_program::instruction::Instruction,
+    },
     anchor_spl::associated_token::get_associated_token_address,
     common::*,
     polliny::{
         errors::PollinyError,
         instructions::study::reward_ref,
-        state::{Commission, CommissionStatus, Study},
+        state::{Reward, RewardStatus, Study},
     },
     solana_keypair::Keypair,
     solana_signer::Signer,
@@ -34,11 +37,11 @@ struct Run {
 }
 
 impl Run {
-    /// Config at 200 bps, a vault with hold 0 holding `BUDGET`, and no study yet.
+    /// Config at 200 bps, a vault holding `BUDGET`, and no study yet.
     fn funded() -> Self {
         let mut env = TestEnv::with_config(FEE_BPS);
-        let sponsor = env.create_shop(0, 0);
-        env.fund_shop(&sponsor, BUDGET);
+        let sponsor = env.open_vault();
+        env.fund_vault(&sponsor, BUDGET);
         let verifier = env.attestor.insecure_clone();
         env.svm.airdrop(&verifier.pubkey(), 10_000_000_000).unwrap();
         Self {
@@ -56,7 +59,7 @@ impl Run {
     }
 
     fn vault(&self) -> Pubkey {
-        shop_pda(&self.sponsor.pubkey())
+        reward_vault_pda(&self.sponsor.pubkey())
     }
 
     fn study_key(&self) -> Pubkey {
@@ -76,7 +79,7 @@ impl Run {
     fn participant(&mut self) -> Keypair {
         let wallet = self.env.funded_wallet();
         self.env
-            .send(ix_register_agent(&wallet.pubkey()), &[&wallet])
+            .send(ix_register_participant(&wallet.pubkey()), &[&wallet])
             .unwrap();
         wallet
     }
@@ -97,7 +100,7 @@ impl Run {
     }
 
     fn pay_out(&mut self, wallet: &Pubkey) -> TxResult {
-        let ix = ix_release(
+        let ix = ix_pay_reward(
             &self.verifier.pubkey(),
             &self.vault(),
             self.reference(wallet),
@@ -109,9 +112,9 @@ impl Run {
         self.env.send(ix, &[&verifier])
     }
 
-    fn reward(&self, wallet: &Pubkey) -> Commission {
+    fn reward(&self, wallet: &Pubkey) -> Reward {
         self.env
-            .anchor_account(&commission_pda(&self.vault(), &self.reference(wallet)))
+            .anchor_account(&reward_pda(&self.vault(), &self.reference(wallet)))
     }
 
     fn usdc_of(&self, wallet: &Pubkey) -> u64 {
@@ -127,8 +130,8 @@ impl Run {
 
     /// Free, locked and every study's reserved budget add up to the vault's tokens.
     fn assert_books_balance(&self) {
-        let vault = self.env.shop(&self.sponsor.pubkey());
-        let tokens = self.env.token_balance(&vault_pda(&self.vault()));
+        let vault = self.env.reward_vault(&self.sponsor.pubkey());
+        let tokens = self.env.token_balance(&vault_token_pda(&self.vault()));
         let reserved = self
             .env
             .svm
@@ -148,7 +151,7 @@ fn create_study_reserves_the_grossed_up_budget() {
     assert_eq!(study.fee_bps, FEE_BPS);
     assert_eq!(study.reserved_units, GROSS * u64::from(SLOTS));
     assert_eq!(
-        run.env.shop(&run.sponsor.pubkey()).free_balance,
+        run.env.reward_vault(&run.sponsor.pubkey()).free_balance,
         BUDGET - GROSS * u64::from(SLOTS)
     );
     run.assert_books_balance();
@@ -185,7 +188,7 @@ fn reward_pays_the_exact_amount_at_once() {
 
     assert_eq!(run.usdc_of(&wallet.pubkey()), REWARD);
     assert_eq!(run.env.token_balance(&run.env.treasury), GROSS - REWARD);
-    assert_eq!(run.reward(&wallet.pubkey()).status, CommissionStatus::Released);
+    assert_eq!(run.reward(&wallet.pubkey()).status, RewardStatus::Paid);
     assert_eq!(run.study().rewards_allocated, 1);
     run.assert_books_balance();
 }
@@ -222,11 +225,11 @@ fn a_full_study_allocates_nothing_more() {
     }
     let late = run.participant();
     let sponsor = run.sponsor.insecure_clone();
-    run.env.fund_shop(&sponsor, BUDGET);
+    run.env.fund_vault(&sponsor, BUDGET);
 
     assert_error(run.allocate(&late.pubkey()), PollinyError::StudyFull);
     assert_eq!(run.study().reserved_units, 0);
-    assert!(run.env.shop(&run.sponsor.pubkey()).free_balance > GROSS);
+    assert!(run.env.reward_vault(&run.sponsor.pubkey()).free_balance > GROSS);
 }
 
 #[test]
@@ -247,7 +250,7 @@ fn an_unregistered_wallet_gets_no_reward() {
     let mut run = Run::with_study();
     let wallet = run.env.funded_wallet();
 
-    assert_error(run.allocate(&wallet.pubkey()), PollinyError::AgentNotRegistered);
+    assert_error(run.allocate(&wallet.pubkey()), PollinyError::ParticipantNotRegistered);
 }
 
 #[test]
@@ -265,22 +268,13 @@ fn fee_change_after_creation_keeps_the_promised_reward() {
 }
 
 #[test]
-fn allocated_reward_cannot_be_taken_back() {
+fn allocated_rewards_cannot_be_withdrawn() {
     let mut run = Run::with_study();
     let wallet = run.participant();
     run.allocate(&wallet.pubkey()).unwrap();
 
-    let cancel = ix_cancel_commission(
-        &run.verifier.pubkey(),
-        &run.vault(),
-        run.reference(&wallet.pubkey()),
-        REWARD,
-    );
-    let verifier = run.verifier.insecure_clone();
-    assert_error(run.env.send(cancel, &[&verifier]), PollinyError::HoldWindowPassed);
-
     let to = run.env.usdc_account(&run.sponsor.pubkey());
-    let free = run.env.shop(&run.sponsor.pubkey()).free_balance;
+    let free = run.env.reward_vault(&run.sponsor.pubkey()).free_balance;
     let withdraw = ix_withdraw(&run.sponsor.pubkey(), &run.vault(), &run.env.usdc_mint, &to, free + 1);
     let sponsor = run.sponsor.insecure_clone();
     assert_error(
@@ -305,7 +299,7 @@ fn closing_returns_the_unallocated_budget_and_keeps_allocated_rewards() {
     assert!(study.closed);
     assert_eq!(study.reserved_units, 0);
     assert_eq!(
-        run.env.shop(&run.sponsor.pubkey()).free_balance,
+        run.env.reward_vault(&run.sponsor.pubkey()).free_balance,
         BUDGET - GROSS
     );
     assert_error(run.allocate(&too_late.pubkey()), PollinyError::StudyClosed);
@@ -314,4 +308,18 @@ fn closing_returns_the_unallocated_budget_and_keeps_allocated_rewards() {
 
     run.pay_out(&paid_later.pubkey()).unwrap();
     assert_eq!(run.usdc_of(&paid_later.pubkey()), REWARD);
+}
+
+#[test]
+fn retired_instructions_are_not_dispatched() {
+    let mut run = Run::with_study();
+    let verifier = run.verifier.insecure_clone();
+    for discriminator in [
+        [99, 228, 146, 227, 219, 125, 73, 168],
+        [212, 246, 181, 124, 1, 92, 94, 23],
+        [198, 28, 146, 6, 97, 168, 11, 87],
+    ] {
+        let ix = Instruction::new_with_bytes(polliny::ID, &discriminator, vec![]);
+        assert_error(run.env.send(ix, &[&verifier]), AnchorError::InstructionFallbackNotFound);
+    }
 }

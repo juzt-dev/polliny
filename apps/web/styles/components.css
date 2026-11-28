@@ -609,8 +609,7 @@
 }
 
 .pl-feed__kind i.allocated { background: var(--pollen); }
-.pl-feed__kind i.cancelled,
-.pl-feed__kind i.unfunded { background: var(--ink-muted); }
+.pl-feed__kind i.unavailable { background: var(--ink-muted); }
 
 .pl-feed__amt {
   font-weight: 550;

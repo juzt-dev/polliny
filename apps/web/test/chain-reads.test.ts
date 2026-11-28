@@ -13,7 +13,7 @@ beforeEach(() => {
   studyFetch.mockReset();
   setChainForTests({
     connection: {},
-    program: { account: { shop: { fetchNullable: vaultFetch }, study: { fetchNullable: studyFetch } } },
+    program: { account: { rewardVault: { fetchNullable: vaultFetch }, study: { fetchNullable: studyFetch } } },
   } as unknown as ChainContext);
 });
 
@@ -63,7 +63,6 @@ describe("fetchRewardVault", () => {
 
   it("returns the vault balances as base-unit strings", async () => {
     vaultFetch.mockResolvedValueOnce({
-      holdSeconds: new BN(0),
       freeBalance: new BN(12_000_000),
       lockedBalance: new BN(1_020_408),
       amountReleased: new BN(2_000_000),
@@ -85,11 +84,11 @@ describe("fetchRewardVault", () => {
 });
 
 describe("rewardStateOf", () => {
-  it("maps the program's status enum to research states", () => {
-    expect(rewardStateOf({ locked: {} })).toBe("allocated");
-    expect(rewardStateOf({ released: {} })).toBe("paid");
-    expect(rewardStateOf({ cancelled: {} })).toBe("cancelled");
-    expect(rewardStateOf({ unfunded: {} })).toBe("unfunded");
+  it("maps the program's status enum, including retired encodings", () => {
+    expect(rewardStateOf({ allocated: {} })).toBe("allocated");
+    expect(rewardStateOf({ paid: {} })).toBe("paid");
+    expect(rewardStateOf({ reserved1: {} })).toBe("unavailable");
+    expect(rewardStateOf({ reserved3: {} })).toBe("unavailable");
     expect(() => rewardStateOf({ other: {} })).toThrow(/Unknown/);
   });
 });

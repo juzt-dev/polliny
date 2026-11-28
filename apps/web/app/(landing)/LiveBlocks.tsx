@@ -14,7 +14,7 @@ const CHAIN_STATE: Record<RewardStatus, RewardState> = {
   allocating: "allocated",
   allocated: "allocated",
   paid: "paid",
-  failed: "unfunded",
+  failed: "unavailable",
 };
 
 /** Shown in place of live numbers while the first read runs, after it failed, or with no study. */
