@@ -18,6 +18,7 @@
  *   SPONSOR_KEYPAIR       sponsor wallet keypair file (needs devnet SOL and USDC)
  *   PARTICIPANT_KEYPAIR   participant keypair file (may be empty; the app drips SOL)
  *   COHORT_WALLETS        optional comma-separated mainnet wallets for the signal
+ *   E2E_REWARD_USD        reward per participant (default 1; the sponsor needs about 1.02x in USDC)
  */
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -31,6 +32,8 @@ import { USDC_MINT, assertDevnet, explorerTx, fromUnits } from "@polliny/chain";
 import { depositIx, openVaultIx, registerParticipantIx, reserveStudyIx } from "../lib/escrow";
 
 const BASE = process.env.BASE_URL?.trim() || "http://localhost:3000";
+const REWARD_USD = process.env.E2E_REWARD_USD?.trim() || "1";
+const REWARD_UNITS = BigInt(Math.round(Number(REWARD_USD) * 1_000_000));
 const TOKEN_PROGRAM = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const ATA_PROGRAM = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const usdcAta = (owner: PublicKey) =>
@@ -124,10 +127,10 @@ async function main() {
     throw new Error(`generate: ${gen.status} ${JSON.stringify(gen.json)}`);
   }
 
-  step("Sponsor edits the draft: $1 reward, 1 participant, open eligibility for the test wallet");
+  step(`Sponsor edits the draft: $${REWARD_USD} reward, 1 participant, open eligibility for the test wallet`);
   expectStatus(
     await call("PATCH", `/api/research/campaigns/${campaignId}`, {
-      rewardUsd: "1",
+      rewardUsd: REWARD_USD,
       maxParticipants: 1,
       eligibility: { minInactiveDays: 0, minInteractions: 0 },
       completion: { minDurationSecs: 60, minUserTurns: 2 },
@@ -144,7 +147,7 @@ async function main() {
   const short = BigInt(funding.depositUnits);
   if (short > 0n) await sendTx(`deposit ${fromUnits(short)} USDC`, sponsor, [await depositIx(sponsor.publicKey, short)]);
   if (!funding.study) {
-    await sendTx("reserve the study budget", sponsor, [await reserveStudyIx(sponsor.publicKey, campaignId, 1_000_000n, 1)]);
+    await sendTx("reserve the study budget", sponsor, [await reserveStudyIx(sponsor.publicKey, campaignId, REWARD_UNITS, 1)]);
   }
   funding = (await call<Funding>("GET", `/api/research/campaigns/${campaignId}/funding`)).json;
   console.log(funding);
@@ -236,7 +239,8 @@ async function main() {
   if (claim.json.lockTx) console.log(`lock: ${explorerTx(claim.json.lockTx)}`);
   if (claim.json.releaseTx) console.log(`release: ${explorerTx(claim.json.releaseTx)}`);
   const after = BigInt((await connection.getTokenAccountBalance(ata)).value.amount);
-  console.log(`participant USDC delta: ${fromUnits(after - before)} (expected 1)`);
+  console.log(`participant USDC delta: ${fromUnits(after - before)} (expected ${REWARD_USD})`);
+  if (after - before !== REWARD_UNITS) throw new Error("participant did not receive the exact reward");
 
   step("Second claim must be rejected");
   const again = await call("POST", "/api/research/rewards/claim", { sessionId }, auth);

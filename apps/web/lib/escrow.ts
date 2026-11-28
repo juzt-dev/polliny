@@ -4,6 +4,7 @@ import {
   agentPda,
   commissionPda,
   ixAllocateReward,
+  ixCloseStudy,
   ixCreateShop,
   ixCreateStudy,
   ixDeposit,
@@ -26,6 +27,7 @@ import type { PublicKey } from "@solana/web3.js";
  *   Study account                one study's reserved budget and fixed reward
  *   create_study                 reserve the study budget (sponsor signs)
  *   allocate_reward              allocate (verifier only, fixed amount)
+ *   close_study                  close the study, return its unallocated budget
  *   Commission account           reward
  *   reward_ref seed              reward reference (rewardRef in rewards.ts)
  *   release                      pay out (anyone; the verifier pays the fees)
@@ -146,6 +148,12 @@ export const depositIx = (sponsor: PublicKey, units: bigint) => ixDeposit(sponso
  */
 export const reserveStudyIx = (sponsor: PublicKey, campaignId: string, rewardUnits: bigint, maxRewards: number) =>
   ixCreateStudy(sponsor, studyId(campaignId), rewardUnits, maxRewards);
+
+/**
+ * Sponsor-signed: closes the study and returns its unallocated budget to the
+ * vault's free balance. Rewards allocated before the close still pay out.
+ */
+export const closeStudyIx = (sponsor: PublicKey, campaignId: string) => ixCloseStudy(sponsor, studyId(campaignId));
 
 /** Participant-signed: creates the wallet's participant account. */
 export const registerParticipantIx = (wallet: PublicKey) => ixRegisterAgent(wallet);

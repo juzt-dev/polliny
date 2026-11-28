@@ -184,6 +184,7 @@ history reads. The open items each need a decision before work starts.
    the study pays at that fee, whatever `Config.fee_bps` says later.
 10. **No close flow in the app.** `close_study` returns a study's unallocated
     budget to the vault, but the sponsor console has no button for it yet.
+    `apps/web/scripts/close-study.ts` closes studies from the command line.
 
 ## Contract invariants for research rewards
 

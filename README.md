@@ -112,7 +112,15 @@ the proposal are simulated and labeled):
 cd apps/web && node --import tsx scripts/research-e2e.ts
 ```
 
-(with the app's env loaded plus `BASE_URL`, `SPONSOR_KEYPAIR`, `PARTICIPANT_KEYPAIR`).
+(with the app's env loaded plus `BASE_URL`, `SPONSOR_KEYPAIR`, `PARTICIPANT_KEYPAIR`;
+`E2E_REWARD_USD` lowers the reward, default 1).
+
+A study that will not finish keeps its reserved budget until it is closed.
+There is no button for that yet; close it from the command line:
+
+```bash
+cd apps/web && SPONSOR_KEYPAIR=~/.config/solana/<sponsor>.json node --import tsx scripts/close-study.ts <campaignId>
+```
 
 ## Tests
 
