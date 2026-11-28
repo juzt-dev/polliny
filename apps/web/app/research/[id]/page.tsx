@@ -1,12 +1,9 @@
-import { Suspense } from "react";
-import { CampaignView } from "./CampaignView";
+import { Overview } from "./Overview";
 
-export default function CampaignPage({ params }: PageProps<"/research/[id]">) {
-  return (
-    <Suspense fallback={<p className="pl-wrap t-body muted">Loading study…</p>}>
-      {params.then(({ id }) => (
-        <CampaignView id={id} />
-      ))}
-    </Suspense>
-  );
+/** Renders inside the console shell only once the sponsor session is known in the browser. */
+export const instant = false;
+
+/** A study's Overview tab; a draft shows step 3 of the wizard (see StudyFrame). */
+export default function StudyOverviewPage() {
+  return <Overview />;
 }

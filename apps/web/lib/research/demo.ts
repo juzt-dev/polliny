@@ -1,7 +1,8 @@
 /**
  * The demo study: one ordinary, sponsor-created study that the landing page opens to anyone
- * (judges, visitors without an invite). Chosen with DEMO_STUDY_ID; every other study stays
- * invite-only. Its rules are whatever the sponsor set, so the landing shows them as they are.
+ * (judges, visitors without an invite). Chosen with DEMO_STUDY_ID; it opens even when invite-only.
+ * Other studies reach visitors only through the market, and only when live and public.
+ * Its rules are whatever the sponsor set, so the landing shows them as they are.
  */
 import "server-only";
 import type { Campaign } from "@/lib/research/contract";

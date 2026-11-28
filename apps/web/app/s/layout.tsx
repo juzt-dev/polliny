@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ResearchShell } from "@/components/research/Shell";
 import "../research/research.css";
+import "./participant.css";
 
 export const metadata: Metadata = {
   title: "Polliny study · paid interview",

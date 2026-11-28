@@ -26,6 +26,7 @@ export function useInterview(token: string | null) {
   const [error, setError] = useState<string | null>(null);
   const [start, setStart] = useState<InterviewStart | null>(null);
   const [session, setSession] = useState<SessionView | null>(null);
+  const [muted, setMutedState] = useState(false);
   const conversation = useRef<VoiceConversation | null>(null);
   const verifying = useRef(false);
 
@@ -74,6 +75,7 @@ export function useInterview(token: string | null) {
     if (!token) return;
     setError(null);
     setLines([]);
+    setMutedState(false);
     setPhase("starting");
     try {
       // Ask for the microphone first so a denial gets a clear message.
@@ -150,6 +152,23 @@ export function useInterview(token: string | null) {
     }
   }, []);
 
+  /** Mute or unmute your microphone on the live call. */
+  const setMuted = useCallback((next: boolean) => {
+    conversation.current?.setMicMuted(next);
+    setMutedState(next);
+  }, []);
+
+  /** Current audio levels (0 to 1) of your mic and of the interviewer; zero when no call is live. */
+  const levels = useCallback(() => {
+    const c = conversation.current;
+    if (!c) return { input: 0, output: 0 };
+    try {
+      return { input: c.getInputVolume(), output: c.getOutputVolume() };
+    } catch {
+      return { input: 0, output: 0 };
+    }
+  }, []);
+
   useEffect(
     () => () => {
       void conversation.current?.endSession().catch(() => undefined);
@@ -157,7 +176,7 @@ export function useInterview(token: string | null) {
     [],
   );
 
-  return { phase, mode, lines, error, start, session, setSession, begin, end, verify };
+  return { phase, mode, lines, error, start, session, setSession, begin, end, verify, muted, setMuted, levels };
 }
 
 const sessionKey = (token: string) => `polliny.research.session.${token.slice(0, 16)}`;

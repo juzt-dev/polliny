@@ -23,8 +23,7 @@ export function analyticsSource(): { connection: Connection; network: string; rp
   };
 }
 
-export const MAX_COHORT = 25;
-export const MAX_SCAN_LIMIT = 100;
+export { MAX_COHORT, MAX_SCAN_LIMIT } from "./contract";
 
 export async function analyzeCohort(input: {
   sponsor: string;
@@ -119,6 +118,7 @@ export async function sessionView(session: SessionRow): Promise<SessionView> {
     status: expired ? "expired" : session.status,
     conversationId: session.conversation_id,
     completion: session.completion,
+    review: session.review ?? null,
     reward: reward ? toRewardView(reward) : null,
   };
 }

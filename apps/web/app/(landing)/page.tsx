@@ -81,7 +81,7 @@ const STEPS = [
   },
   {
     title: "Reward and understand",
-    body: "A completed interview releases the exact reward on chain. Claude turns transcripts into quoted findings.",
+    body: "A completed interview releases the exact reward on chain. Polliny turns transcripts into quoted findings.",
     Figure: IlRelease,
   },
 ];
@@ -125,12 +125,12 @@ const WHYS = [
   },
   {
     title: "Paid for completed interviews",
-    body: "Rewards follow objective checks: the call ended normally, ran long enough, had enough answers. Never what was said.",
+    body: "Rewards follow published completion checks. Sponsors review answers that appear off-topic; your opinions never affect payment.",
     Figure: IlCompletionChecks,
   },
   {
     title: "Paid out by the program",
-    body: "The verifier can only send a study’s fixed reward to the verified wallet, once. Claude and ElevenLabs never touch funds.",
+    body: "The verifier can only send a study’s fixed reward to the verified wallet, once. The interviewer and the analysis never touch funds.",
     Figure: IlVerifierOnly,
   },
 ];
@@ -142,7 +142,7 @@ const FAQ = [
   },
   {
     q: "Who decides that an interview counts?",
-    a: "Polliny’s verifier, against criteria published before you start: the voice call ended normally, lasted the minimum time and had the minimum number of your answers. What you say never changes the reward.",
+    a: "Polliny checks that the call ends normally, lasts long enough and has enough answers. A sponsor reviews answers that appear off-topic, but your opinions never affect payment.",
   },
   {
     q: "Does the participant pay the platform fee?",
@@ -150,7 +150,7 @@ const FAQ = [
   },
   {
     q: "What data does Polliny keep?",
-    a: "With your consent, the interview transcript and your wallet address. No audio is stored and wallet addresses are not sent to Claude. Only the wallet and the amount go on chain.",
+    a: "With your consent, the interview transcript and your wallet address. No audio is stored and wallet addresses are not used in the analysis. Only the wallet and the amount go on chain.",
   },
   {
     q: "Is it trustless?",

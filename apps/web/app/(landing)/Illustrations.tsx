@@ -234,7 +234,7 @@ export function IlVerifierOnly() {
       className="il"
       viewBox="0 0 120 120"
       role="img"
-      aria-label="One verifier key lets the vault send one fixed reward to one wallet; Claude and ElevenLabs sit outside a boundary and never touch funds"
+      aria-label="One verifier key lets the vault send one fixed reward to one wallet; the interviewer and the analysis sit outside a boundary and never touch funds"
     >
       <line className="g2 dash" x1="34" y1="22" x2="34" y2="98" />
       <line className="g2" x1="20.5" y1="40" x2="28" y2="40" />

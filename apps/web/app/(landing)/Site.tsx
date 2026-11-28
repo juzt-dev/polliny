@@ -14,6 +14,7 @@ const NAV_LINKS: readonly NavLink[] = [
   { href: "/#participants", label: "Participants" },
   { href: "/#how", label: "How it works" },
   { href: "/developers", label: "Developers" },
+  { href: "/docs", label: "Docs" },
   { href: "/#faq", label: "FAQ" },
 ];
 
@@ -24,14 +25,17 @@ const FOOT_COLS: { title: string; links: FootItem[] }[] = [
     title: "Product",
     links: [
       { label: "Sponsor console", href: "/research" },
-      { label: "Take part", href: "/#join" },
+      { label: "Earn USDC", href: "/join" },
       { label: "Public ledger", href: "/ledger" },
       { label: "FAQ", href: "/#faq" },
     ],
   },
   {
     title: "Developers",
-    links: [{ label: "Research API", href: "/developers" }],
+    links: [
+      { label: "Docs", href: "/docs" },
+      { label: "Research API", href: "/developers" },
+    ],
   },
   {
     title: "Network",
@@ -104,6 +108,10 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="pl-nav__end">
+          {/* Two doors: participants (most visitors) earn, sponsors pay. Phones keep the earn door in the bar. */}
+          <Link href="/join" className="pl-btn pl-btn--secondary pl-btn--sm">
+            Earn USDC
+          </Link>
           <Link href="/research" className="pl-btn pl-btn--primary pl-btn--sm">
             Launch a study
           </Link>

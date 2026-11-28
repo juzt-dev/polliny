@@ -83,6 +83,11 @@ export function HeroSession() {
   const frame = useRef(0);
   const gap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const speaking = voice !== null;
+  const speakingNow = useRef(false); // `speaking` for listeners that outlive a render
+  const unarm = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    speakingNow.current = speaking;
+  }, [speaking]);
   // Server and hydration render as "motion allowed", so the first paint is frameAt(0) everywhere.
   const reduced = useSyncExternalStore(
     subscribeReduce,
@@ -155,7 +160,41 @@ export function HeroSession() {
     }
   }
 
-  function playTurn(i: number) {
+  /** Drops the one-time "start on first interaction" listeners, if armed. */
+  function disarmAutoplay() {
+    unarm.current?.();
+    unarm.current = null;
+  }
+
+  /**
+   * Browsers refuse sound until the visitor interacts with the page. When the autoplay attempt is
+   * refused, the silent loop runs and the first pointer, touch or key press anywhere starts the
+   * sound. A press on the panel's own Listen or Pause button is left to that button.
+   */
+  function armAutoplay() {
+    disarmAutoplay();
+    const events = ["pointerdown", "keydown", "touchend"] as const;
+    const onFirst = (e: Event) => {
+      disarmAutoplay();
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest(".pl-hs__listen, .pl-hs__toggle")) return;
+      if (!speakingNow.current) startVoice(false);
+    };
+    events.forEach((t) => document.addEventListener(t, onFirst, { capture: true }));
+    unarm.current = () => events.forEach((t) => document.removeEventListener(t, onFirst, { capture: true }));
+  }
+
+  function startVoice(auto: boolean) {
+    clips.current ??= VOICE_CLIPS.map((src) => {
+      const clip = new Audio(src);
+      clip.preload = "auto";
+      return clip;
+    });
+    setPaused(false);
+    playTurn(0, auto);
+  }
+
+  function playTurn(i: number, auto = false) {
     const list = clips.current;
     if (!list || i >= list.length) {
       stopVoice(true);
@@ -178,22 +217,33 @@ export function HeroSession() {
       .then(() => {
         frame.current = requestAnimationFrame(follow);
       })
-      .catch(() => stopVoice(false));
+      .catch(() => {
+        stopVoice(false);
+        if (auto) armAutoplay();
+      });
   }
 
   function toggleVoice() {
+    disarmAutoplay();
     if (speaking) {
       stopVoice(false);
       return;
     }
-    clips.current ??= VOICE_CLIPS.map((src) => {
-      const clip = new Audio(src);
-      clip.preload = "auto";
-      return clip;
-    });
-    setPaused(false);
-    playTurn(0);
+    startVoice(false);
   }
+
+  // Sound is on by default: try to start it on arrival. Skipped under reduced motion, where the
+  // panel shows its final frame and the voice would set the scenes moving again.
+  useEffect(() => {
+    if (matchMedia(REDUCE).matches) return;
+    const start = setTimeout(() => startVoice(true), 0);
+    return () => {
+      clearTimeout(start);
+      disarmAutoplay();
+    };
+    // Runs once on mount; startVoice reads refs, so a stale closure is harmless.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const view = voice ? audioFrame(voice.turn, voice.played) : reduced ? FINAL_FRAME : frameAt(ms);
   const mode = modeOf(view);
@@ -238,6 +288,7 @@ export function HeroSession() {
               className="pl-btn pl-btn--secondary pl-btn--xs pl-hs__toggle"
               aria-label={paused ? "Play example" : "Pause example"}
               onClick={() => {
+                disarmAutoplay();
                 if (speaking) stopVoice(false);
                 setPaused((p) => !p);
               }}
@@ -384,7 +435,7 @@ function Scene({ view, ms }: { view: Frame; ms: number }) {
         {finding && view.shown > criteria.length && (
           <div className="pl-hs__finding">
             <span className="pl-hs__finding-head t-caption">
-              <span>Claude finding, for the sponsor</span>
+              <span>Finding, for the sponsor</span>
               <span className="pl-hs__matched">
                 <Tick />
                 Matched to transcript

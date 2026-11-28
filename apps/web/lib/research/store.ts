@@ -8,14 +8,17 @@ import type {
   EligibilityRules,
   Insights,
   InterviewGuide,
+  RelevanceReview,
   RewardStatus,
   RewardView,
   SessionState,
   Snapshot,
+  StudyVisibility,
   WalletActivity,
   CohortMetrics,
 } from "@/lib/research/contract";
 import type { TranscriptTurn } from "@/lib/research/elevenlabs";
+import type { RewardActivity, SessionActivity } from "@/lib/research/studies";
 
 /**
  * Persistence for the research tables (migration 0003). Server only, service
@@ -68,6 +71,7 @@ type CampaignRow = {
   sponsor_wallet: string;
   snapshot_id: string | null;
   status: CampaignStatus;
+  visibility?: string | null;
   title: string;
   objective: string;
   rationale: string;
@@ -88,6 +92,7 @@ export function toCampaign(r: CampaignRow): Campaign {
   return {
     id: r.id,
     status: r.status,
+    visibility: r.visibility === "public" ? "public" : "invite",
     title: r.title,
     objective: r.objective,
     rationale: r.rationale,
@@ -110,6 +115,7 @@ export function toCampaign(r: CampaignRow): Campaign {
 export type CampaignInsert = {
   sponsor_wallet: string;
   snapshot_id: string | null;
+  visibility?: StudyVisibility;
   title: string;
   objective: string;
   rationale: string;
@@ -156,16 +162,42 @@ export async function updateDraft(id: string, patch: Partial<CampaignInsert>): P
   return data ? toCampaign(data) : null;
 }
 
-export async function publishCampaign(id: string): Promise<Campaign | null> {
+/** Opens a draft; sets `visibility` in the same update only when given. */
+export async function publishCampaign(id: string, visibility?: StudyVisibility): Promise<Campaign | null> {
   const { data, error } = await db()
     .from("research_campaigns")
-    .update({ status: "live", published_at: new Date().toISOString() })
+    .update({ status: "live", published_at: new Date().toISOString(), ...(visibility ? { visibility } : {}) })
     .eq("id", id)
     .eq("status", "draft")
     .select("*")
     .maybeSingle();
   if (error) throw new Error(`publish campaign: ${error.message}`);
   return data ? toCampaign(data) : null;
+}
+
+/** Changes who can find a study; only drafts and live studies, null otherwise. */
+export async function setCampaignVisibility(id: string, visibility: StudyVisibility): Promise<Campaign | null> {
+  const { data, error } = await db()
+    .from("research_campaigns")
+    .update({ visibility })
+    .eq("id", id)
+    .in("status", ["draft", "live"])
+    .select("*")
+    .maybeSingle();
+  if (error) throw new Error(`update campaign visibility: ${error.message}`);
+  return data ? toCampaign(data) : null;
+}
+
+/** Live public studies for the market, newest first. */
+export async function listMarketCampaigns(limit = 50): Promise<Campaign[]> {
+  const res = await db()
+    .from("research_campaigns")
+    .select("*")
+    .eq("status", "live")
+    .eq("visibility", "public")
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  return (must(res, "list market campaigns") as CampaignRow[]).map(toCampaign);
 }
 
 export async function setCampaignStatus(id: string, status: CampaignStatus): Promise<void> {
@@ -263,6 +295,8 @@ export type ParticipantRow = {
   campaign_id: string;
   wallet: string;
   token_hash: string;
+  /** The consent version accepted at verification (CONSENT_VERSION at that time). */
+  consent_version: string;
   eligible: boolean;
   eligibility: { activity: WalletActivity; reasons: string[] };
 };
@@ -293,6 +327,34 @@ export async function getParticipant(id: string): Promise<ParticipantRow | null>
   return data;
 }
 
+/** The wallet's participant record in a study, if it ever verified there. */
+export async function findParticipant(campaignId: string, wallet: string): Promise<ParticipantRow | null> {
+  const { data, error } = await db()
+    .from("research_participants")
+    .select("*")
+    .eq("campaign_id", campaignId)
+    .eq("wallet", wallet)
+    .maybeSingle();
+  if (error) throw new Error(`find participant: ${error.message}`);
+  return data;
+}
+
+/** Issues a returning participant a new token; consent and eligibility stay as recorded. */
+export async function rotateParticipantToken(id: string, tokenHash: string): Promise<ParticipantRow> {
+  const res = await db()
+    .from("research_participants")
+    .update({ token_hash: tokenHash, verified_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("*")
+    .single();
+  return must(res, "rotate participant token") as ParticipantRow;
+}
+
+export async function listCampaignParticipants(campaignId: string): Promise<ParticipantRow[]> {
+  const res = await db().from("research_participants").select("*").eq("campaign_id", campaignId);
+  return must(res, "list participants") as ParticipantRow[];
+}
+
 // ---------------------------------------------------------------- sessions
 
 export type SessionRow = {
@@ -300,11 +362,13 @@ export type SessionRow = {
   campaign_id: string;
   participant_id: string;
   status: SessionState;
+  reserved_at: string;
   expires_at: string;
   conversation_id: string | null;
   completion: CompletionCheck | null;
   transcript: TranscriptTurn[] | null;
   completed_at: string | null;
+  review: RelevanceReview | null;
 };
 
 export class SlotError extends Error {
@@ -404,9 +468,93 @@ export async function finishSession(
   return data;
 }
 
+/**
+ * Stores the first relevance verdict of a completed session. A concurrent
+ * claim may have stored one already; that one wins and is returned.
+ */
+export async function recordReview(sessionId: string, review: RelevanceReview): Promise<RelevanceReview> {
+  const { data, error } = await db()
+    .from("research_sessions")
+    .update({ review })
+    .eq("id", sessionId)
+    .eq("status", "completed")
+    .is("review", null)
+    .select("review")
+    .maybeSingle();
+  if (error) throw new Error(`record review: ${error.message}`);
+  if (data?.review) return data.review as RelevanceReview;
+  const current = await getSession(sessionId);
+  if (!current?.review) throw new Error("record review: session is not completed");
+  return current.review;
+}
+
+/**
+ * The sponsor's decision on a flagged session. Only a flagged review changes;
+ * a rejection also rejects the session, which frees its interview slot.
+ */
+export async function decideReview(
+  sessionId: string,
+  review: RelevanceReview,
+): Promise<SessionRow | null> {
+  const { data, error } = await db()
+    .from("research_sessions")
+    .update({ review, ...(review.status === "rejected" ? { status: "rejected" } : {}) })
+    .eq("id", sessionId)
+    .eq("status", "completed")
+    .eq("review->>status", "flagged")
+    .select("*")
+    .maybeSingle();
+  if (error) throw new Error(`decide review: ${error.message}`);
+  return data;
+}
+
+/** The session and reward columns the studies table rolls up, for many campaigns at once. */
+export async function listStudyActivity(
+  campaignIds: string[],
+): Promise<{ sessions: SessionActivity[]; rewards: RewardActivity[] }> {
+  if (campaignIds.length === 0) return { sessions: [], rewards: [] };
+  const [sessions, rewards] = await Promise.all([
+    db()
+      .from("research_sessions")
+      .select("campaign_id, status, reserved_at, expires_at, completed_at")
+      .in("campaign_id", campaignIds),
+    db()
+      .from("research_rewards")
+      .select("campaign_id, status, amount_units, gross_units, created_at")
+      .in("campaign_id", campaignIds),
+  ]);
+  return {
+    sessions: must(sessions, "list study sessions") as SessionActivity[],
+    rewards: must(rewards, "list study rewards") as RewardActivity[],
+  };
+}
+
 export async function listCampaignSessions(campaignId: string): Promise<SessionRow[]> {
   const res = await db().from("research_sessions").select("*").eq("campaign_id", campaignId);
   return must(res, "list sessions") as SessionRow[];
+}
+
+/**
+ * The session a returning participant should see: a passed interview first,
+ * then any other finished one, then one still in progress. A bare reservation
+ * (never started) is nothing to restore.
+ */
+export function pickRestorableSession(sessions: SessionRow[]): SessionRow | null {
+  const rank = (s: SessionRow) =>
+    s.status === "completed" && s.completion?.passed
+      ? 0
+      : s.status === "completed" || s.status === "rejected" || s.status === "expired"
+        ? 1
+        : s.status === "in_progress"
+          ? 2
+          : 3;
+  const best = [...sessions].sort((a, b) => rank(a) - rank(b))[0];
+  return best && rank(best) < 3 ? best : null;
+}
+
+export async function listParticipantSessions(participantId: string): Promise<SessionRow[]> {
+  const res = await db().from("research_sessions").select("*").eq("participant_id", participantId);
+  return must(res, "list participant sessions") as SessionRow[];
 }
 
 // ---------------------------------------------------------------- registration top-ups
@@ -532,6 +680,19 @@ export async function updateReward(id: string, patch: Partial<RewardRow>): Promi
   return must(await db().from("research_rewards").update(patch).eq("id", id).select("*").single(), "update reward") as RewardRow;
 }
 
+/** Paid rewards of many campaigns, with the payout transaction, for the Funds page. */
+export async function listPaidRewards(
+  campaignIds: string[],
+): Promise<Pick<RewardRow, "campaign_id" | "amount_units" | "gross_units" | "release_tx">[]> {
+  if (campaignIds.length === 0) return [];
+  const res = await db()
+    .from("research_rewards")
+    .select("campaign_id, amount_units, gross_units, release_tx")
+    .in("campaign_id", campaignIds)
+    .eq("status", "paid");
+  return must(res, "list paid rewards") as Pick<RewardRow, "campaign_id" | "amount_units" | "gross_units" | "release_tx">[];
+}
+
 export async function listRewards(campaignId: string): Promise<RewardRow[]> {
   const res = await db()
     .from("research_rewards")
@@ -548,6 +709,12 @@ export async function saveInsights(campaignId: string, report: Insights): Promis
     .from("research_insights")
     .upsert({ campaign_id: campaignId, report, generated_at: report.generatedAt }, { onConflict: "campaign_id" });
   if (error) throw new Error(`save insights: ${error.message}`);
+}
+
+/** Drops a study's saved findings (they relied on evidence that no longer counts). */
+export async function clearInsights(campaignId: string): Promise<void> {
+  const { error } = await db().from("research_insights").delete().eq("campaign_id", campaignId);
+  if (error) throw new Error(`clear insights: ${error.message}`);
 }
 
 export async function getInsights(campaignId: string): Promise<Insights | null> {

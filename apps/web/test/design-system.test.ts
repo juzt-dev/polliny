@@ -50,6 +50,7 @@ describe("design system class coverage", () => {
     ...files("styles", (n) => n.endsWith(".css")),
     "app/(landing)/landing.css",
     "app/research/research.css",
+    "app/research/console.css",
   ];
   const css = cssFiles.map(read).join("\n");
 
@@ -62,7 +63,7 @@ describe("design system class coverage", () => {
       for (const match of read(file).matchAll(literal)) {
         for (const token of match[2].split(/\s+/)) {
           if (token.includes("${")) continue;
-          if (/^(pl-|t-)[a-z0-9_-]+$/.test(token) && !used.has(token)) used.set(token, file);
+          if (/^(pl-|t-|cv-)[a-z0-9_-]+$/.test(token) && !used.has(token)) used.set(token, file);
         }
       }
     }
@@ -95,7 +96,12 @@ describe("design system class coverage", () => {
     expect(found).toEqual([]);
   });
 
-  it("defines every pl-* and t-* class used in markup", () => {
+  it("the console stylesheet reads colours from tokens only", () => {
+    const hex = read("app/research/console.css").match(/#[0-9a-f]{3,8}\b/gi) ?? [];
+    expect(hex).toEqual([]);
+  });
+
+  it("defines every pl-*, t-* and cv-* class used in markup", () => {
     const missing = [...usedTokens()]
       .filter(([token]) => !new RegExp(`\\.${token}(?![\\w-])`).test(css))
       .map(([token, file]) => `${token} (${file})`);

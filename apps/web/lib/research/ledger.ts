@@ -13,7 +13,7 @@ import {
   publicTotals,
 } from "@/lib/research/store";
 
-/** Rows the landing shows; older rewards stay on the sponsor's report. */
+/** Rows the landing shows: the newest rewards only. */
 const ROWS = 8;
 
 /** Slots held by a completed interview or by a reservation that has not expired. */
@@ -49,6 +49,7 @@ export async function buildPublicLedger(): Promise<PublicLedger> {
       title: campaign.title,
       objective: campaign.objective,
       status: campaign.status,
+      visibility: campaign.visibility,
       rewardUnits: campaign.rewardUnits,
       maxParticipants: campaign.maxParticipants,
       slotsLeft: Math.max(0, campaign.maxParticipants - slotsTaken(sessions, now)),

@@ -72,6 +72,58 @@ export type ScanOptions = {
   concurrency?: number;
 };
 
+/** One signature of the page, newest first: its block time and whether the transaction failed. */
+export type ScannedSig = { ts: number | null; failed: boolean };
+
+/** One wallet's scanned window: every signature, and each successful transaction's position, keys and time. */
+type ScanWindow = {
+  sigs: ScannedSig[];
+  hits: { idx: number; keys: Set<string>; ts: number | null }[];
+};
+
+/** The fetch step shared by the scans: one signature page, then the successful transactions. Throws on RPC errors. */
+async function readWindow(
+  rpc: ActivityRpc,
+  wallet: import("@solana/web3.js").PublicKey,
+  opts: ScanOptions,
+): Promise<ScanWindow> {
+  const page = await rpc.getSignaturesForAddress(wallet, { limit: opts.scanLimit });
+  const sigs: ScannedSig[] = page.map((s) => ({
+    ts: typeof s.blockTime === "number" ? s.blockTime : null,
+    failed: s.err !== null && s.err !== undefined,
+  }));
+  const ok = page.flatMap((s, idx) => (sigs[idx].failed ? [] : [{ signature: s.signature, idx }]));
+  const txs = await mapLimit(ok, opts.concurrency ?? 4, (s) =>
+    rpc.getTransaction(s.signature, { maxSupportedTransactionVersion: 0 }),
+  );
+  const hits: ScanWindow["hits"] = [];
+  txs.forEach((tx, i) => {
+    if (!tx || tx.meta?.err) return;
+    const { idx } = ok[i];
+    hits.push({ idx, keys: txAccountKeys(tx), ts: tx.blockTime ?? sigs[idx].ts });
+  });
+  return { sigs, hits };
+}
+
+/** The window facts a scan with this `limit` reports, read from the newest `limit` signatures. */
+function windowFacts(
+  sigs: ScannedSig[],
+  limit: number,
+): { scannedTxs: number; oldestScannedAt: string | null; historyComplete: boolean } {
+  const first = sigs.slice(0, limit);
+  const times = first.map((s) => s.ts).filter((t): t is number => t !== null);
+  const oldest = times.length ? Math.min(...times) : null;
+  return {
+    scannedTxs: first.filter((s) => !s.failed).length,
+    oldestScannedAt: oldest === null ? null : new Date(oldest * 1000).toISOString(),
+    historyComplete: sigs.length < limit,
+  };
+}
+
+function scanError(err: unknown): string {
+  return err instanceof Error ? err.message.slice(0, 200) : "scan failed";
+}
+
 /** Scan one wallet's newest transactions for interactions with the target programs. */
 export async function scanWallet(
   rpc: ActivityRpc,
@@ -82,33 +134,25 @@ export async function scanWallet(
   const address = wallet.toBase58();
   const targets = new Set(opts.programIds);
   try {
-    const sigs = await rpc.getSignaturesForAddress(wallet, { limit: opts.scanLimit });
-    const ok = sigs.filter((s) => s.err === null || s.err === undefined);
-    const txs = await mapLimit(ok, opts.concurrency ?? 4, (s) =>
-      rpc.getTransaction(s.signature, { maxSupportedTransactionVersion: 0 }),
-    );
+    const window = await readWindow(rpc, wallet, opts);
+    const facts = windowFacts(window.sigs, opts.scanLimit);
 
     let count = 0;
     let lastTs: number | null = null;
-    txs.forEach((tx, i) => {
-      if (!tx || tx.meta?.err) return;
-      const keys = txAccountKeys(tx);
-      if (![...targets].some((t) => keys.has(t))) return;
+    for (const { keys, ts } of window.hits) {
+      if (![...targets].some((t) => keys.has(t))) continue;
       count++;
-      const ts = tx.blockTime ?? ok[i].blockTime ?? null;
       if (ts !== null && (lastTs === null || ts > lastTs)) lastTs = ts;
-    });
+    }
 
-    const times = sigs.map((s) => s.blockTime).filter((t): t is number => typeof t === "number");
-    const oldest = times.length ? Math.min(...times) : null;
     return {
       wallet: address,
-      scannedTxs: ok.length,
+      scannedTxs: facts.scannedTxs,
       interactionCount: count,
       lastInteractionAt: lastTs === null ? null : new Date(lastTs * 1000).toISOString(),
       daysSinceLast: lastTs === null ? null : Math.floor((now - lastTs * 1000) / DAY_MS),
-      oldestScannedAt: oldest === null ? null : new Date(oldest * 1000).toISOString(),
-      historyComplete: sigs.length < opts.scanLimit,
+      oldestScannedAt: facts.oldestScannedAt,
+      historyComplete: facts.historyComplete,
     };
   } catch (err) {
     return {
@@ -119,9 +163,96 @@ export async function scanWallet(
       daysSinceLast: null,
       oldestScannedAt: null,
       historyComplete: false,
-      error: err instanceof Error ? err.message.slice(0, 200) : "scan failed",
+      error: scanError(err),
     };
   }
+}
+
+/**
+ * One wallet's window, kept per target program, so many studies can be scored
+ * from one scan: each study reads only the newest signatures its own limit covers.
+ */
+export type ProgramScan = {
+  wallet: string;
+  /** Facts for the whole window (the largest limit scanned). */
+  scannedTxs: number;
+  oldestScannedAt: string | null;
+  historyComplete: boolean;
+  /** Every signature read, newest first, in the order getSignaturesForAddress returned them. */
+  sigs: ScannedSig[];
+  /** Keyed by program id: each successful transaction listing it, by its position in `sigs`. */
+  perProgram: Record<string, { idx: number; ts: number | null }[]>;
+  error?: string;
+};
+
+/** Like `scanWallet`, but keeps every signature and, per target program, the transactions that list it. */
+export async function scanWalletPrograms(
+  rpc: ActivityRpc,
+  wallet: import("@solana/web3.js").PublicKey,
+  opts: ScanOptions,
+): Promise<ProgramScan> {
+  const targets = [...new Set(opts.programIds)];
+  const perProgram: ProgramScan["perProgram"] = {};
+  for (const id of targets) perProgram[id] = [];
+  try {
+    const window = await readWindow(rpc, wallet, opts);
+    for (const { idx, keys, ts } of window.hits) {
+      for (const id of targets) if (keys.has(id)) perProgram[id].push({ idx, ts });
+    }
+    return {
+      wallet: wallet.toBase58(),
+      ...windowFacts(window.sigs, opts.scanLimit),
+      sigs: window.sigs,
+      perProgram,
+    };
+  } catch (err) {
+    return {
+      wallet: wallet.toBase58(),
+      scannedTxs: 0,
+      oldestScannedAt: null,
+      historyComplete: false,
+      sigs: [],
+      perProgram,
+      error: scanError(err),
+    };
+  }
+}
+
+/**
+ * One study's view of a program scan, as `scanWallet` with the study's own
+ * `scanLimit` would report it: only the newest `scanLimit` signatures count,
+ * and a transaction touching several of the study's programs counts once.
+ * `scanLimit` must not exceed the limit the scan ran with.
+ */
+export function activityFor(scan: ProgramScan, programIds: string[], now: number, scanLimit: number): WalletActivity {
+  if (scan.error !== undefined) {
+    return {
+      wallet: scan.wallet,
+      scannedTxs: 0,
+      interactionCount: 0,
+      lastInteractionAt: null,
+      daysSinceLast: null,
+      oldestScannedAt: null,
+      historyComplete: false,
+      error: scan.error,
+    };
+  }
+  const hits = new Map<number, number | null>();
+  for (const id of new Set(programIds)) {
+    for (const hit of scan.perProgram[id] ?? []) if (hit.idx < scanLimit) hits.set(hit.idx, hit.ts);
+  }
+  let lastTs: number | null = null;
+  for (const ts of hits.values()) if (ts !== null && (lastTs === null || ts > lastTs)) lastTs = ts;
+  const facts = windowFacts(scan.sigs, scanLimit);
+  return {
+    wallet: scan.wallet,
+    scannedTxs: facts.scannedTxs,
+    interactionCount: hits.size,
+    lastInteractionAt: lastTs === null ? null : new Date(lastTs * 1000).toISOString(),
+    daysSinceLast: lastTs === null ? null : Math.floor((now - lastTs * 1000) / DAY_MS),
+    oldestScannedAt: facts.oldestScannedAt,
+    historyComplete: facts.historyComplete,
+  };
 }
 
 function median(values: number[]): number | null {
