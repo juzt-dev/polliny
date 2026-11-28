@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ses
     const cfg = elevenLabsConfig();
     if (!cfg) return jsonError(503, "voice interviews are not configured");
 
-    if (session.conversation_id && (session.status === "in_progress" || session.status === "expired" || session.status === "reserved")) {
+    if (session.conversation_id && (session.status === "in_progress" || session.status === "reserved")) {
       const conv = await fetchConversation(cfg, session.conversation_id);
       if (conv) {
         const result = await applyConversation(session, conv, cfg.agentId);

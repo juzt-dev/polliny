@@ -23,7 +23,16 @@ import {
 } from "@/lib/escrow";
 import type { Campaign, FundingStatus, RewardView } from "@/lib/research/contract";
 import { rewardRef, toHex } from "@/lib/research/rewards";
-import { type RewardRow, getReward, insertReward, toRewardView, updateReward } from "@/lib/research/store";
+import {
+  type RewardRow,
+  claimRegistrationDrip,
+  getReward,
+  insertReward,
+  recordRegistrationDripTx,
+  releaseRegistrationDrip,
+  toRewardView,
+  updateReward,
+} from "@/lib/research/store";
 
 /**
  * Devnet settlement through the escrow adapter (lib/escrow.ts):
@@ -77,7 +86,13 @@ export class ClaimError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code: "needs_registration" | "already_claimed" | "in_progress" | "study_unavailable" | "chain",
+    readonly code:
+      | "needs_registration"
+      | "already_claimed"
+      | "in_progress"
+      | "study_unavailable"
+      | "chain"
+      | "top_up_used",
     readonly reward?: RewardView,
   ) {
     super(message);
@@ -220,8 +235,8 @@ const MAX_DRIP_LAMPORTS = 5_000_000;
 
 /**
  * Devnet only: tops up an eligible participant so it can sign its
- * registration (which the wallet itself must pay for). Capped; skipped when
- * not needed.
+ * registration (which the wallet itself must pay for). Capped per transfer
+ * and limited to one top-up per wallet, recorded before the transfer is sent.
  */
 export async function prepareRegistration(wallet: string): Promise<{ registered: boolean; dripTx: string | null }> {
   const ctx = await context();
@@ -230,9 +245,20 @@ export async function prepareRegistration(wallet: string): Promise<{ registered:
   const balance = await ctx.connection.getBalance(owner);
   if (balance >= REGISTRATION_LAMPORTS) return { registered: false, dripTx: null };
   const lamports = Math.min(MAX_DRIP_LAMPORTS, REGISTRATION_LAMPORTS - balance + 100_000);
-  const dripTx = await send(
-    ctx,
-    SystemProgram.transfer({ fromPubkey: ctx.verifier.publicKey, toPubkey: owner, lamports }),
-  );
+  if (!(await claimRegistrationDrip(wallet, lamports))) {
+    throw new ClaimError(
+      "This wallet already received its registration top-up. Add devnet SOL to it and register.",
+      409,
+      "top_up_used",
+    );
+  }
+  let dripTx: string;
+  try {
+    dripTx = await send(ctx, SystemProgram.transfer({ fromPubkey: ctx.verifier.publicKey, toPubkey: owner, lamports }));
+  } catch (err) {
+    await releaseRegistrationDrip(wallet);
+    throw err;
+  }
+  await recordRegistrationDripTx(wallet, dripTx);
   return { registered: false, dripTx };
 }

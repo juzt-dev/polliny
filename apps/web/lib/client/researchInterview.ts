@@ -36,6 +36,16 @@ export function useInterview(token: string | null) {
       verifying.current = true;
       setPhase("verifying");
       try {
+        const stored = await participantApi<SessionView>(token, "GET", `/api/research/interviews/${sessionId}`).catch(
+          () => null,
+        );
+        if (stored && stored.conversationId === null && (stored.status === "reserved" || stored.status === "expired")) {
+          // No call was linked to this reservation, so there is nothing to sync.
+          // Starting again reuses a live reservation or takes a new slot.
+          setSession(null);
+          setPhase("idle");
+          return;
+        }
         for (let i = 0; i < SYNC_ATTEMPTS; i++) {
           let view: SessionView;
           try {

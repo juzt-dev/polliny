@@ -1,13 +1,14 @@
 import { internalError, jsonError } from "@/lib/http";
 import { requireParticipant } from "@/lib/research/auth";
 import { noStore } from "@/lib/research/routes";
-import { prepareRegistration } from "@/lib/research/settlement";
+import { ClaimError, prepareRegistration } from "@/lib/research/settlement";
 import { listCampaignSessions } from "@/lib/research/store";
 
 /**
  * `POST /api/research/rewards/prepare-registration` (Bearer) → `{ registered, dripTx }`.
  * Devnet only: a participant with a passed interview and too little SOL to
- * sign `register_agent` gets a small, capped SOL top-up from the verifier.
+ * sign `register_agent` gets a small, capped SOL top-up from the verifier,
+ * once per wallet (409 after that).
  */
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -19,6 +20,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!passed) return jsonError(403, "complete the interview first");
     return Response.json(await prepareRegistration(participant.wallet), { headers: noStore });
   } catch (err) {
+    if (err instanceof ClaimError) return jsonError(err.status, err.message);
     return internalError("research/prepare-registration", err);
   }
 }

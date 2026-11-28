@@ -378,9 +378,10 @@ export async function bindConversation(sessionId: string, conversationId: string
 }
 
 /**
- * Records the verified outcome. Only sessions not already completed or
- * rejected change, so duplicate or out-of-order deliveries are no-ops. An
- * expired lease does not block completion of a bound conversation.
+ * Records the verified outcome. Only open sessions change, so duplicate or
+ * out-of-order deliveries are no-ops. A bound session never expires (see
+ * `reserve_research_slot`), so it holds its slot until this runs; an expired
+ * session gave its slot away and cannot complete.
  */
 export async function finishSession(
   sessionId: string,
@@ -395,7 +396,7 @@ export async function finishSession(
       completed_at: new Date().toISOString(),
     })
     .eq("id", sessionId)
-    .in("status", ["reserved", "in_progress", "expired"])
+    .in("status", ["reserved", "in_progress"])
     .not("conversation_id", "is", null)
     .select("*")
     .maybeSingle();
@@ -406,6 +407,26 @@ export async function finishSession(
 export async function listCampaignSessions(campaignId: string): Promise<SessionRow[]> {
   const res = await db().from("research_sessions").select("*").eq("campaign_id", campaignId);
   return must(res, "list sessions") as SessionRow[];
+}
+
+// ---------------------------------------------------------------- registration top-ups
+
+/** True the first time a wallet claims its one registration top-up. */
+export async function claimRegistrationDrip(wallet: string, lamports: number): Promise<boolean> {
+  const { error } = await db().from("research_registration_drips").insert({ wallet, lamports });
+  if (!error) return true;
+  if (/duplicate key/.test(error.message)) return false;
+  throw new Error(`claim drip: ${error.message}`);
+}
+
+export async function recordRegistrationDripTx(wallet: string, tx: string): Promise<void> {
+  const { error } = await db().from("research_registration_drips").update({ tx }).eq("wallet", wallet);
+  if (error) throw new Error(`record drip: ${error.message}`);
+}
+
+/** Gives the claim back when the transfer was never sent. */
+export async function releaseRegistrationDrip(wallet: string): Promise<void> {
+  await db().from("research_registration_drips").delete().eq("wallet", wallet).is("tx", null);
 }
 
 // ---------------------------------------------------------------- webhooks
