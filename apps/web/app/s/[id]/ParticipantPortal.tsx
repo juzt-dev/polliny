@@ -25,6 +25,7 @@ import type {
   Challenge,
   ClaimConflict,
   PublicCampaign,
+  RelevanceReview,
   RewardView,
   SessionView,
   VerifyResult,
@@ -116,7 +117,8 @@ function StudyCard({ campaign }: { campaign: PublicCampaign }) {
           <dt className="muted">What counts as complete</dt>
           <dd>
             A voice conversation of at least {campaign.completion.minDurationSecs} seconds in which you answer
-            at least {campaign.completion.minUserTurns} questions. Your opinions never affect the reward.
+            at least {campaign.completion.minUserTurns} questions about the study. Your opinions never affect the
+            reward; answers that look off-topic are reviewed by a person at the sponsor before payment.
           </dd>
         </div>
         <div>
@@ -377,9 +379,10 @@ function ResultCard({
   const [error, setError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [registerTx, setRegisterTx] = useState<string | null>(null);
+  const [review, setReview] = useState<RelevanceReview | null>(session.review);
   const check = session.completion;
 
-  async function claimOnce(): Promise<"ok" | "needs_registration"> {
+  async function claimOnce(): Promise<"ok" | "needs_registration" | "held"> {
     try {
       const r = await participantApi<RewardView>(participant.token, "POST", "/api/research/rewards/claim", {
         sessionId: session.sessionId,
@@ -388,6 +391,13 @@ function ResultCard({
       onSession({ ...session, reward: r });
       return "ok";
     } catch (err) {
+      if (err instanceof ApiError && (err.status === 409 || err.status === 403)) {
+        const body = err.body as ClaimConflict;
+        if (body.code === "under_review" || body.code === "review_rejected") {
+          setReview(body.review);
+          return "held";
+        }
+      }
       if (err instanceof ApiError && err.status === 409) {
         const body = err.body as ClaimConflict;
         if (body.code === "needs_registration") return "needs_registration";
@@ -462,11 +472,13 @@ function ResultCard({
         <div>
           <p className="t-caption muted">Step 3 · Verified completion and reward</p>
           <h2 id="rs-result" className="t-heading">
-            {session.status === "completed"
-              ? "Interview complete"
-              : session.status === "expired"
-                ? "Reservation expired"
-                : "The interview did not meet the published criteria"}
+            {review?.status === "rejected"
+              ? "The sponsor found this interview off-topic"
+              : session.status === "completed"
+                ? "Interview complete"
+                : session.status === "expired"
+                  ? "Reservation expired"
+                  : "The interview did not meet the published criteria"}
           </h2>
         </div>
       </div>
@@ -488,8 +500,21 @@ function ResultCard({
       <p className="t-caption muted">
         Verified server-side from ElevenLabs; the browser&apos;s own &ldquo;finished&rdquo; signal is not trusted.
       </p>
+      {review && review.status !== "clear" ? (
+        <p
+          className={`pl-notice ${review.status === "rejected" ? "pl-notice--error" : review.status === "approved" ? "pl-notice--ok" : "pl-notice--pending"}`}
+          role="status"
+        >
+          {review.status === "flagged"
+            ? "Your answers looked off-topic to the automatic check, so a person at the study sponsor is reviewing the interview. Claim again once it is approved."
+            : review.status === "approved"
+              ? "The sponsor reviewed your interview and approved the reward."
+              : "The sponsor reviewed your interview and found it did not address the study, so no reward is paid."}{" "}
+          <span className="muted">Check: {review.reason}</span>
+        </p>
+      ) : null}
 
-      {session.status === "completed" ? (
+      {session.status === "completed" && review?.status !== "rejected" ? (
         <>
           {reward ? <RewardLine reward={reward} /> : null}
           {registerTx ? (
@@ -512,7 +537,7 @@ function ResultCard({
           <div className="pl-btns">
             {!reward || reward.status === "failed" ? (
               <Button onClick={claim} disabled={Boolean(busy)}>
-                Claim {usdc(campaign.rewardUnits)} USDC
+                {review?.status === "flagged" ? "Check again" : `Claim ${usdc(campaign.rewardUnits)} USDC`}
               </Button>
             ) : null}
             {reward && reward.status !== "failed" ? (

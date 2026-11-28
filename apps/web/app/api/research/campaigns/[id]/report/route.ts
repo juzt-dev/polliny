@@ -2,6 +2,7 @@ import { fetchRewardVault } from "@/lib/chain";
 import { internalError, jsonError } from "@/lib/http";
 import { RESEARCH_MODEL, analyzeTranscripts, type TranscriptInput } from "@/lib/research/ai";
 import type { Campaign, Report } from "@/lib/research/contract";
+import { reviewItems } from "@/lib/research/review";
 import { noStore, requireOwnedCampaign } from "@/lib/research/routes";
 import {
   getInsights,
@@ -40,6 +41,7 @@ async function buildReport(campaign: Campaign): Promise<Report> {
       feeUnits: paid.reduce((sum, r) => sum + BigInt(r.gross_units) - BigInt(r.amount_units), 0n).toString(),
       rows: rewards.map((r) => ({ ...toRewardView(r), sessionId: r.session_id, createdAt: r.created_at })),
     },
+    reviews: reviewItems(sessions),
     insights,
   };
 }
@@ -63,8 +65,9 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     const { campaign } = owned;
     if (!process.env.ANTHROPIC_API_KEY) return jsonError(503, "Claude is not configured (ANTHROPIC_API_KEY)");
 
+    // A flagged interview waits for the sponsor's decision before it counts as evidence.
     const completed = (await listCampaignSessions(campaign.id)).filter(
-      (s) => s.status === "completed" && s.transcript && s.transcript.length > 0,
+      (s) => s.status === "completed" && s.review?.status !== "flagged" && s.transcript && s.transcript.length > 0,
     );
     if (completed.length === 0) return jsonError(409, "no completed interviews yet");
 

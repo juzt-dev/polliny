@@ -53,7 +53,10 @@ participant ─ signs challenge ─► eligible? ─► slot reserved ─► Ele
 Settlement is **not trustless**. A backend verifier key (the program's
 `Config.attestor`) decides that an interview met the published, objective
 completion criteria (ElevenLabs status `done`, minimum duration, minimum
-number of participant turns). The sponsor first reserves the study's whole
+number of participant turns). Before paying, Claude checks only whether the
+answers address the study; an off-topic interview waits for the sponsor to
+approve or reject it, so Claude alone never refuses a reward (migration
+`0006_research_review.sql`). The sponsor first reserves the study's whole
 budget in an on-chain study account, which fixes the reward and the
 participant count. After that, the verifier key can only allocate that fixed
 reward from that budget, once per wallet per study: the program checks the
@@ -61,7 +64,8 @@ reward reference `sha256("research" || study account || wallet)` and the
 reward account it seeds can exist only once. The older affiliate instruction
 `lock_commission` is still in the program; see the gaps in the product doc.
 Claude and ElevenLabs never sign or authorize transfers. Rewards never depend
-on what a participant says. Wallet activity is not proof of identity or
+on whether a participant's feedback is positive or negative, only on the
+completion criteria and on the answers addressing the study. Wallet activity is not proof of identity or
 humanity; there is no Sybil resistance beyond one reward per wallet per study.
 
 ### Fees

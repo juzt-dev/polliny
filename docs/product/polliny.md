@@ -148,7 +148,7 @@ already ran on the shared local database.
 | No transcripts or personal data on chain | Met. The chain holds the wallet, the amount and a 32-byte hash. Transcripts stay in Supabase. |
 | Consent before collecting data | Met. `POST /api/research/participants/verify` returns 400 without `consent: true` and stores the consent version. |
 | Wallet ownership is not unique identity | Stated in the README. The only Sybil limit is one reward per wallet per study. |
-| AI cannot deny rewards | Met. A reward depends only on the published completion check: ElevenLabs status `done`, a minimum duration and a minimum number of participant turns. Claude never reaches the settlement code. |
+| AI cannot deny rewards | Met. A reward needs the published completion check (ElevenLabs status `done`, a minimum duration, a minimum number of participant turns) and a relevance review. On the first claim Claude checks only whether the answers address the study, never their sentiment. An off-topic verdict, or a check that could not run, holds the reward (`409 under_review`) until a person at the sponsor approves or rejects it in the study page (`POST /api/research/campaigns/:id/sessions/:sessionId/review`). Claude never refuses a reward and never reaches the settlement code. |
 
 ## Gaps vs brief
 

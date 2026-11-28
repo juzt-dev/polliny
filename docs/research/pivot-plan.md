@@ -63,7 +63,8 @@ labeled empty state when no study is published.
    server can also pull the conversation from the ElevenLabs API with its own
    key. Same checks as the webhook; the browser's "ended" event is never used.
 7. **Dynamic variables are client-carried.** They shape only the participant's
-   own interview; the reward depends solely on the server-side completion check.
+   own interview; the reward depends on the server-side completion check and
+   the relevance review of the stored transcript, never on client data.
 
 ## Trust boundary
 
@@ -84,7 +85,8 @@ Detect → Investigate → Interview → Reward → Understand, as endpoints:
 - `/s/:id`: consent → signed challenge (single use, bound to domain/study/wallet/expiry) → on-chain eligibility.
 - `POST /api/research/interviews` → atomic slot reservation + ElevenLabs signed URL; `…/bind`; `…/sync`.
 - `POST /api/webhooks/elevenlabs` → HMAC (`t.body`, SHA-256, 30 min), dedupe, bound-session-only.
-- `POST /api/research/rewards/claim` → lock + release on devnet; duplicate → 409 with the on-chain record.
+- `POST /api/research/rewards/claim` → relevance review (Claude, topic only) → lock + release on devnet; off-topic or unchecked → 409 `under_review`; duplicate → 409 with the on-chain record.
+- `POST /api/research/campaigns/:id/sessions/:sessionId/review` → the sponsor approves or rejects a flagged interview.
 - `GET|POST /api/research/campaigns/:id/report` → ledger + Claude insights with quotes verified verbatim against the transcript.
 
 ## Verified

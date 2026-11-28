@@ -11,7 +11,7 @@ import { SponsorGate } from "@/components/research/SponsorGate";
 import { Button } from "@/components/ui";
 import { formatDate, researchApi } from "@/lib/client/research";
 import type { WalletState } from "@/lib/client/wallet";
-import type { Campaign, Report } from "@/lib/research/contract";
+import type { Campaign, Report, ReviewItem } from "@/lib/research/contract";
 
 const POLL_MS = 5_000;
 
@@ -122,6 +122,9 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
             <CostSummary campaign={campaign} />
           </section>
           <LedgerView ledger={report.ledger} />
+          {report.reviews.length > 0 ? (
+            <ReviewQueue campaignId={campaign.id} items={report.reviews} onDecided={() => void load()} />
+          ) : null}
           <section className="pl-card rs-card rs-cta" aria-labelledby="rs-understand-title">
             <div className="rs-cta__text">
               <p className="t-caption muted">Understand</p>
@@ -129,8 +132,9 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
                 Turn transcripts into evidence-backed findings
               </h2>
               <p className="t-small muted">
-                Claude reads only completed transcripts. Every quote is checked against the stored transcript;
-                unmatched quotes are flagged, never silently kept.
+                Claude reads only completed transcripts, leaving out interviews still waiting for your review.
+                Every quote is checked against the stored transcript; unmatched quotes are flagged, never silently
+                kept.
               </p>
             </div>
             <ErrorNote text={regenError} />
@@ -144,6 +148,78 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
         </>
       )}
     </>
+  );
+}
+
+function ReviewQueue({
+  campaignId,
+  items,
+  onDecided,
+}: {
+  campaignId: string;
+  items: ReviewItem[];
+  onDecided: () => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pending = items.filter((i) => i.review.status === "flagged").length;
+
+  async function decide(sessionId: string, decision: "approve" | "reject") {
+    setError(null);
+    setBusy(sessionId);
+    try {
+      await researchApi("POST", `/api/research/campaigns/${campaignId}/sessions/${sessionId}/review`, { decision });
+      onDecided();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the decision");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="pl-card rs-card" aria-labelledby="rs-review-title">
+      <div className="rs-card__head">
+        <div>
+          <p className="t-caption muted">Review</p>
+          <h2 id="rs-review-title" className="t-heading">
+            {pending > 0 ? `${pending} interview${pending === 1 ? "" : "s"} waiting for your decision` : "Reviewed interviews"}
+          </h2>
+        </div>
+      </div>
+      <p className="t-small muted">
+        Claude flagged these as off-topic, or could not check them. It judges only whether the answers address the
+        study, never whether they are positive. The reward is paid only if you approve; rejecting frees the slot.
+      </p>
+      <ErrorNote text={error} />
+      {items.map((item) => (
+        <div key={item.sessionId} className="rs-details">
+          <p className="t-small">
+            <strong className="t-small-strong">
+              {item.review.status === "flagged" ? "Waiting" : item.review.status === "approved" ? "Approved" : "Rejected"}
+            </strong>
+            <span className="muted">{item.completedAt ? ` · interview ${formatDate(item.completedAt)}` : ""}</span>
+          </p>
+          <p className="t-small">
+            <span className="muted">Check: </span>
+            {item.review.reason}
+          </p>
+          <ol className="rs-list t-small">
+            {item.answers.length ? item.answers.map((a, i) => <li key={i}>{a}</li>) : <li className="muted">No answers recorded.</li>}
+          </ol>
+          {item.review.status === "flagged" ? (
+            <div className="pl-btns">
+              <Button size="sm" onClick={() => void decide(item.sessionId, "approve")} disabled={busy !== null}>
+                Approve and allow payout
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => void decide(item.sessionId, "reject")} disabled={busy !== null}>
+                Reject
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </section>
   );
 }
 

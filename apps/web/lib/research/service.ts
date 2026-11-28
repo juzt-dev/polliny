@@ -119,6 +119,7 @@ export async function sessionView(session: SessionRow): Promise<SessionView> {
     status: expired ? "expired" : session.status,
     conversationId: session.conversation_id,
     completion: session.completion,
+    review: session.review ?? null,
     reward: reward ? toRewardView(reward) : null,
   };
 }
