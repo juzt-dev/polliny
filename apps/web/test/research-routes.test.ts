@@ -18,6 +18,10 @@ vi.mock("@/lib/research/store", async (importOriginal) => ({
   forgetWebhookEvent: vi.fn(async () => {}),
   consumeChallenge: vi.fn(),
   upsertParticipant: vi.fn(),
+  findParticipant: vi.fn(async () => null),
+  rotateParticipantToken: vi.fn(),
+  insertChallenge: vi.fn(async () => {}),
+  listParticipantSessions: vi.fn(async () => []),
 }));
 
 vi.mock("@/lib/research/settlement", async (importOriginal) => ({
@@ -36,6 +40,8 @@ const service = await import("@/lib/research/service");
 const webhook = await import("@/app/api/webhooks/elevenlabs/route");
 const claim = await import("@/app/api/research/rewards/claim/route");
 const verify = await import("@/app/api/research/participants/verify/route");
+const challenge = await import("@/app/api/research/participants/challenge/route");
+const interviews = await import("@/app/api/research/interviews/route");
 
 const CAMPAIGN_ID = "11111111-2222-4333-8444-555555555555";
 const SESSION_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -276,5 +282,101 @@ describe("POST /api/research/participants/verify", () => {
     const body = (await res.json()) as { token: string; eligible: boolean };
     expect(body.eligible).toBe(true);
     expect(body.token.startsWith(`${PARTICIPANT_ID}.`)).toBe(true);
+  });
+
+  describe("on a closed study", () => {
+    const closedCampaign = { ...campaign, status: "closed" } as Campaign;
+    const stored: ParticipantRow = {
+      id: PARTICIPANT_ID,
+      campaign_id: CAMPAIGN_ID,
+      wallet: participantWallet.publicKey.toBase58(),
+      token_hash: "old",
+      eligible: true,
+      eligibility: { activity: { daysSinceLast: 43 } as never, reasons: [] },
+    };
+
+    beforeEach(() => {
+      vi.mocked(store.getCampaign).mockResolvedValue(closedCampaign);
+      vi.mocked(store.consumeChallenge).mockResolvedValue(message);
+      vi.mocked(store.findParticipant).mockResolvedValue(null);
+    });
+
+    it("refuses a wallet that never took part", async () => {
+      const res = await verify.POST(request(sign(participantWallet)));
+      expect(res.status).toBe(403);
+      expect(store.upsertParticipant).not.toHaveBeenCalled();
+      expect(store.rotateParticipantToken).not.toHaveBeenCalled();
+    });
+
+    it("lets a wallet that took part back in with a new token and its recorded eligibility", async () => {
+      vi.mocked(store.findParticipant).mockResolvedValue(stored);
+      vi.mocked(store.rotateParticipantToken).mockImplementation(async (id, hash) => ({ ...stored, id, token_hash: hash }));
+      const res = await verify.POST(request(sign(participantWallet)));
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { token: string; eligible: boolean };
+      expect(body.eligible).toBe(true);
+      expect(body.token.startsWith(`${PARTICIPANT_ID}.`)).toBe(true);
+      expect(service.checkWalletEligibility).not.toHaveBeenCalled();
+      expect(store.upsertParticipant).not.toHaveBeenCalled();
+    });
+
+    it("still checks the signature", async () => {
+      vi.mocked(store.findParticipant).mockResolvedValue(stored);
+      const res = await verify.POST(request(sign(Keypair.generate())));
+      expect(res.status).toBe(401);
+      expect(store.rotateParticipantToken).not.toHaveBeenCalled();
+    });
+
+    it("issues a challenge only to a wallet that took part", async () => {
+      const challengeRequest = () =>
+        new Request("http://localhost/api/research/participants/challenge", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ campaignId: CAMPAIGN_ID, wallet: participantWallet.publicKey.toBase58() }),
+        });
+      expect((await challenge.POST(challengeRequest())).status).toBe(403);
+      expect(store.insertChallenge).not.toHaveBeenCalled();
+      vi.mocked(store.findParticipant).mockResolvedValue(stored);
+      expect((await challenge.POST(challengeRequest())).status).toBe(200);
+      expect(store.insertChallenge).toHaveBeenCalledOnce();
+    });
+  });
+});
+
+describe("GET /api/research/interviews", () => {
+  const get = (auth: string | null) =>
+    new Request("http://localhost/api/research/interviews", { headers: auth ? { authorization: auth } : {} });
+
+  it("requires a participant token", async () => {
+    expect((await interviews.GET(get(null))).status).toBe(401);
+  });
+
+  it("returns the participant's passed interview so it can be claimed", async () => {
+    const auth = await participantAuth();
+    vi.mocked(store.listParticipantSessions).mockResolvedValue([
+      session({ id: "a1", status: "expired" }),
+      session({ status: "completed", completion: { passed: true, durationSecs: 90, userTurns: 3, reasons: [] } }),
+    ]);
+    const res = await interviews.GET(get(auth));
+    expect(await res.json()).toEqual({ sessionId: SESSION_ID });
+    expect(store.listParticipantSessions).toHaveBeenCalledWith(PARTICIPANT_ID);
+  });
+
+  it("has nothing to restore from a bare reservation", async () => {
+    const auth = await participantAuth();
+    vi.mocked(store.listParticipantSessions).mockResolvedValue([session({ status: "reserved", conversation_id: null })]);
+    expect(await (await interviews.GET(get(auth))).json()).toEqual({ sessionId: null });
+  });
+});
+
+describe("pickRestorableSession", () => {
+  it("prefers a passed interview, then a finished one, then one in progress", () => {
+    const passed = session({ id: "p", status: "completed", completion: { passed: true, durationSecs: 90, userTurns: 3, reasons: [] } });
+    const rejected = session({ id: "r", status: "rejected" });
+    const live = session({ id: "l", status: "in_progress" });
+    expect(store.pickRestorableSession([live, rejected, passed])?.id).toBe("p");
+    expect(store.pickRestorableSession([live, rejected])?.id).toBe("r");
+    expect(store.pickRestorableSession([live])?.id).toBe("l");
+    expect(store.pickRestorableSession([])).toBeNull();
   });
 });
