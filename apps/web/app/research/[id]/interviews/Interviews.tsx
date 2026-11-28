@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { IconDownload, IconExternal } from "@/components/console/icons";
+import { IconDownload } from "@/components/console/icons";
 import { LoadError, Note, Pill, Skel } from "@/components/console/parts";
 import { InterviewPill, callFacts, callTime, clock, exportTranscript, stamp } from "@/components/console/study";
 import { Working } from "@/components/console/wizard";
-import { explorerTx, shortAddr, usdc2 } from "@/lib/format";
+import { usdc2 } from "@/lib/format";
 import type { Campaign, Insights, InterviewRecord } from "@/lib/research/contract";
 import {
   callLength,
@@ -83,9 +83,7 @@ export function Interviews() {
                     }
                   }}
                 >
-                  <span className="mono" title={i.wallet}>
-                    {shortAddr(i.wallet)}
-                  </span>
+                  <span className="mono">{i.label}</span>
                   <InterviewPill status={interviewStatus(i)} />
                   <span className="cv-sub">{listLine(i, now)}</span>
                 </Link>
@@ -137,8 +135,8 @@ function InterviewDetail({
     <article ref={ref} aria-labelledby="iv-t">
       <div className="cv-card__head cv-card__head--open">
         <div className="cv-stack cv-stack--4">
-          <h2 id="iv-t" className="cv-h2 mono" title={i.wallet}>
-            {shortAddr(i.wallet)}
+          <h2 id="iv-t" className="cv-h2 mono">
+            {i.label}
           </h2>
           <p className="cv-p muted">{[i.startedAt ? stamp(i.startedAt) : null, facts].filter(Boolean).join(" · ")}</p>
         </div>
@@ -280,32 +278,15 @@ function StatusSection({
   return body ? <div className="cv-ivsec">{body}</div> : null;
 }
 
-function rewardLine(status: InterviewStatus, i: InterviewRecord, c: Campaign): ReactNode {
+function rewardLine(status: InterviewStatus, i: InterviewRecord, c: Campaign): string {
   const r = i.reward;
+  // No tx link: a payout signature leads to the participant's wallet. Funds and the public ledger show it.
   const amount = `${usdc2(r?.amountUnits ?? c.rewardUnits)} USDC`;
-  const tx = (sig: string | null | undefined) =>
-    sig ? (
-      <>
-        {" · "}
-        <a className="cv-a mono" href={explorerTx(sig)} target="_blank" rel="noreferrer">
-          {shortAddr(sig)}
-          <IconExternal />
-        </a>
-      </>
-    ) : null;
   switch (status) {
     case "paid":
-      return (
-        <>
-          {amount} paid{tx(r?.releaseTx)}
-        </>
-      );
+      return `${amount} paid`;
     case "sending":
-      return (
-        <>
-          {amount} on its way{tx(r?.lockTx)}
-        </>
-      );
+      return `${amount} on its way`;
     case "payout_failed":
       return `${amount} not sent`;
     case "unclaimed":

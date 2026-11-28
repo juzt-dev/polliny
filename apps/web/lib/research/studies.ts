@@ -7,14 +7,20 @@ export type BudgetLeft =
   | { kind: "closed"; leftUnits: bigint };
 
 /**
- * A draft needs its gross budget minus what the vault already holds (unknown without a vault
- * reading). A live or closed study has its gross budget minus what rewards took from it.
+ * A draft needs its gross budget minus what its study account already holds (reserved before
+ * Publish) and what the vault's free balance covers (unknown without a vault reading). A live
+ * or closed study has its gross budget minus what rewards took from it.
  */
-export function budgetLeft(campaign: Campaign, stats: StudyStats, vaultFreeUnits: string | null): BudgetLeft {
+export function budgetLeft(
+  campaign: Campaign,
+  stats: StudyStats,
+  vaultFreeUnits: string | null,
+  heldUnits = "0",
+): BudgetLeft {
   const gross = BigInt(campaign.grossBudgetUnits);
   if (campaign.status === "draft") {
     if (vaultFreeUnits === null) return { kind: "draft", needUnits: null };
-    const need = gross - BigInt(vaultFreeUnits);
+    const need = gross - BigInt(heldUnits) - BigInt(vaultFreeUnits);
     return { kind: "draft", needUnits: need > 0n ? need : 0n };
   }
   const left = gross - BigInt(stats.spentGrossUnits);

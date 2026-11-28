@@ -66,7 +66,7 @@ function Studies({ data }: { data: StudiesList }) {
   const [query, setQuery] = useState("");
   // One clock for every "x min ago" in the table, taken when the data arrived.
   const [now] = useState(() => Date.now());
-  const { campaigns, stats, vaultFreeUnits } = data;
+  const { campaigns, stats, vaultFreeUnits, draftHeldUnits } = data;
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: campaigns.length, live: 0, draft: 0, closed: 0 };
@@ -89,7 +89,9 @@ function Studies({ data }: { data: StudiesList }) {
 
   return (
     <>
-      {draft ? <DraftAttention campaign={draft} vaultFreeUnits={vaultFreeUnits} /> : null}
+      {draft ? (
+        <DraftAttention campaign={draft} vaultFreeUnits={vaultFreeUnits} heldUnits={draftHeldUnits[draft.id]} />
+      ) : null}
       <section className="cv-sec" aria-labelledby="cv-all-studies">
         <h2 id="cv-all-studies" className="cv-sr">
           All studies
@@ -126,7 +128,14 @@ function Studies({ data }: { data: StudiesList }) {
             </thead>
             <tbody>
               {shown.map((c) => (
-                <StudyRow key={c.id} campaign={c} stats={stats[c.id]} vaultFreeUnits={vaultFreeUnits} now={now} />
+                <StudyRow
+                  key={c.id}
+                  campaign={c}
+                  stats={stats[c.id]}
+                  vaultFreeUnits={vaultFreeUnits}
+                  heldUnits={draftHeldUnits[c.id]}
+                  now={now}
+                />
               ))}
             </tbody>
           </table>
@@ -144,14 +153,17 @@ function StudyRow({
   campaign: c,
   stats,
   vaultFreeUnits,
+  heldUnits,
   now,
 }: {
   campaign: Campaign;
   stats: StudyStats;
   vaultFreeUnits: string | null;
+  /** What the draft's study account already holds, when it has one. */
+  heldUnits?: string;
   now: number;
 }) {
-  const budget = budgetLeft(c, stats, vaultFreeUnits);
+  const budget = budgetLeft(c, stats, vaultFreeUnits, heldUnits);
   let money: string;
   let moneySub: string;
   if (budget.kind === "draft") {
@@ -161,7 +173,9 @@ function StudyRow({
         ? "not funded"
         : budget.needUnits > 0n
           ? `needs ${usdc2(budget.needUnits, "up")}`
-          : "vault covers it";
+          : BigInt(heldUnits ?? "0") >= BigInt(c.grossBudgetUnits)
+            ? "budget reserved"
+            : "vault covers it";
   } else if (budget.kind === "live") {
     money = usdc2(budget.leftUnits, "down");
     moneySub = `of ${usdc2(budget.grossUnits)}`;
@@ -227,15 +241,29 @@ function StudyRow({
 }
 
 /** The newest draft, called out above the table: it does nothing until it is funded and published. */
-function DraftAttention({ campaign: c, vaultFreeUnits }: { campaign: Campaign; vaultFreeUnits: string | null }) {
+function DraftAttention({
+  campaign: c,
+  vaultFreeUnits,
+  heldUnits,
+}: {
+  campaign: Campaign;
+  vaultFreeUnits: string | null;
+  heldUnits?: string;
+}) {
   const gross = BigInt(c.grossBudgetUnits);
   const free = vaultFreeUnits === null ? null : BigInt(vaultFreeUnits);
+  // Part or all of the budget may already sit in the study account (reserved before Publish).
+  const held = BigInt(heldUnits ?? "0");
+  const rest = gross > held ? gross - held : 0n;
+  // "still" only when part of the budget is already reserved.
+  const reserves = held > 0n ? "still reserves" : "reserves";
   let detail: string;
   if (free === null) detail = `The study reserves ${usdc2(gross)} USDC from your vault when you publish it.`;
-  else if (free >= gross)
-    detail = `Your vault has ${usdc2(free, "down")} USDC available, enough for the ${usdc2(gross)} it reserves.`;
+  else if (rest === 0n) detail = `Its ${usdc2(gross)} USDC budget is reserved. Publish it to open it to participants.`;
+  else if (free >= rest)
+    detail = `Your vault has ${usdc2(free, "down")} USDC available, enough for the ${usdc2(rest)} it ${reserves}.`;
   else
-    detail = `It needs ${usdc2(gross - free, "up")} USDC more. Your vault has ${usdc2(free, "down")} available and the study reserves ${usdc2(gross)}.`;
+    detail = `It needs ${usdc2(rest - free, "up")} USDC more. Your vault has ${usdc2(free, "down")} available and the study ${reserves} ${usdc2(rest)}.`;
   return (
     <section className="cv-attn" aria-labelledby="cv-attn-title">
       <div className="cv-attn__text">

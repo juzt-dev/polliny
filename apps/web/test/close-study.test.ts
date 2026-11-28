@@ -34,7 +34,7 @@ describe("closePreview", () => {
     ({
       state,
       reward: reward
-        ? { status: "paid", amountUnits: "5000000", grossUnits: "5102041", lockTx: "lock", ...reward }
+        ? { status: "paid", amountUnits: "5000000", grossUnits: "5102041", locked: true, ...reward }
         : null,
     }) as InterviewRecord;
 
@@ -43,16 +43,18 @@ describe("closePreview", () => {
       rec("completed", {}),
       rec("completed", { status: "allocated" }),
       rec("completed", null),
-      rec("completed", { status: "failed", lockTx: null }),
+      rec("completed", { status: "failed", locked: false }),
+      // The lock went through even though the row still says allocating: it pays out after the close.
+      rec("completed", { status: "allocating", locked: true }),
       rec("in_progress", null),
     ]);
-    expect(p).toMatchObject({ open: 1, paidCount: 1, sendingCount: 1 });
+    expect(p).toMatchObject({ open: 0, paidCount: 1, sendingCount: 2 });
     expect(p.running).toHaveLength(1);
     expect(p.unpaid).toHaveLength(2);
-    expect(p.returned).toBe(4n * 5_102_041n);
+    expect(p.returned).toBe(3n * 5_102_041n);
     expect(p.returned).toBe(BigInt(p.open + p.running.length + p.unpaid.length) * p.per);
     expect(p.paid).toBe(5_000_000n);
-    expect(p.sending).toBe(5_000_000n);
+    expect(p.sending).toBe(10_000_000n);
   });
 });
 

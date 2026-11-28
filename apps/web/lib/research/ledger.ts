@@ -13,7 +13,7 @@ import {
   publicTotals,
 } from "@/lib/research/store";
 
-/** Rows the landing shows; older rewards stay on the sponsor's report. */
+/** Rows the landing shows: the newest rewards only. */
 const ROWS = 8;
 
 /** Slots held by a completed interview or by a reservation that has not expired. */

@@ -1,8 +1,8 @@
 /**
  * The sponsor's vault as the Funds page shows it. Pure and safe for client bundles.
  *
- * On chain, publishing moves a study's budget from the vault's free balance
- * into the study; each interview that passes moves one reward from the study
+ * On chain, reserving (the funding wizard's step before Publish) moves a study's
+ * budget from the vault's free balance into the study; each interview that passes moves one reward from the study
  * to the vault's locked balance; the payout sends it out. So the USDC in the
  * vault is free + locked + what open studies still hold.
  */
@@ -72,7 +72,9 @@ export function vaultStudies(
     const draft = c.status === "draft";
     let needUnits: string | null = null;
     if (draft && freeUnits !== null) {
-      const need = BigInt(c.grossBudgetUnits) - BigInt(freeUnits);
+      // A draft the funding wizard already reserved holds part or all of its budget in its study account.
+      const held = chain && !chain.closed ? BigInt(chain.leftUnits) : 0n;
+      const need = BigInt(c.grossBudgetUnits) - held - BigInt(freeUnits);
       needUnits = (need > 0n ? need : 0n).toString();
     }
     return {

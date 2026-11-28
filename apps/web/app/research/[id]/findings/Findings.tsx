@@ -7,7 +7,6 @@ import { ErrorNote, Pill } from "@/components/console/parts";
 import { callTime, exportFindings, stamp } from "@/components/console/study";
 import { Working } from "@/components/console/wizard";
 import { researchApi } from "@/lib/client/research";
-import { shortAddr } from "@/lib/format";
 import type { Evidence, InterviewRecord, Report, Theme } from "@/lib/research/contract";
 import { FINDINGS_AFTER, quoteSpot } from "@/lib/research/interviews";
 import { useStudy } from "../StudyFrame";
@@ -112,7 +111,7 @@ export function Findings() {
             <button
               type="button"
               className="cv-quiet"
-              onClick={() => exportFindings(c, f, (sid) => records.get(sid)?.wallet)}
+              onClick={() => exportFindings(c, f, (sid) => records.get(sid)?.label)}
             >
               <IconDownload />
               Export findings
@@ -226,7 +225,7 @@ function Quote({ evidence: e, studyId, record }: { evidence: Evidence; studyId: 
       <cite>
         {record ? (
           <Link className="cv-a mono" href={href}>
-            {shortAddr(record.wallet)}
+            {record.label}
           </Link>
         ) : (
           <span>A participant</span>

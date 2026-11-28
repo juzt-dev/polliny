@@ -18,10 +18,18 @@ vi.mock("@/lib/research/store", async (importOriginal) => ({
   listCampaignSessions: vi.fn(),
   listCampaignParticipants: vi.fn(),
   listRewards: vi.fn(),
+  getInsights: vi.fn(),
+  getSnapshot: vi.fn(),
+}));
+vi.mock("@/lib/chain", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chain")>()),
+  fetchRewardVault: vi.fn(),
 }));
 
 const store = await import("@/lib/research/store");
+const chain = await import("@/lib/chain");
 const route = await import("@/app/api/research/campaigns/[id]/interviews/route");
+const reportRoute = await import("@/app/api/research/campaigns/[id]/report/route");
 
 const NOW = Date.UTC(2026, 10, 28, 12);
 const iso = (minutesAgo: number) => new Date(NOW - minutesAgo * 60_000).toISOString();
@@ -95,13 +103,52 @@ describe("toInterviewRecords", () => {
   it("lists interviews newest first and drops reservations that lapsed before a call", () => {
     const rows = toInterviewRecords(sessions, sessions.map((s) => participant(s.id)), [], NOW);
     expect(rows.map((r) => r.id)).toEqual(["joining", "new", "old"]);
-    expect(rows[0]).toMatchObject({ callStarted: false, wallet: "wallet-joining", reward: null });
+    expect(rows[0]).toMatchObject({ callStarted: false, label: "P-5", reward: null });
     expect(rows[1]).toMatchObject({ callStarted: true, activity: { daysSinceLast: 41, interactionCount: 12 } });
   });
 
   it("joins the reward of each session with amounts as strings", () => {
     const rows = toInterviewRecords([sessions[0]], [participant("old")], [reward("old", "paid")], NOW);
-    expect(rows[0].reward).toMatchObject({ status: "paid", amountUnits: "5000000", grossUnits: "5102041", createdAt: iso(5) });
+    expect(rows[0].reward).toMatchObject({
+      status: "paid",
+      amountUnits: "5000000",
+      grossUnits: "5102041",
+      locked: true,
+    });
+    // A tx signature leads to the participant's wallet on any explorer, and the reward's exact
+    // time sits next to the short wallet on the public ledger.
+    expect(rows[0].reward).not.toHaveProperty("lockTx");
+    expect(rows[0].reward).not.toHaveProperty("releaseTx");
+    expect(rows[0].reward).not.toHaveProperty("createdAt");
+    expect(JSON.stringify(rows)).not.toContain(iso(5));
+    const unlocked = toInterviewRecords([sessions[0]], [participant("old")], [{ ...reward("old", "failed"), lock_tx: null }], NOW);
+    expect(unlocked[0].reward?.locked).toBe(false);
+  });
+
+  it("names participants P-1, P-2… by their first reservation and never carries a wallet", () => {
+    const rows = toInterviewRecords(
+      [
+        session("b", { reserved_at: iso(20) }),
+        session("a", { reserved_at: iso(90) }),
+        // A second interview of participant a keeps a's label.
+        session("a2", { reserved_at: iso(5), participant_id: "p-a" }),
+        session("c", { reserved_at: iso(40) }),
+      ],
+      [participant("a"), participant("b"), participant("c")],
+      [reward("a", "paid"), reward("b", "allocated")],
+      NOW,
+    );
+    expect(rows.map((r) => [r.id, r.label])).toEqual([
+      ["a2", "P-1"],
+      ["b", "P-3"],
+      ["c", "P-2"],
+      ["a", "P-1"],
+    ]);
+    for (const r of rows) {
+      expect(r).not.toHaveProperty("wallet");
+      if (r.reward) expect(r.reward).not.toHaveProperty("wallet");
+    }
+    expect(JSON.stringify(rows)).not.toContain("wallet-");
   });
 });
 
@@ -213,7 +260,75 @@ describe("GET /api/research/campaigns/:id/interviews", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.interviews).toHaveLength(1);
-    expect(body.interviews[0]).toMatchObject({ id: "a", wallet: "wallet-a", reward: { status: "paid" } });
+    expect(body.interviews[0]).toMatchObject({ id: "a", label: "P-1", reward: { status: "paid" } });
+    expect(JSON.stringify(body.interviews)).not.toContain("wallet-a");
+    // Lock and release signatures lead to the wallet on an explorer.
+    expect(JSON.stringify(body.interviews)).not.toContain('"lock"');
+    expect(JSON.stringify(body.interviews)).not.toContain('"release"');
     expect(body.people).toEqual({ signedIn: 1, qualified: 1 });
+  });
+});
+
+describe("GET /api/research/campaigns/:id/report", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.SESSION_SECRET = "x".repeat(32);
+    vi.mocked(store.getCampaign).mockResolvedValue({ ...campaign, snapshotId: null } as Campaign);
+    vi.mocked(store.listCampaignSessions).mockResolvedValue([session("a", {})]);
+    vi.mocked(store.listRewards).mockResolvedValue([reward("a", "paid")]);
+    vi.mocked(store.getInsights).mockResolvedValue({
+      summary: "s",
+      observedFacts: [],
+      themes: [
+        {
+          title: "Fees",
+          description: "d",
+          kind: "self_reported",
+          participantCount: 1,
+          evidence: [{ sessionId: "a", quote: "Fees got high.", verified: true }],
+        },
+      ],
+      recommendations: [],
+      limitations: [],
+      generatedAt: iso(1),
+      model: "m",
+      transcriptCount: 1,
+    } as never);
+    vi.mocked(chain.fetchRewardVault).mockResolvedValue({ freeUnits: "1", lockedUnits: "2" });
+  });
+
+  it("never pairs a quote's session with the participant's wallet or payout txs", async () => {
+    const res = await reportRoute.GET(
+      new Request(`http://test/api/research/campaigns/${ID}/report`, {
+        headers: { cookie: `${SESSION_COOKIE}=${signSession(SPONSOR, Math.floor(Date.now() / 1000) + 600)}` },
+      }),
+      { params: Promise.resolve({ id: ID }) },
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.insights.themes[0].evidence[0].sessionId).toBe("a");
+    expect(body.ledger).toMatchObject({ paidCount: 1, paidUnits: "5000000", feeUnits: "102041" });
+    expect(body.ledger).not.toHaveProperty("rows");
+    const text = JSON.stringify(body);
+    expect(text).not.toContain("wallet-a");
+    expect(text).not.toContain('"release"');
+  });
+
+  it("returns the signal's numbers without the per-wallet list", async () => {
+    vi.mocked(store.getCampaign).mockResolvedValue({ ...campaign, snapshotId: "snap" } as Campaign);
+    vi.mocked(store.getSnapshot).mockResolvedValue({
+      id: "snap",
+      metrics: { inactiveWallets: 1 },
+      wallets: [{ wallet: "wallet-a", daysSinceLast: 41, interactionCount: 12 }],
+    } as never);
+    const res = await reportRoute.GET(
+      new Request(`http://test/api/research/campaigns/${ID}/report`, {
+        headers: { cookie: `${SESSION_COOKIE}=${signSession(SPONSOR, Math.floor(Date.now() / 1000) + 600)}` },
+      }),
+      { params: Promise.resolve({ id: ID }) },
+    );
+    const body = await res.json();
+    expect(body.snapshot).toEqual({ id: "snap", metrics: { inactiveWallets: 1 } });
+    expect(JSON.stringify(body)).not.toContain("wallet-a");
   });
 });

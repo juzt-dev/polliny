@@ -10,7 +10,6 @@ import {
   listCampaignSessions,
   listRewards,
   saveInsights,
-  toRewardView,
 } from "@/lib/research/store";
 
 type Params = { params: Promise<{ id: string }> };
@@ -27,7 +26,8 @@ async function buildReport(campaign: Campaign): Promise<Report> {
   const paid = rewards.filter((r) => r.status === "paid");
   return {
     campaign,
-    snapshot: snapshot ? { id: snapshot.id, metrics: snapshot.metrics, wallets: snapshot.wallets } : null,
+    // No per-wallet list: its activity numbers would match a participant's interview checks.
+    snapshot: snapshot ? { id: snapshot.id, metrics: snapshot.metrics } : null,
     ledger: {
       vaultFreeUnits: vault?.freeUnits ?? null,
       vaultLockedUnits: vault?.lockedUnits ?? null,
@@ -38,7 +38,6 @@ async function buildReport(campaign: Campaign): Promise<Report> {
       paidCount: paid.length,
       paidUnits: paid.reduce((sum, r) => sum + BigInt(r.amount_units), 0n).toString(),
       feeUnits: paid.reduce((sum, r) => sum + BigInt(r.gross_units) - BigInt(r.amount_units), 0n).toString(),
-      rows: rewards.map((r) => ({ ...toRewardView(r), sessionId: r.session_id, createdAt: r.created_at })),
     },
     insights,
   };

@@ -152,7 +152,7 @@ function VaultCard({ view, onRetry }: { view: VaultView; onRetry: () => void }) 
           />
           <Rows
             items={[
-              { label: <>{sq("ink")}Reserved for live studies</>, value: money(v.reservedUnits) },
+              { label: <>{sq("ink")}Reserved for studies</>, value: money(v.reservedUnits) },
               { label: <>{sq("pollen")}Payout sending</>, value: money(v.lockedUnits) },
               {
                 label: <>{sq("left")}Available to withdraw or fund a study</>,

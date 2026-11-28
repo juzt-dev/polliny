@@ -69,6 +69,23 @@ describe("vaultStudies", () => {
     expect(rows[2]).toMatchObject({ budgetUnits: null, leftUnits: null, needUnits: "89540820" });
   });
 
+  it("asks a reserved draft only for what its study account and the free balance do not cover", () => {
+    const full = new Map([["draft", { leftUnits: "102040820", closed: false }]]);
+    expect(vaultStudies([draft], [], full, "0")[0]).toMatchObject({
+      budgetUnits: null,
+      leftUnits: null,
+      closedOnChain: null,
+      needUnits: "0",
+    });
+    const part = new Map([["draft", { leftUnits: "100000000", closed: false }]]);
+    expect(vaultStudies([draft], [], part, "1000000")[0].needUnits).toBe("1040820");
+  });
+
+  it("keeps the old rule for a draft without a study account", () => {
+    const none = new Map<string, { leftUnits: string; closed: boolean } | null>([["draft", null]]);
+    expect(vaultStudies([draft], [], none, "12500000")[0].needUnits).toBe("89540820");
+  });
+
   it("leaves chain numbers unknown when the chain could not be read", () => {
     const rows = vaultStudies([live, draft], [], null, null);
     expect(rows[0]).toMatchObject({ leftUnits: null, closedOnChain: null });
@@ -95,7 +112,9 @@ describe("GET /api/research/vault", () => {
       { campaign_id: "live", amount_units: 5000000, gross_units: "5102041", release_tx: "pay1" },
     ]);
     vi.mocked(chain.fetchRewardVault).mockResolvedValue({ freeUnits: "12500000", lockedUnits: "5102041" });
-    vi.mocked(chain.fetchStudy).mockResolvedValue({ reservedUnits: "71428574", closed: false } as never);
+    vi.mocked(chain.fetchStudy).mockImplementation(async (_sponsor, id) =>
+      id === "live" ? ({ reservedUnits: "71428574", closed: false } as never) : null,
+    );
     vi.mocked(chain.fetchWalletBalances).mockResolvedValue({ lamports: 1, usdcUnits: "240000000" });
     vi.mocked(chain.fetchVaultMoves).mockResolvedValue([{ signature: "pay1", at: null, delta: -5102041n }]);
   });
@@ -113,7 +132,19 @@ describe("GET /api/research/vault", () => {
     expect(body.studies.map((s: { id: string }) => s.id)).toEqual(["live", "draft"]);
     expect(body.activity.map((e: { kind: string }) => e.kind)).toEqual(["reserve", "payout"]);
     expect(body.activity[1]).toMatchObject({ campaignId: "live", feeUnits: "102041" });
-    expect(chain.fetchStudy).toHaveBeenCalledTimes(1);
+    expect(chain.fetchStudy).toHaveBeenCalledTimes(2);
+    expect(body.studies[1].needUnits).toBe("89540820");
+  });
+
+  it("counts a draft's reserved budget and asks for no second deposit", async () => {
+    vi.mocked(chain.fetchRewardVault).mockResolvedValue({ freeUnits: "0", lockedUnits: "5102041" });
+    vi.mocked(chain.fetchStudy).mockImplementation(async (_sponsor, id) =>
+      ({ reservedUnits: id === "live" ? "71428574" : "102040820", closed: false }) as never,
+    );
+    const body = await (await get(SPONSOR)).json();
+    expect(chain.fetchStudy).toHaveBeenCalledWith(SPONSOR, "draft");
+    expect(body.vault.reservedUnits).toBe("173469394");
+    expect(body.studies[1]).toMatchObject({ id: "draft", needUnits: "0", budgetUnits: null, leftUnits: null });
   });
 
   it("still answers when the chain cannot be read", async () => {

@@ -51,6 +51,15 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
   const [redraftError, setRedraftError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const seq = useRef(0);
+  // The last save in the queue. Saves go out one at a time so the server applies them in order.
+  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
+  // What the server holds after the last answered save (stale tickets included: saves run in order),
+  // and the form as last rendered. toFunding reads both after waiting for the queue.
+  const serverCopy = useRef(campaign);
+  const formNow = useRef(form);
+  useEffect(() => {
+    formNow.current = form;
+  }, [form]);
 
   const errors = checkDraft(form, saved.eligibility.scanLimit);
   const valid = Object.keys(errors).length === 0;
@@ -58,21 +67,26 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
   const patchKey = patch ? JSON.stringify(patch) : null;
 
   const persist = useCallback(
-    async (body: Record<string, unknown>): Promise<boolean> => {
+    (body: Record<string, unknown>): Promise<boolean> => {
       const ticket = ++seq.current;
       setSave({ kind: "saving" });
-      try {
-        const c = await researchApi<Campaign>("PATCH", `/api/research/campaigns/${campaign.id}`, body);
-        if (ticket === seq.current) {
-          setSaved(c);
-          onChange(c);
-          setSave({ kind: "saved", at: Date.now() });
+      const run = queue.current.then(async () => {
+        try {
+          const c = await researchApi<Campaign>("PATCH", `/api/research/campaigns/${campaign.id}`, body);
+          serverCopy.current = c;
+          if (ticket === seq.current) {
+            setSaved(c);
+            onChange(c);
+            setSave({ kind: "saved", at: Date.now() });
+          }
+          return true;
+        } catch (err) {
+          if (ticket === seq.current) setSave({ kind: "error", message: errText(err, "Request failed") });
+          return false;
         }
-        return true;
-      } catch (err) {
-        if (ticket === seq.current) setSave({ kind: "error", message: errText(err, "Request failed") });
-        return false;
-      }
+      });
+      queue.current = run;
+      return run;
     },
     [campaign.id, onChange],
   );
@@ -93,7 +107,14 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
 
   async function toFunding() {
     if (!valid) return;
-    if (patch && !(await persist(patch))) return;
+    // Wait for every save in flight, then send what the form still differs by from what the server
+    // now holds: an edit reverted while its save was in flight would otherwise stay in the database.
+    await queue.current;
+    const f = formNow.current;
+    const server = serverCopy.current;
+    if (Object.keys(checkDraft(f, server.eligibility.scanLimit)).length > 0) return;
+    const rest = draftPatch(f, server);
+    if (rest && !(await persist(rest))) return;
     router.push(`/research/${campaign.id}/fund`);
   }
 
@@ -103,7 +124,10 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
     setRedraftError(null);
     setRedrafting(true);
     try {
+      // A save still in flight could land after the redraft and overwrite part of it.
+      await queue.current;
       const c = await researchApi<Campaign>("POST", `/api/research/campaigns/${campaign.id}/redraft`);
+      serverCopy.current = c;
       setSaved(c);
       setForm(draftForm(c));
       onChange(c);

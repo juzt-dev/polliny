@@ -200,8 +200,8 @@ function StudyHead({ data, tab, onClose }: { data: StudyData; tab: string; onClo
         type="button"
         className="pl-btn pl-btn--secondary pl-btn--sm"
         onClick={() => {
-          const wallets = new Map(data.list?.interviews.map((i) => [i.id, i.wallet]));
-          exportFindings(c, insights, (sid) => wallets.get(sid));
+          const labels = new Map(data.list?.interviews.map((i) => [i.id, i.label]));
+          exportFindings(c, insights, (sid) => labels.get(sid));
         }}
       >
         <IconDownload />

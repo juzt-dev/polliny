@@ -10,9 +10,24 @@ import { programName } from "./wizard";
 export type InterviewStatus = "running" | "unclaimed" | "sending" | "paid" | "payout_failed" | "not_paid" | "ended";
 
 /**
+ * "P-1", "P-2"… per participant, by their first reservation among all of the
+ * study's sessions (lapsed ones included, so a label never shifts on reload).
+ */
+function participantLabels(sessions: SessionRow[]): Map<string, string> {
+  const first = new Map<string, string>();
+  for (const s of sessions) {
+    const at = first.get(s.participant_id);
+    if (at === undefined || s.reserved_at < at) first.set(s.participant_id, s.reserved_at);
+  }
+  const order = [...first].sort(([pa, a], [pb, b]) => a.localeCompare(b) || pa.localeCompare(pb));
+  return new Map(order.map(([id], n) => [id, `P-${n + 1}`]));
+}
+
+/**
  * Joins sessions, participants and rewards into the Interviews list, newest
  * first. Reservations that lapsed before a call started are left out: nobody
- * was interviewed and the place went back to the study.
+ * was interviewed and the place went back to the study. Records carry a
+ * participant label, never a wallet.
  */
 export function toInterviewRecords(
   sessions: SessionRow[],
@@ -22,6 +37,7 @@ export function toInterviewRecords(
 ): InterviewRecord[] {
   const byParticipant = new Map(participants.map((p) => [p.id, p]));
   const bySession = new Map(rewards.filter((r) => r.session_id).map((r) => [r.session_id, r]));
+  const labels = participantLabels(sessions);
   return sessions
     .filter((s) => {
       if (s.conversation_id) return true;
@@ -35,7 +51,7 @@ export function toInterviewRecords(
       const a = p?.eligibility?.activity;
       return {
         id: s.id,
-        wallet: p?.wallet ?? r?.wallet ?? "",
+        label: labels.get(s.participant_id)!,
         state: s.status,
         callStarted: s.conversation_id !== null,
         startedAt: s.reserved_at,
@@ -47,13 +63,10 @@ export function toInterviewRecords(
         reward: r
           ? {
               status: r.status,
-              wallet: r.wallet,
               amountUnits: BigInt(r.amount_units).toString(),
               grossUnits: BigInt(r.gross_units).toString(),
-              lockTx: r.lock_tx,
-              releaseTx: r.release_tx,
+              locked: r.lock_tx !== null,
               error: r.error,
-              createdAt: r.created_at,
             }
           : null,
       };
@@ -155,7 +168,7 @@ export function closePreview(c: Campaign, interviews: InterviewRecord[]): CloseP
     if (interviewStatus(i) === "running") running.push(i);
     if (i.state !== "completed") continue;
     const r = i.reward;
-    const onChain = r !== null && (r.status === "paid" || r.status === "allocated" || r.lockTx !== null);
+    const onChain = r !== null && (r.status === "paid" || r.status === "allocated" || r.locked);
     if (!onChain) {
       unpaid.push(i);
       continue;

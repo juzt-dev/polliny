@@ -103,6 +103,12 @@ describe("numbers", () => {
     expect(minutesToSecs("three")).toBeNull();
   });
 
+  it("round-trips every whole second count through the minutes field", () => {
+    for (let secs = 1; secs <= 3600; secs++) expect(minutesToSecs(secsToMinutes(secs))).toBe(secs);
+    expect(secsToMinutes(95)).toBe("1.58");
+    expect(secsToMinutes(180)).toBe("3");
+  });
+
   it("parses USDC amounts to base units", () => {
     expect(usdUnits("5")).toBe(5_000_000n);
     expect(usdUnits(" 2.50 ")).toBe(2_500_000n);
@@ -128,6 +134,11 @@ describe("draft form", () => {
     expect(f.minutes).toBe("3");
     expect(checkDraft(f, 50)).toEqual({});
     expect(draftPatch(f, saved)).toBeNull();
+  });
+
+  it("opens a draft with an odd duration without changing it", () => {
+    const odd = { ...saved, completion: { minDurationSecs: 95, minUserTurns: 5 } } as Campaign;
+    expect(draftPatch(draftForm(odd), odd)?.completion).toBeUndefined();
   });
 
   it("flags values the server would refuse", () => {

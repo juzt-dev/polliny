@@ -5,7 +5,7 @@ import { IconCopy, IconExternal } from "@/components/console/icons";
 import { Meter, Pill, type PillTone } from "@/components/console/parts";
 import { Rows } from "@/components/console/wizard";
 import { useHydrated } from "@/lib/client/research";
-import { pct, shortAddr, usdc2 } from "@/lib/format";
+import { pct, usdc2 } from "@/lib/format";
 import type { Campaign, Insights, InterviewRecord } from "@/lib/research/contract";
 import { callLength, type InterviewStatus, type StudyProgress } from "@/lib/research/interviews";
 import { programName } from "@/lib/research/wizard";
@@ -241,8 +241,8 @@ function slug(s: string): string {
   );
 }
 
-/** The findings as a Markdown file, quotes attributed by short wallet. */
-export function exportFindings(c: Campaign, f: Insights, walletOf: (sessionId: string) => string | undefined): void {
+/** The findings as a Markdown file, quotes attributed by participant label (P-1…). */
+export function exportFindings(c: Campaign, f: Insights, labelOf: (sessionId: string) => string | undefined): void {
   const lines = [
     `# ${c.title}`,
     "",
@@ -258,8 +258,8 @@ export function exportFindings(c: Campaign, f: Insights, walletOf: (sessionId: s
     lines.push("", `### ${t.title}${t.kind === "hypothesis" ? " (hypothesis)" : ""}`, "", t.description, "");
     lines.push(`${t.participantCount} of ${f.transcriptCount} participants.`, "");
     for (const e of t.evidence) {
-      const who = walletOf(e.sessionId);
-      lines.push(`> “${e.quote}”${who ? ` (${shortAddr(who)})` : ""}${e.verified ? "" : " [not matched to the transcript]"}`, "");
+      const who = labelOf(e.sessionId);
+      lines.push(`> “${e.quote}”${who ? ` (${who})` : ""}${e.verified ? "" : " [not matched to the transcript]"}`, "");
     }
   }
   lines.push("## Recommendations", "", ...f.recommendations.map((r) => `- ${r.text}`), "");
@@ -271,12 +271,12 @@ export function exportFindings(c: Campaign, f: Insights, walletOf: (sessionId: s
 export function exportTranscript(c: Campaign, i: InterviewRecord): void {
   const lines = [
     c.title,
-    `Participant ${i.wallet}`,
+    `Participant ${i.label}`,
     i.startedAt ? `Started ${stamp(i.startedAt)}` : "",
     "",
     ...(i.transcript ?? []).map(
       (t) => `[${callTime(t.timeInCallSecs)}] ${t.role === "agent" ? "Interviewer" : "Participant"}: ${t.message}`,
     ),
   ];
-  saveText(`${slug(c.title)}-${i.wallet.slice(0, 8)}.txt`, lines.join("\n"), "text/plain");
+  saveText(`${slug(c.title)}-${i.label.toLowerCase()}.txt`, lines.join("\n"), "text/plain");
 }

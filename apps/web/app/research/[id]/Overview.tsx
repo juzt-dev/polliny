@@ -13,7 +13,7 @@ import {
   clock,
   returnedUnits,
 } from "@/components/console/study";
-import { explorerTx, shortAddr, usdc2 } from "@/lib/format";
+import { explorerTx, usdc2 } from "@/lib/format";
 import type { InterviewRecord } from "@/lib/research/contract";
 import { FINDINGS_AFTER, callLength, interviewStatus } from "@/lib/research/interviews";
 import { useStudy } from "./StudyFrame";
@@ -218,9 +218,9 @@ function LatestInterviews({ interviews }: { interviews: InterviewRecord[] }) {
                     <Link
                       className="cv-stretch"
                       href={`/research/${id}/interviews?i=${i.id}`}
-                      aria-label={`Interview with ${i.wallet}${callFacts(i) ? `, ${callFacts(i)}` : ""}`}
+                      aria-label={`Interview with ${i.label}${callFacts(i) ? `, ${callFacts(i)}` : ""}`}
                     >
-                      {shortAddr(i.wallet)}
+                      {i.label}
                     </Link>
                   </td>
                   <td>

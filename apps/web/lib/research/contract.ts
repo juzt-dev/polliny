@@ -132,6 +132,11 @@ export type StudiesList = {
   stats: Record<string, StudyStats>;
   /** Free USDC units in the sponsor's vault; null when it could not be read or does not exist. */
   vaultFreeUnits: string | null;
+  /**
+   * Units each draft's open study account already holds (the funding wizard reserves the
+   * budget before Publish), by campaign id. Drafts without one are left out.
+   */
+  draftHeldUnits: Record<string, string>;
 };
 
 /** `GET /api/research/campaigns/:id/funding` (sponsor). */
@@ -271,12 +276,14 @@ export type Insights = {
   transcriptCount: number;
 };
 
-export type LedgerRow = RewardView & { sessionId: string | null; createdAt: string };
-
-/** `GET|POST /api/research/campaigns/:id/report` (sponsor). */
+/**
+ * `GET|POST /api/research/campaigns/:id/report` (sponsor). The ledger carries totals only: per-reward
+ * rows (wallet, session, txs) would pair a findings quote's session with the participant's wallet.
+ */
 export type Report = {
   campaign: Campaign;
-  snapshot: Snapshot | null;
+  /** The signal's numbers only; the per-wallet list stays in `/api/research/snapshots/:id`. */
+  snapshot: Omit<Snapshot, "wallets"> | null;
   ledger: {
     vaultFreeUnits: string | null;
     vaultLockedUnits: string | null;
@@ -285,7 +292,6 @@ export type Report = {
     paidCount: number;
     paidUnits: string;
     feeUnits: string;
-    rows: LedgerRow[];
   };
   insights: Insights | null;
 };
@@ -293,10 +299,14 @@ export type Report = {
 /** One line of an interview transcript, as the voice service recorded it. */
 export type InterviewTurn = { role: "user" | "agent"; message: string; timeInCallSecs: number | null };
 
-/** One interview of a study, for the sponsor's Interviews tab. */
+/**
+ * One interview of a study, for the sponsor's Interviews tab. No wallet: consent promises
+ * sponsors anonymized findings, so a transcript is never paired with the participant's address.
+ */
 export type InterviewRecord = {
   id: string;
-  wallet: string;
+  /** "P-1", "P-2"…: the participant's order by first reservation in this study. */
+  label: string;
   state: SessionState;
   /** A call is bound to the session, so it holds its place until the call ends. */
   callStarted: boolean;
@@ -307,7 +317,12 @@ export type InterviewRecord = {
   /** Verified on-chain activity the participant joined with. */
   activity: { daysSinceLast: number | null; interactionCount: number } | null;
   transcript: InterviewTurn[] | null;
-  reward: (RewardView & { createdAt: string }) | null;
+  /**
+   * No lock or release tx and no reward time either: a signature leads to the wallet on any
+   * explorer, and the exact time sits next to the short wallet on the public ledger. `locked`
+   * says the reward's lock went through on chain (it still pays out if the study closes).
+   */
+  reward: (Omit<RewardView, "wallet" | "lockTx" | "releaseTx"> & { locked: boolean }) | null;
 };
 
 /** `GET /api/research/campaigns/:id/interviews` (sponsor), newest first. */

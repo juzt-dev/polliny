@@ -19,12 +19,12 @@ export async function GET(request: Request): Promise<Response> {
   if (auth instanceof Response) return auth;
   try {
     const campaigns = await listCampaigns(auth.sponsor);
-    const published = campaigns.filter((c) => c.status !== "draft");
     const [rows, chain, wallet, moves] = await Promise.all([
       listPaidRewards(campaigns.map((c) => c.id)),
       Promise.all([
         fetchRewardVault(auth.sponsor),
-        Promise.all(published.map((c) => fetchStudy(auth.sponsor, c.id))),
+        // Drafts too: the funding wizard reserves a draft's budget in its study account before Publish.
+        Promise.all(campaigns.map((c) => fetchStudy(auth.sponsor, c.id))),
       ]).catch((err: unknown) => {
         console.warn("[research/vault] chain read failed", err);
         return null;
@@ -47,7 +47,7 @@ export async function GET(request: Request): Promise<Response> {
     if (chain) {
       const [v, studies] = chain;
       onChain = new Map(
-        published.map((c, i) => {
+        campaigns.map((c, i) => {
           const s = studies[i];
           return [c.id, s ? { leftUnits: s.reservedUnits, closed: s.closed } : null];
         }),

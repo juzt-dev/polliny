@@ -122,9 +122,9 @@ export function wholeMedian(values: number[]): number | null {
   return Math.round(s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2);
 }
 
-/** 180 → "3", 150 → "2.5". */
+/** 180 → "3", 150 → "2.5", 95 → "1.58". Two decimals keep every whole second count exact through minutesToSecs. */
 export function secsToMinutes(secs: number): string {
-  return secs % 60 === 0 ? String(secs / 60) : String(Math.round((secs / 60) * 10) / 10);
+  return String(Math.round((secs / 60) * 100) / 100);
 }
 
 /** "3" → 180, "2.5" → 150; null when not a positive number. */

@@ -1,7 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { Keypair } from "@solana/web3.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Campaign, StudyStats } from "@/lib/research/contract";
 import { ago, usdc2 } from "@/lib/format";
 import { budgetLeft, summarizeStudies, type RewardActivity, type SessionActivity } from "@/lib/research/studies";
+import { SESSION_COOKIE, signSession } from "@/lib/session";
+
+vi.mock("@/lib/chain", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chain")>()),
+  fetchRewardVault: vi.fn(),
+  fetchStudy: vi.fn(),
+}));
+vi.mock("@/lib/research/store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/research/store")>()),
+  listCampaigns: vi.fn(),
+  listStudyActivity: vi.fn(),
+}));
+
+const chain = await import("@/lib/chain");
+const store = await import("@/lib/research/store");
+const route = await import("@/app/api/research/campaigns/route");
 
 describe("usdc2", () => {
   it("rounds to cents in the requested direction", () => {
@@ -33,6 +50,12 @@ describe("budgetLeft", () => {
     expect(budgetLeft(campaign("draft"), stats("0"), "12500000")).toEqual({ kind: "draft", needUnits: 89540820n });
     expect(budgetLeft(campaign("draft"), stats("0"), "200000000")).toEqual({ kind: "draft", needUnits: 0n });
     expect(budgetLeft(campaign("draft"), stats("0"), null)).toEqual({ kind: "draft", needUnits: null });
+  });
+
+  it("a draft already reserved on chain needs only what its study account and the vault do not cover", () => {
+    expect(budgetLeft(campaign("draft"), stats("0"), "0", "102040820")).toEqual({ kind: "draft", needUnits: 0n });
+    expect(budgetLeft(campaign("draft"), stats("0"), "1000000", "100000000")).toEqual({ kind: "draft", needUnits: 1040820n });
+    expect(budgetLeft(campaign("draft"), stats("0"), null, "102040820")).toEqual({ kind: "draft", needUnits: null });
   });
 
   it("a live or closed study has its budget minus what rewards took, never below zero", () => {
@@ -107,5 +130,42 @@ describe("summarizeStudies", () => {
     const stats = summarizeStudies(["a"], [session("b", "completed")], [reward("b", "paid")], NOW);
     expect(Object.keys(stats)).toEqual(["a"]);
     expect(stats.a.completed).toBe(0);
+  });
+});
+
+describe("GET /api/research/campaigns", () => {
+  const SPONSOR = Keypair.generate().publicKey.toBase58();
+  const study = (id: string, status: Campaign["status"]) => ({ id, status, grossBudgetUnits: "102040820" }) as Campaign;
+  const get = () =>
+    route.GET(
+      new Request("http://test/api/research/campaigns", {
+        headers: { cookie: `${SESSION_COOKIE}=${signSession(SPONSOR, Math.floor(Date.now() / 1000) + 600)}` },
+      }),
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.SESSION_SECRET = "x".repeat(32);
+    vi.mocked(store.listCampaigns).mockResolvedValue([study("live", "live"), study("held", "draft"), study("new", "draft")]);
+    vi.mocked(store.listStudyActivity).mockResolvedValue({ sessions: [], rewards: [] });
+    vi.mocked(chain.fetchRewardVault).mockResolvedValue({ freeUnits: "0", lockedUnits: "0" });
+    vi.mocked(chain.fetchStudy).mockImplementation(async (_sponsor, id) =>
+      id === "held" ? ({ reservedUnits: "102040820", closed: false } as never) : null,
+    );
+  });
+
+  it("reads each draft's study account so a reserved draft is not asked to deposit again", async () => {
+    const body = await (await get()).json();
+    expect(chain.fetchStudy).toHaveBeenCalledTimes(2);
+    expect(chain.fetchStudy).not.toHaveBeenCalledWith(SPONSOR, "live");
+    expect(body.vaultFreeUnits).toBe("0");
+    expect(body.draftHeldUnits).toEqual({ held: "102040820" });
+  });
+
+  it("leaves the vault unknown when a study account cannot be read", async () => {
+    vi.mocked(chain.fetchStudy).mockRejectedValue(new Error("rpc down"));
+    const body = await (await get()).json();
+    expect(body.vaultFreeUnits).toBeNull();
+    expect(body.draftHeldUnits).toEqual({});
   });
 });
