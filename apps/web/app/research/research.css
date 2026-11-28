@@ -204,7 +204,7 @@
   border-collapse: collapse;
   font-size: 14px;
   line-height: 20px;
-  letter-spacing: 0.14px;
+  letter-spacing: var(--tracking-small);
 }
 
 .pl .rs-table th,
@@ -219,7 +219,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 450;
-  letter-spacing: 0.24px;
+  letter-spacing: var(--tracking-caption);
   color: var(--ink-muted);
   white-space: nowrap;
 }
@@ -244,7 +244,7 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 550;
-  letter-spacing: 0.14px;
+  letter-spacing: var(--tracking-small);
 }
 
 .pl .rs-details[open] > summary {

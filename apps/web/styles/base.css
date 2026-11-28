@@ -46,7 +46,10 @@ img {
   font-size: 16px;
   line-height: 24px;
   font-weight: 450;
-  letter-spacing: 0.24px;
+  letter-spacing: var(--tracking-body);
+  font-kerning: normal;
+  font-feature-settings: "kern" 1;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -128,19 +131,19 @@ img {
 
 /* ---------- Type (DS styles) ---------- */
 
-.pl .t-display { font-size: 40px; line-height: 48px; font-weight: 400; letter-spacing: -0.4px; }
-.pl .t-title { font-size: 30px; line-height: 40px; font-weight: 400; letter-spacing: -0.3px; }
-.pl .t-heading { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: -0.12px; }
+.pl .t-display { font-size: 40px; line-height: 48px; font-weight: 400; letter-spacing: var(--tracking-display); }
+.pl .t-title { font-size: 30px; line-height: 40px; font-weight: 400; letter-spacing: var(--tracking-title); }
+.pl .t-heading { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: var(--tracking-heading); }
 .pl .t-subheading,
-.pl .t-lead { font-size: 20px; line-height: 28px; font-weight: 400; letter-spacing: 0.1px; }
+.pl .t-lead { font-size: 20px; line-height: 28px; font-weight: 400; letter-spacing: var(--tracking-lead); }
 .pl .t-body,
-.pl .t-nav { font-size: 16px; line-height: 24px; font-weight: 450; letter-spacing: 0.24px; }
-.pl .t-small { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0.14px; }
-.pl .t-small-strong { font-size: 14px; line-height: 20px; font-weight: 550; letter-spacing: 0.14px; }
-.pl .t-caption { font-size: 12px; line-height: 16px; font-weight: 450; letter-spacing: 0.24px; }
+.pl .t-nav { font-size: 16px; line-height: 24px; font-weight: 450; letter-spacing: var(--tracking-body); }
+.pl .t-small { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: var(--tracking-small); }
+.pl .t-small-strong { font-size: 14px; line-height: 20px; font-weight: 550; letter-spacing: var(--tracking-small); }
+.pl .t-caption { font-size: 12px; line-height: 16px; font-weight: 450; letter-spacing: var(--tracking-caption); }
 .pl .t-logo { font-size: 18px; line-height: 24px; font-weight: 550; letter-spacing: 0; }
-.pl .t-num-xl { font-size: 44px; line-height: 48px; font-weight: 400; letter-spacing: -0.88px; font-variant-numeric: tabular-nums; }
-.pl .t-num-lg { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: -0.12px; font-variant-numeric: tabular-nums; }
+.pl .t-num-xl { font-size: 44px; line-height: 48px; font-weight: 400; letter-spacing: var(--tracking-display); font-variant-numeric: tabular-nums; }
+.pl .t-num-lg { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: var(--tracking-heading); font-variant-numeric: tabular-nums; }
 .pl .t-code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; letter-spacing: 0; }
 .pl .t-code-small { font-family: var(--font-mono); font-size: 12px; line-height: 16px; letter-spacing: 0; }
 
@@ -191,8 +194,8 @@ img {
  * load and after client navigation from /demo (route CSS stays loaded once fetched).
  */
 @media (max-width: 640px) {
-  .pl .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
-  .pl .t-title { font-size: 24px; line-height: 32px; letter-spacing: -0.12px; }
+  .pl .t-display { font-size: 32px; line-height: 40px; }
+  .pl .t-title { font-size: 24px; line-height: 32px; }
 }
 
 /* ---------- Live motion: rows slide in, changed numbers tick ---------- */

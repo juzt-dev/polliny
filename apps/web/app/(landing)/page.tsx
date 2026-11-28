@@ -4,33 +4,26 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import type { PublicLedger } from "@/lib/research/contract";
-import { buildPublicLedger } from "@/lib/research/ledger";
-import { Developers } from "./AgentPanel";
-import { LiveProvider, type LiveStatus } from "./DemoLive";
 import { Logo } from "@/components/ui";
+import { API_CALLS } from "./AgentPanel";
+import { LiveProvider, type LiveStatus } from "./DemoLive";
 import {
   ArrowRight,
-  ArrowUpRight,
   IlBudget,
-  IlHold,
+  IlCompletionChecks,
+  IlInterview,
   IlLink,
   IlLock,
-  IlNoKeys,
-  IlRealSales,
   IlRelease,
+  IlVerifierOnly,
 } from "./Illustrations";
-import { ChainAddresses, HeroPanel, Ledger, ProgramLink, VaultWell } from "./LiveBlocks";
+import { HeroSession } from "./HeroSessionPanel";
+import { ExampleVault, LiveTicker } from "./LiveBlocks";
 import { ClaudeLogo, ElevenLabsLogo, SolanaLogo, UsdcLogo } from "./Logos";
-import { type NavLink, NavMenu } from "./NavMenu";
+import { SectionHead, SiteFooter, SiteHeader, readLedger } from "./Site";
+import { type DemoStudy, readDemoStudy } from "@/lib/research/demo";
+import { JoinStudy } from "./JoinStudy";
 import "./landing.css";
-
-const NAV_LINKS: readonly NavLink[] = [
-  { href: "#sides", label: "Sponsors" },
-  { href: "#sides", label: "Participants" },
-  { href: "#how", label: "How it works" },
-  { href: "#developers", label: "Developers" },
-  { href: "#faq", label: "FAQ" },
-];
 
 export const metadata: Metadata = {
   title: "Polliny — on-chain customer research",
@@ -40,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<Landing ledger={null} status="loading" />}>
+    <Suspense fallback={<Landing ledger={null} status="loading" demo={null} />}>
       <LiveLanding />
     </Suspense>
   );
@@ -48,20 +41,11 @@ export default function HomePage() {
 
 async function LiveLanding() {
   await connection();
-  const { ledger, status } = await readLedger();
-  return <Landing ledger={ledger} status={status} />;
+  const [{ ledger, status }, demo] = await Promise.all([readLedger(), readDemoStudy()]);
+  return <Landing ledger={ledger} status={status} demo={demo} />;
 }
 
-/** The public research ledger; on failure the blocks say so and keep polling (no stand-in figures). */
-async function readLedger(): Promise<{ ledger: PublicLedger | null; status: LiveStatus }> {
-  try {
-    return { ledger: await buildPublicLedger(), status: "ok" };
-  } catch (err) {
-    console.error("[landing] could not load the research ledger", err);
-    return { ledger: null, status: "error" };
-  }
-}
-
+/** The hero's one-glance summary of the loop; section 02 tells each step in full. */
 const FLOW = [
   "Detect a behavioral signal",
   "Investigate the cohort",
@@ -92,8 +76,8 @@ const STEPS = [
   },
   {
     title: "Verify and interview",
-    body: "A participant signs with the wallet, qualifies from its own history and talks to an ElevenLabs voice agent.",
-    Figure: IlHold,
+    body: "A participant signs with the wallet, qualifies from its own history and talks to Polliny, the AI voice interviewer.",
+    Figure: IlInterview,
   },
   {
     title: "Reward and understand",
@@ -102,12 +86,35 @@ const STEPS = [
   },
 ];
 
+/** Three ways a crypto team asks its users; the first two are how it is usually done today. */
+const COMPARE_COLS = ["Forms and quests", "Discord DMs"] as const;
+
 const COMPARE = [
-  { label: "Who you talk to", old: "Panel members who say they use you", polliny: "Wallets whose history shows it" },
-  { label: "Time to first interview", old: "Weeks of recruiting and scheduling", polliny: "As soon as the study is funded" },
-  { label: "Proof the reward exists", old: "You trust the research agency", polliny: "USDC in a vault anyone can check" },
-  { label: "Interviews", old: "Booked calls with a moderator", polliny: "An AI voice interview, any time" },
-  { label: "Findings", old: "Notes someone summarised", polliny: "Themes with quotes checked against transcripts" },
+  {
+    label: "Who answers",
+    others: ["Anyone with the link", "Whoever is active in your server"],
+    polliny: "Wallets whose own history fits the study",
+  },
+  {
+    label: "Keeping farmers out",
+    others: ["A captcha and a wallet connect", "Moderators judging by hand"],
+    polliny: "Eligibility from real transactions, one reward per wallet",
+  },
+  {
+    label: "Depth of answers",
+    others: ["Multiple choice and short text", "Depends on who replies"],
+    polliny: "A voice interview that asks why and follows up",
+  },
+  {
+    label: "Paying people",
+    others: ["Points or a later airdrop", "Sent by hand, wallet by wallet"],
+    polliny: "USDC released from escrow when the interview completes",
+  },
+  {
+    label: "Findings",
+    others: ["A spreadsheet to read", "Threads to scroll back through"],
+    polliny: "Themes with quotes checked against transcripts",
+  },
 ];
 
 const WHYS = [
@@ -119,12 +126,12 @@ const WHYS = [
   {
     title: "Paid for completed interviews",
     body: "Rewards follow objective checks: the call ended normally, ran long enough, had enough answers. Never what was said.",
-    Figure: IlRealSales,
+    Figure: IlCompletionChecks,
   },
   {
     title: "Paid out by the program",
     body: "The verifier can only send a study’s fixed reward to the verified wallet, once. Claude and ElevenLabs never touch funds.",
-    Figure: IlNoKeys,
+    Figure: IlVerifierOnly,
   },
 ];
 
@@ -155,121 +162,50 @@ const FAQ = [
   },
 ];
 
-type FootItem = { label: string; href: string };
-
-const FOOT_COLS: { title: string; links: FootItem[] }[] = [
-  {
-    title: "Product",
-    links: [
-      { label: "Sponsor console", href: "/research" },
-      { label: "Live rewards", href: "#ledger" },
-      { label: "How it works", href: "#how" },
-      { label: "FAQ", href: "#faq" },
-    ],
-  },
-  {
-    title: "Developers",
-    links: [
-      { label: "Research API", href: "#developers" },
-    ],
-  },
-  {
-    title: "Network",
-    links: [
-      { label: "Devnet faucet", href: "https://faucet.solana.com" },
-      { label: "Test USDC", href: "https://faucet.circle.com" },
-      { label: "Solana Explorer", href: "https://explorer.solana.com/?cluster=devnet" },
-    ],
-  },
-];
-
-/** A footer link: app routes go through Link, other sites open in a new tab with an arrow. */
-function FootLink({ label, href }: FootItem) {
-  if (href.startsWith("/")) {
-    return (
-      <Link href={href} className="pl-foot__link t-small">
-        {label}
-      </Link>
-    );
-  }
-  if (href.startsWith("http")) {
-    return (
-      <a href={href} target="_blank" rel="noreferrer" className="pl-foot__link t-small">
-        {label}
-        <ArrowUpRight />
-      </a>
-    );
-  }
+function Mark({ yes }: { yes: boolean }) {
   return (
-    <a href={href} className="pl-foot__link t-small">
-      {label}
-    </a>
+    <span className={`pl-compare__chip pl-compare__chip--${yes ? "yes" : "no"}`}>
+      <svg viewBox="0 0 16 16" aria-hidden>
+        <path d={yes ? "M4 8.5l2.6 2.5L12 5.5" : "M5 5l6 6M11 5l-6 6"} />
+      </svg>
+    </span>
   );
 }
 
-function SectionHead({ id, n, name, children }: { id: string; n: string; name: string; children: React.ReactNode }) {
-  return (
-    <div className="pl-head">
-      <h2 id={id} className="t-title">
-        <span className="pl-head__n">{n}</span>
-        {name}
-      </h2>
-      <div className="pl-head__r">{children}</div>
-    </div>
-  );
-}
-
-function Landing({ ledger, status }: { ledger: PublicLedger | null; status: LiveStatus }) {
+function Landing({
+  ledger,
+  status,
+  demo,
+}: {
+  ledger: PublicLedger | null;
+  status: LiveStatus;
+  demo: DemoStudy | null;
+}) {
+  const joinLabel = demo ? "Try the demo study" : "Take part in a study";
   return (
     <LiveProvider initial={ledger} status={status}>
       <div className="pl">
-        <a href="#ledger" className="pl-announce">
-          <span className="pl-livedot" aria-hidden />
-          Live on Solana devnet. Watch rewards pay out
-          <ArrowRight />
-        </a>
-
-        <header className="pl-wrap pl-nav">
-          <Link href="/" className="pl-logo" aria-label="Polliny home">
-            <Logo />
-          </Link>
-          <nav className="pl-nav__links" aria-label="Site">
-            {NAV_LINKS.map((link) => (
-              <a key={link.label} href={link.href} className="t-nav">
-                {link.label}
-              </a>
-            ))}
-          </nav>
-          <div className="pl-nav__end">
-            <Link href="/research" className="t-nav">
-              Sponsor console
-            </Link>
-            <Link href="/research" className="pl-btn pl-btn--primary pl-btn--sm">
-              Start a study
-            </Link>
-            <NavMenu links={NAV_LINKS} />
-          </div>
-        </header>
+        <SiteHeader />
 
         <main id="top">
           <section className="pl-wrap pl-hero" aria-labelledby="hero-title">
             <h1 id="hero-title" className="t-display">
-              Don’t just track wallets.
+              Don’t just track wallets.{" "}
               <br />
               <span className="muted">Understand the people behind them.</span>
             </h1>
             <div className="pl-btns">
               <Link href="/research" className="pl-btn pl-btn--primary">
-                Start a study
+                Launch a study
               </Link>
-              <a href="#how" className="pl-btn pl-btn--secondary">
-                See how it works
+              <a href="#join" className="pl-btn pl-btn--secondary">
+                {joinLabel}
               </a>
             </div>
             <div className="pl-hero__grid">
               <div className="pl-shot pl-shot--hero">
                 <img src="/landing/1fb66be68e0cf057f6aac34eed052f08.jpg" alt="" />
-                <HeroPanel />
+                <HeroSession />
               </div>
               <div className="pl-hero__side">
                 <h2 className="t-heading">
@@ -285,15 +221,20 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
                       </li>
                     ))}
                   </ol>
+                  <a href="#how" className="pl-hero__how">
+                    See how it works <ArrowRight />
+                  </a>
                 </div>
               </div>
             </div>
           </section>
 
+          <JoinStudy demo={demo} />
+
           <section className="pl-wrap" aria-label="Built on">
             <div className="pl-logos">
               <p className="t-small muted">
-                Rewards settle in USDC on Solana.
+                Rewards settle in USDC on Solana.{" "}
                 <br />
                 Interviews by ElevenLabs, findings by Claude.
               </p>
@@ -316,7 +257,7 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
             <div className="pl-sec">
               <SectionHead id="sides-title" n="01" name="Sponsors and participants">
                 <p className="t-title">
-                  One escrow, two sides
+                  One escrow, two sides.{" "}
                   <br />
                   <span className="muted">Sponsors fund the questions. Participants are paid for answers.</span>
                 </p>
@@ -326,7 +267,7 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
                 </p>
               </SectionHead>
               <div className="pl-body pl-sides">
-                <article className="pl-card pl-side">
+                <article id="sponsors" className="pl-card pl-side">
                   <div className="pl-side__head">
                     <span className="t-small muted">For sponsors</span>
                     <h3 className="t-heading">Ask the wallets that went quiet why</h3>
@@ -334,12 +275,12 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
                       Bring a wallet cohort, get a study proposal, fund the rewards. Pay only for completed interviews.
                     </p>
                   </div>
-                  <VaultWell />
+                  <ExampleVault />
                   <Link href="/research" className="t-body pl-tlink">
                     Open the sponsor console <ArrowRight />
                   </Link>
                 </article>
-                <article className="pl-card pl-side">
+                <article id="participants" className="pl-card pl-side">
                   <div className="pl-side__head">
                     <span className="t-small muted">For participants</span>
                     <h3 className="t-heading">Earn USDC for a few minutes of honest feedback</h3>
@@ -361,37 +302,20 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
                       ))}
                     </ul>
                   </div>
-                  <a href="#faq" className="t-body pl-tlink">
-                    What participants share <ArrowRight />
+                  <a href="#join" className="t-body pl-tlink">
+                    {joinLabel} <ArrowRight />
                   </a>
                 </article>
               </div>
             </div>
           </section>
 
-          <section id="ledger" className="pl-wrap" aria-labelledby="ledger-title">
-            <div className="pl-sec">
-              <SectionHead id="ledger-title" n="02" name="Live rewards">
-                <p className="t-title">
-                  Watch rewards pay out
-                  <br />
-                  <span className="muted">straight from the chain</span>
-                </p>
-                <p className="t-lead pl-lead">
-                  The featured study’s reward vault, read from devnet every 5 seconds. Every paid reward links to its
-                  transaction on Solana Explorer.
-                </p>
-              </SectionHead>
-              <Ledger />
-            </div>
-          </section>
-
           <section id="how" aria-labelledby="how-title">
             <div className="pl-wrap">
               <div className="pl-sec" style={{ paddingBottom: 0 }}>
-                <SectionHead id="how-title" n="03" name="How it works">
+                <SectionHead id="how-title" n="02" name="How it works">
                   <p className="t-title">
-                    From a signal to a finding
+                    From a signal to a finding{" "}
                     <br />
                     <span className="muted">in one funded loop</span>
                   </p>
@@ -420,11 +344,15 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
 
           <section className="pl-wrap" aria-labelledby="diff-title">
             <div className="pl-sec" style={{ borderTop: 0 }}>
-              <SectionHead id="diff-title" n="04" name="Why it is different">
+              <SectionHead id="diff-title" n="03" name="Why it is different">
                 <p className="t-title">
-                  Customer research
+                  Asking your users{" "}
                   <br />
-                  <span className="muted">with proof on both sides</span>
+                  <span className="muted">without the farmers</span>
+                </p>
+                <p className="t-lead pl-lead">
+                  Most crypto teams ask through a form, a quest or a DM. Polliny asks the wallets that fit, in their own
+                  voice, and pays them from escrow.
                 </p>
               </SectionHead>
               <div className="pl-body pl-compare">
@@ -433,15 +361,18 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
                     <col className="pl-compare__col-label" />
                     <col />
                     <col />
+                    <col />
                   </colgroup>
                   <thead>
                     <tr>
                       <th scope="col" className="pl-compare__corner t-caption muted">
                         Compared on
                       </th>
-                      <th scope="col" className="pl-compare__old">
-                        <span className="t-small muted">Classic user research</span>
-                      </th>
+                      {COMPARE_COLS.map((c) => (
+                        <th key={c} scope="col">
+                          <span className="t-small muted">{c}</span>
+                        </th>
+                      ))}
                       <th scope="col" className="pl-compare__us">
                         <span className="pl-logo pl-logo--sm" role="img" aria-label="Polliny">
                           <Logo />
@@ -455,23 +386,17 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
                         <th scope="row" className="t-small">
                           {r.label}
                         </th>
-                        <td className="pl-compare__old t-body muted">
-                          <span className="pl-compare__cell">
-                            <span className="pl-compare__chip pl-compare__chip--no">
-                              <svg viewBox="0 0 16 16" aria-label="No">
-                                <path d="M5 5l6 6M11 5l-6 6" />
-                              </svg>
+                        {r.others.map((text, i) => (
+                          <td key={COMPARE_COLS[i]} className="t-body muted" data-col={COMPARE_COLS[i]}>
+                            <span className="pl-compare__cell">
+                              <Mark yes={false} />
+                              {text}
                             </span>
-                            {r.old}
-                          </span>
-                        </td>
-                        <td className="pl-compare__us t-body">
+                          </td>
+                        ))}
+                        <td className="pl-compare__us t-body" data-col="Polliny">
                           <span className="pl-compare__cell">
-                            <span className="pl-compare__chip pl-compare__chip--yes">
-                              <svg viewBox="0 0 16 16" aria-label="Yes">
-                                <path d="M4 8.5l2.6 2.5L12 5.5" />
-                              </svg>
-                            </span>
+                            <Mark yes />
                             {r.polliny}
                           </span>
                         </td>
@@ -483,13 +408,36 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
             </div>
           </section>
 
-          <Developers />
+          <section className="pl-wrap" aria-labelledby="api-title">
+            <div className="pl-card pl-api">
+              <div className="pl-api__text">
+                <span className="t-small muted">For developers</span>
+                <h2 id="api-title" className="t-heading">
+                  Built API-first for on-chain teams
+                </h2>
+                <p className="t-body muted">
+                  Five REST calls cover the loop, from a wallet cohort to a paid interview. Sign in with a wallet; no
+                  API key to request.
+                </p>
+              </div>
+              <ol className="pl-api__calls" aria-label="The five calls">
+                {API_CALLS.map((c) => (
+                  <li key={c.name} className="t-code-small">
+                    {c.name}
+                  </li>
+                ))}
+              </ol>
+              <Link href="/developers" className="pl-btn pl-btn--secondary pl-api__cta">
+                Read the API guide <ArrowRight />
+              </Link>
+            </div>
+          </section>
 
           <section className="pl-wrap" aria-labelledby="why-title">
             <div className="pl-sec">
-              <SectionHead id="why-title" n="06" name="Why on chain">
+              <SectionHead id="why-title" n="04" name="Why on chain">
                 <p className="t-title">
-                  The rewards are where
+                  The rewards are where{" "}
                   <br />
                   <span className="muted">everyone can see them</span>
                 </p>
@@ -515,11 +463,13 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
             </div>
           </section>
 
+          <LiveTicker />
+
           <section id="faq" className="pl-wrap" aria-labelledby="faq-title">
             <div className="pl-sec">
               <div className="pl-head">
                 <h2 id="faq-title" className="t-title">
-                  <span className="pl-head__n">07</span>Questions
+                  <span className="pl-head__n">05</span>Questions
                 </h2>
                 <div className="pl-faq">
                   {FAQ.map((f, i) => (
@@ -544,60 +494,23 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
           <section className="pl-wrap pl-close" aria-labelledby="close-title">
             <div className="pl-sec">
               <h2 id="close-title" className="t-display">
-                Ask the people behind the wallets
+                Ask the people behind the wallets.{" "}
                 <br />
                 <span className="muted">Turn an on-chain signal into a funded study in minutes.</span>
               </h2>
               <div className="pl-btns">
                 <Link href="/research" className="pl-btn pl-btn--primary">
-                  Start a study
+                  Launch a study
                 </Link>
-                <a href="#ledger" className="pl-btn pl-btn--secondary">
-                  See live rewards
+                <a href="#join" className="pl-btn pl-btn--secondary">
+                  {joinLabel}
                 </a>
               </div>
             </div>
           </section>
         </main>
 
-        <footer className="pl-wrap">
-          <div className="pl-foot">
-            <div className="pl-foot__brand">
-              <span className="pl-logo">
-                <Logo />
-              </span>
-              <p className="t-small muted">
-                Customer research for on-chain businesses: wallet signals, AI voice interviews, USDC rewards.
-              </p>
-              <Link href="/research" className="pl-btn pl-btn--secondary pl-btn--sm">
-                Start a study
-              </Link>
-            </div>
-            <div className="pl-foot__links">
-              {FOOT_COLS.map((col) => (
-                <nav key={col.title} className="pl-foot__col" aria-label={col.title}>
-                  <h3 className="t-caption muted">{col.title}</h3>
-                  <ul>
-                    {col.links.map((l) => (
-                      <li key={l.label}>
-                        <FootLink {...l} />
-                      </li>
-                    ))}
-                    {col.title === "Developers" && <ProgramLink />}
-                  </ul>
-                </nav>
-              ))}
-            </div>
-          </div>
-          <div className="pl-foot__base">
-            <p className="t-caption muted">© 2026 Polliny. Rewards pay for completed interviews, never for opinions.</p>
-            <ChainAddresses />
-            <p className="pl-foot__net t-caption">
-              <span className="pl-livedot" aria-hidden />
-              Solana devnet. Test USDC only, no real money moves.
-            </p>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
     </LiveProvider>
   );

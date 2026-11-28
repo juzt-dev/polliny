@@ -71,55 +71,86 @@ export function IlLock() {
   );
 }
 
-const TICKS: [number, number, number, number][] = [
-  [60, 25, 60, 22],
-  [77.5, 29.7, 79, 27.1],
-  [90.3, 42.5, 92.9, 41],
-  [95, 60, 98, 60],
-  [90.3, 77.5, 92.9, 79],
-  [77.5, 90.3, 79, 92.9],
-  [60, 95, 60, 98],
-  [42.5, 90.3, 41, 92.9],
-  [29.7, 77.5, 27.1, 79],
-  [25, 60, 22, 60],
-  [29.7, 42.5, 27.1, 41],
-  [42.5, 29.7, 41, 27.1],
+/** Polliny's voice inside the orb: [x, half height, delay in s]; negative delays start mid-swing. */
+const VOICE: [number, number, number][] = [
+  [78, 3, 0],
+  [81, 6, -0.3],
+  [84, 8.5, -0.6],
+  [87, 6, -0.15],
+  [90, 3, -0.45],
 ];
 
-/** 03: a timer ring around the interview, with a branch for wallets that do not qualify. */
-export function IlHold() {
+/** 03: a wallet signs, passes the eligibility gate and talks with Polliny's voice; others turn away. */
+export function IlInterview() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A timer ring around the interview, with a branch for wallets that do not qualify">
-      {TICKS.map(([x1, y1, x2, y2]) => (
-        <line key={`${x1}-${y1}`} className="g2" x1={x1} y1={y1} x2={x2} y2={y2} />
+    <svg
+      className="il"
+      viewBox="0 0 120 120"
+      role="img"
+      aria-label="A wallet passes the eligibility gate and talks with Polliny's voice; wallets that do not qualify turn away"
+    >
+      <line className="g2 flow" x1="21.2" y1="60" x2="39" y2="60" />
+      <line className="g2 flow" x1="53" y1="60" x2="70" y2="60" />
+      <path className="g3 dash" d="M46 67 C46 82 40 90 28.5 92" />
+      <circle className="n2" cx="26" cy="92" r="2.5" />
+      <polygon className="n1" points="16.0,54.0 21.2,57.0 21.2,63.0 16.0,66.0 10.8,63.0 10.8,57.0" />
+      <polygon className="n1" points="46,53 53,60 46,67 39,60" />
+      <path className="g1" d="M43.2 60.2 L45.2 62.2 L49 58.2" />
+      <circle className="g3 dash" cx="84" cy="60" r="24" />
+      <circle className="g2 pulse" cx="84" cy="60" r="19" />
+      <circle className="n1" cx="84" cy="60" r="14" />
+      {VOICE.map(([x, h, delay]) => (
+        <line
+          key={x}
+          className="sp wave"
+          x1={x}
+          y1={60 - h}
+          x2={x}
+          y2={60 + h}
+          style={{ animationDelay: `${delay}s` }}
+        />
       ))}
-      <circle className="g3" cx="60" cy="60" r="30" />
-      <circle className="sp sweep" cx="60" cy="60" r="30" pathLength={100} transform="rotate(-90 60 60)" />
-      <path className="g2 dash" d="M34 75 C20 88 22 104 40 106" />
-      <circle className="n2" cx="40" cy="106" r="2.5" />
-      <circle className="n1" cx="60" cy="30" r="2.5" />
-      <polygon className="n1" points="60.0,54.0 65.2,57.0 65.2,63.0 60.0,66.0 54.8,63.0 54.8,57.0" />
+      <circle className="fp moving" r="1.8">
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M22 60 H70" />
+      </circle>
     </svg>
   );
 }
 
-/** 04: one payout splits into a wide stream to the participant and a thin one to the platform. */
+/**
+ * 04: a completed interview releases the reward to the participant and a thin fee to the platform,
+ * and its transcript becomes a quoted finding.
+ */
 export function IlRelease() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="One payout splits into a wide stream to the participant and a thin one to the platform">
-      <path className="g1" d="M52.5 59 C70 59 70 36 90.5 36" />
-      <path className="g3" d="M52.5 61 C70 61 70 84 96 84" />
-      <line className="g1" x1="23.2" y1="60" x2="47.5" y2="60" />
-      <polygon className="n1" points="18.0,54.0 23.2,57.0 23.2,63.0 18.0,66.0 12.8,63.0 12.8,57.0" />
-      <circle className="n1" cx="50" cy="60" r="2.5" />
-      <polygon className="n1" points="100.0,25.0 109.5,30.5 109.5,41.5 100.0,47.0 90.5,41.5 90.5,30.5" />
-      <polygon className="fp" points="100,32 103.5,34 103.5,38 100,40 96.5,38 96.5,34" />
-      <circle className="n2" cx="98.5" cy="84" r="2.5" />
+    <svg
+      className="il"
+      viewBox="0 0 120 120"
+      role="img"
+      aria-label="A completed interview releases the reward to the participant and a thin fee to the platform, and its transcript becomes a quoted finding"
+    >
+      <path className="g1" d="M38.5 59 C58 59 60 32 79.8 32" />
+      <line className="g3" x1="38.5" y1="60" x2="95.5" y2="60" />
+      <path className="g2 dash" d="M38.5 61 C58 61 60 88 74 88" />
+      <line className="g1" x1="21.2" y1="60" x2="33.5" y2="60" />
+      <polygon className="n1" points="16.0,54.0 21.2,57.0 21.2,63.0 16.0,66.0 10.8,63.0 10.8,57.0" />
+      <circle className="n1" cx="36" cy="60" r="2.5" />
+      <polygon className="n1" points="88.0,22.5 96.2,27.3 96.2,36.8 88.0,41.5 79.8,36.8 79.8,27.3" />
+      <polygon className="fp" points="88,28.5 91.5,30.5 91.5,34.5 88,36.5 84.5,34.5 84.5,30.5" />
+      <circle className="n2" cx="98" cy="60" r="2.5" />
+      <rect className="n1" x="74" y="77" width="32" height="22" rx="3" />
+      <circle className="fp" cx="79.5" cy="83" r="1.3" />
+      <circle className="fp" cx="83.5" cy="83" r="1.3" />
+      <line className="g2" x1="79" y1="88.5" x2="101" y2="88.5" />
+      <line className="g2" x1="79" y1="93.5" x2="94" y2="93.5" />
       <circle className="fp moving" r="1.8">
-        <animateMotion dur="2.4s" repeatCount="indefinite" path="M52.5 59 C70 59 70 36 90.5 36" />
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M38.5 59 C58 59 60 32 79.8 32" />
       </circle>
       <circle className="f3 moving" r="1.2">
-        <animateMotion dur="2.4s" repeatCount="indefinite" path="M52.5 61 C70 61 70 84 96 84" />
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M38.5 60 H95.5" />
+      </circle>
+      <circle className="f1 moving" r="1.4">
+        <animateMotion dur="3s" repeatCount="indefinite" path="M38.5 61 C58 61 60 88 74 88" />
       </circle>
     </svg>
   );
@@ -152,74 +183,73 @@ export function IlBudget() {
   );
 }
 
-/** Honeycomb cells for "Paid for completed interviews": [cx, cy, kind]. */
-const COMB: [number, number, "g2" | "f1" | "fp" | "gone"][] = [
-  [28.8, 39.7, "g2"], [44.4, 39.7, "f1"], [60.0, 39.7, "g2"], [75.6, 39.7, "g2"], [91.2, 39.7, "g2"],
-  [36.6, 53.25, "g2"], [52.2, 53.25, "g2"], [67.8, 53.25, "f1"], [83.4, 53.25, "fp"],
-  [28.8, 66.75, "f1"], [44.4, 66.75, "g2"], [60.0, 66.75, "gone"], [75.6, 66.75, "f1"], [91.2, 66.75, "g2"],
-  [36.6, 80.25, "g2"], [52.2, 80.25, "f1"], [67.8, 80.25, "g2"], [83.4, 80.25, "g2"],
-];
+/** The three objective checks a call passes on its way to the reward: x of each gate. */
+const GATES = [40, 58, 76];
 
-function hexPoints(cx: number, cy: number): string {
-  const r = 7.8;
-  const dx = 6.75;
-  const dy = r / 2;
-  return [
-    [cx, cy - r],
-    [cx + dx, cy - dy],
-    [cx + dx, cy + dy],
-    [cx, cy + r],
-    [cx - dx, cy + dy],
-    [cx - dx, cy - dy],
-  ]
-    .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
-    .join(" ");
-}
-
-/** Why 2: a honeycomb of interviews; most complete, one empty cell is never paid. */
-export function IlRealSales() {
+/**
+ * Why 2: the interview passes three objective checks (ended normally, long enough, enough answers)
+ * on its way to the reward; what was said sits apart and is stopped short of the payout line.
+ */
+export function IlCompletionChecks() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="A honeycomb of interviews: most complete, one empty cell is never paid">
-      {COMB.map(([cx, cy, kind]) => (
-        <polygon
-          key={`${cx}-${cy}`}
-          className={kind === "gone" ? "g3 dash" : kind === "fp" ? "fp pulse" : kind}
-          points={hexPoints(cx, cy)}
-        />
+    <svg
+      className="il"
+      viewBox="0 0 120 120"
+      role="img"
+      aria-label="An interview passes three objective checks on its way to the reward; what was said sits apart and never reaches the payout"
+    >
+      <line className="g2 flow" x1="24" y1="44" x2="94.6" y2="44" />
+      <circle className="n1" cx="16" cy="44" r="8" />
+      <line className="sp" x1="13" y1="42" x2="13" y2="46" />
+      <line className="sp" x1="16" y1="40" x2="16" y2="48" />
+      <line className="sp" x1="19" y1="42" x2="19" y2="46" />
+      {GATES.map((x) => (
+        <g key={x}>
+          <circle className="n1" cx={x} cy="44" r="5.5" />
+          <path className="g1" d={`M${x - 2.6} 44.2 L${x - 0.8} 46 L${x + 2.8} 42.2`} />
+        </g>
       ))}
-      <path className="g3 dash" d="M60 74.5 C60 92 44 100 26 100" />
-      <circle className="n2" cx="24" cy="100" r="2.5" />
+      <polygon className="n1" points="100.0,37.8 105.4,40.9 105.4,47.1 100.0,50.2 94.6,47.1 94.6,40.9" />
+      <polygon className="fp pulse" points="100.0,41.0 102.6,42.5 102.6,45.5 100.0,47.0 97.4,45.5 97.4,42.5" />
+      <line className="g3 dash" x1="58" y1="72" x2="58" y2="59" />
+      <line className="g2" x1="52" y1="58" x2="64" y2="58" />
+      <rect className="g2 dash" x="42" y="72" width="32" height="16" rx="4" />
+      <path className="g2 dash" d="M50 88 L47 93 L55 88" />
+      <line className="g3" x1="47" y1="78" x2="69" y2="78" />
+      <line className="g3" x1="47" y1="83" x2="62" y2="83" />
+      <circle className="fp moving" r="1.8">
+        <animateMotion dur="2.6s" repeatCount="indefinite" path="M24 44 H94" />
+      </circle>
     </svg>
   );
 }
 
-const RING: [number, number, string][] = [
-  [91.1, 32.9, "M91.1 32.9 L85.5 38.5"],
-  [104, 64, "M104 64 L96 64"],
-  [60, 108, "M60 108 L60 100"],
-  [28.9, 95.1, "M28.9 95.1 L34.5 89.5"],
-  [16, 64, "M16 64 L24 64"],
-  [28.9, 32.9, "M28.9 32.9 L34.5 38.5"],
-];
-
-/** Why 3: an open ring; any outside node can trigger the payout, which leaves through the opening. */
-export function IlNoKeys() {
+/**
+ * Why 3: one verifier key lets the vault send one fixed reward to one wallet;
+ * the AI services sit outside a boundary and never reach the funds.
+ */
+export function IlVerifierOnly() {
   return (
-    <svg className="il" viewBox="0 0 120 120" role="img" aria-label="An open ring: any of the outside nodes can trigger the payout, which leaves through the opening">
-      <path className="g1" d="M72.7 36.8 A30 30 0 1 1 47.3 36.8" />
-      {RING.map(([, , d]) => (
-        <path key={d} className="g3 dash" d={d} />
-      ))}
-      <line className="g1 flow" x1="91.1" y1="95.1" x2="64.2" y2="68.2" />
-      <line className="g2 dash" x1="60" y1="58" x2="60" y2="15" />
-      {RING.map(([x, y]) => (
-        <circle key={`n-${x}-${y}`} className="n2" cx={x} cy={y} r="2.2" />
-      ))}
-      <circle className="n1" cx="91.1" cy="95.1" r="2.5" />
-      <circle className="n1" cx="60" cy="12" r="3" />
-      <polygon className="fp" points="60.0,58.0 65.2,61.0 65.2,67.0 60.0,70.0 54.8,67.0 54.8,61.0" />
+    <svg
+      className="il"
+      viewBox="0 0 120 120"
+      role="img"
+      aria-label="One verifier key lets the vault send one fixed reward to one wallet; Claude and ElevenLabs sit outside a boundary and never touch funds"
+    >
+      <line className="g2 dash" x1="34" y1="22" x2="34" y2="98" />
+      <line className="g2" x1="20.5" y1="40" x2="28" y2="40" />
+      <line className="g2" x1="20.5" y1="80" x2="28" y2="80" />
+      <circle className="n2" cx="18" cy="40" r="2.5" />
+      <circle className="n2" cx="18" cy="80" r="2.5" />
+      <line className="sp" x1="60" y1="20" x2="60" y2="42" />
+      <circle className="n1" cx="60" cy="16" r="4" />
+      <circle className="fp" cx="60" cy="16" r="1.5" />
+      <polygon className="g1" points="60.0,42.0 75.6,51.0 75.6,69.0 60.0,78.0 44.4,69.0 44.4,51.0" />
+      <polygon className="fp pulse" points="60.0,54.0 65.2,57.0 65.2,63.0 60.0,66.0 54.8,63.0 54.8,57.0" />
+      <line className="g1 flow" x1="75.6" y1="60" x2="92.8" y2="60" />
+      <polygon className="n1" points="98.0,54.0 103.2,57.0 103.2,63.0 98.0,66.0 92.8,63.0 92.8,57.0" />
       <circle className="fp moving" r="1.8">
-        <animateMotion dur="2.4s" repeatCount="indefinite" path="M60 58 V15" />
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M66 60 H92" />
       </circle>
     </svg>
   );

@@ -45,27 +45,31 @@ function highlightJson(text: string): ReactNode[] {
   return out;
 }
 
-const TOOLS = [
+/** The five main calls of the research loop, in order; also listed on the home page banner. */
+export const API_CALLS = [
   { name: "analyze", desc: "Scan a wallet cohort’s mainnet history into a sourced snapshot." },
   { name: "campaigns/generate", desc: "Claude drafts the study from the snapshot." },
   { name: "publish", desc: "Goes live only when the vault covers every slot." },
   { name: "interviews", desc: "Reserves a slot and opens the voice interview." },
   { name: "rewards/claim", desc: "Locks and releases the exact reward on devnet." },
-];
+] as const;
 
-/** Section 05: the research API, the devnet setup it needs, and the five main calls. */
+/** The /developers page body: the research API, the devnet setup it needs, and the five main calls. */
 export function Developers() {
   const example = analyzeExample();
   return (
     <section id="developers" className="pl-wrap" aria-labelledby="dev-title">
       <div className="pl-sec">
         <div className="pl-head">
-          <h2 id="dev-title" className="t-title">
-            <span className="pl-head__n">05</span>Developers
-          </h2>
+          <div className="pl-devpage__title">
+            <span className="t-small muted">Developers</span>
+            <h1 id="dev-title" className="t-display">
+              Research API
+            </h1>
+          </div>
           <div className="pl-head__r">
             <p className="t-title">
-              Five calls
+              Five calls.{" "}
               <br />
               <span className="muted">One research loop</span>
             </p>
@@ -111,7 +115,7 @@ export function Developers() {
           </div>
         </div>
         <dl className="pl-tools" aria-label="The five main calls">
-          {TOOLS.map((t) => (
+          {API_CALLS.map((t) => (
             <div key={t.name}>
               <dt className="t-code-small pollen-text">{t.name}</dt>
               <dd className="t-small muted">{t.desc}</dd>

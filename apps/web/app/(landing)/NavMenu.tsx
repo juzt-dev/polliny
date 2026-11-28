@@ -45,7 +45,7 @@ export function NavMenu({ links }: { links: readonly NavLink[] }) {
           </a>
         ))}
         <Link href="/research" className="t-nav pl-menu__extra" onClick={close}>
-          Sponsor console
+          Launch a study
         </Link>
       </nav>
     </details>

@@ -21,8 +21,8 @@ adding a page. You should not need to read `landing.css`.
 `components/` uses a `pl-*` or `t-*` class that none of them defines.
 
 Fonts (`app/layout.tsx`): PP Neue Montreal as `--font-neue` (local files in `app/fonts/`), JetBrains
-Mono as `--font-jetbrains`. Weights in use: 400, 450 (body), 500 (`pl-wordmark`), 550 (medium),
-600 (`pl-partner--elevenlabs`).
+Mono as `--font-jetbrains`. Weights in use: 400, 450 (body), 500 (`pl-wordmark`), 550 (medium).
+The partner marks in the logo strip, `pl-partner--elevenlabs` included, are SVGs sized by height.
 
 **Route CSS persists across client navigation.** Once a route's CSS file has loaded (for example
 `landing.css` after a visit to `/`), Next keeps it on the page when you navigate to another
@@ -82,25 +82,30 @@ plain px in the CSS. Keyframes live in `base.css`, plus `rs-pulse` (for `rs-orb-
 
 | Class | Size / line | Weight | Letter-spacing | Use |
 |-------|-------------|--------|----------------|-----|
-| `t-display` | 40 / 48 | 400 | -0.4px | Display title (landing hero and closing). |
-| `t-title` | 30 / 40 | 400 | -0.3px | Section and page titles (`SectionHead`, research page `<h1>`). |
-| `t-heading` | 24 / 32 | 400 | -0.12px | Block headings, counters. |
-| `t-subheading`, `t-lead` | 20 / 28 | 400 | 0.1px | Lead paragraphs. |
-| `t-body`, `t-nav` | 16 / 24 | 450 | 0.24px | Body copy, nav links. |
-| `t-small` | 14 / 20 | 400 | 0.14px | Secondary copy, rows. |
-| `t-small-strong` | 14 / 20 | 550 | 0.14px | Emphasised small text. |
-| `t-caption` | 12 / 16 | 450 | 0.24px | Labels, tags, footnotes. |
+| `t-display` | 40 / 48 | 400 | `--tracking-display` (-0.02em) | Display title (landing hero and closing). |
+| `t-title` | 30 / 40 | 400 | `--tracking-title` (-0.015em) | Section and page titles (`SectionHead`, research page `<h1>`). |
+| `t-heading` | 24 / 32 | 400 | `--tracking-heading` (-0.01em) | Block headings, counters. |
+| `t-subheading`, `t-lead` | 20 / 28 | 400 | `--tracking-lead` (-0.005em) | Lead paragraphs. |
+| `t-body`, `t-nav` | 16 / 24 | 450 | `--tracking-body` (0) | Body copy, nav links. |
+| `t-small` | 14 / 20 | 400 | `--tracking-small` (0.005em) | Secondary copy, rows. |
+| `t-small-strong` | 14 / 20 | 550 | `--tracking-small` (0.005em) | Emphasised small text. |
+| `t-caption` | 12 / 16 | 450 | `--tracking-caption` (0.02em) | Labels, tags, footnotes. |
 | `t-logo` | 18 / 24 | 550 | 0 | Wordmark text size. No markup uses it. |
-| `t-num-xl` | 44 / 48 | 400 | -0.88px | Big figures (tabular). No markup uses it. |
-| `t-num-lg` | 24 / 32 | 400 | -0.12px | Stat values (tabular). |
+| `t-num-xl` | 44 / 48 | 400 | `--tracking-display` (-0.02em) | Big figures (tabular). No markup uses it. |
+| `t-num-lg` | 24 / 32 | 400 | `--tracking-heading` (-0.01em) | Stat values (tabular). |
+
+Tracking is optical and in em (tokens in `tokens.css`), so it scales with the size: large text
+tightens, body text keeps the font's own spacing, small text opens slightly. `.pl` turns on the
+font's kerning table (`font-kerning: normal`, `text-rendering: optimizeLegibility`). Components
+with their own 14px or 12px text use `--tracking-small` / `--tracking-caption`, never raw px.
 | `t-code` | 13 / 20 mono | 450 (inherited) | 0 | Code. |
 | `t-code-small` | 12 / 16 mono | 450 (inherited) | 0 | Short wallet addresses, ids, API call names. |
 
 Utilities (also `.pl`-scoped): `muted` (ink-muted), `pollen-text`, `num` (tabular, no wrap),
 `mono` (mono font, inherit size). The whole page has tabular figures on `body`.
 
-At max-width 640px `base.css` steps `t-display` down to 32 / 40 (-0.32px) and `t-title` to
-24 / 32 (-0.12px) on every page, and `--section-space` drops to 64px, so `pl-sec` pads 64px.
+At max-width 640px `base.css` steps `t-display` down to 32 / 40 and `t-title` to 24 / 32 (tracking
+follows in em) on every page, and `--section-space` drops to 64px, so `pl-sec` pads 64px.
 
 ## Reward tone rule
 
@@ -312,7 +317,7 @@ not a class here.
 
 ### Footer base row
 
-`pl-foot__base`: top-ruled row, wraps, stacks at 640px. `pl-foot__chain`: chain address group.
+`pl-foot__base`: top-ruled row, wraps, stacks at 640px.
 `pl-foot__net`: network note with a live dot.
 
 ```html

@@ -19,7 +19,7 @@
 
 .pl-hero {
   padding-top: 64px;
-  padding-bottom: 96px;
+  padding-bottom: 64px;
 }
 
 .pl-hero .pl-btns {
@@ -46,10 +46,139 @@
   gap: 16px;
 }
 
-.pl-hero__flow ol {
+.pl .pl-hero__flow ol {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* "See how it works" under the loop: a pollen text link with an arrow, sized to its label. */
+.pl .pl-hero__how {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--pollen-text);
+}
+
+.pl-hero__how > svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.15s ease;
+}
+
+.pl .pl-hero__how:hover > svg {
+  transform: translateX(2px);
+}
+
+/* ---------- Wallet check (participants), right under the hero ---------- */
+
+.pl-check {
+  padding-bottom: 96px;
+}
+
+/*
+ * Question on the left, the address field on the right (stacked below 1200px),
+ * three short promises in one line along the bottom.
+ */
+.pl .pl-check__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 64px;
+  padding: 40px;
+}
+
+.pl-check__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 480px;
+}
+
+.pl-check__tool {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* The demo study, when DEMO_STUDY_ID names a live one: a raised well with its real rules and one button. */
+.pl-join__demo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px 24px;
+  border-radius: 10px;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+}
+
+.pl-join__demo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.pl .pl-join__go {
+  align-self: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.pl-join__invite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pl .pl-check__trust {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-check__trust > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-check__trust svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--pollen);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pl-check__row {
+  display: flex;
+  gap: 8px;
+}
+
+.pl .pl-check__row > .pl-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pl .pl-check__row > .pl-btn {
+  flex: none;
+}
+
+
+.pl .pl-check__error {
+  color: var(--negative);
 }
 
 /* ---------- Logo strip under the hero ---------- */
@@ -90,7 +219,7 @@
 .pl-partner--solana { height: 20px; }
 .pl-partner--usdc { height: 30px; }
 .pl-partner--claude { height: 26px; }
-.pl-partner--elevenlabs { font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -0.4px; }
+.pl-partner--elevenlabs { height: 18px; }
 .pl-partner .cut { fill: var(--canvas); }
 
 /* ---------- Product shots and the floating panel ---------- */
@@ -116,12 +245,6 @@
 
 .pl-shot--hero {
   padding: 48px 56px;
-}
-
-/* Decorative photo: soft shadow and ripples with a pollen glow, kept in colour unlike the hero. */
-.pl-shot--ledger {
-  padding: 80px 96px;
-  background: var(--shot-ground) url("/landing/214e39a9fecb32906db20fcb3b4102d0.jpg") center / cover no-repeat;
 }
 
 .pl-panel {
@@ -150,159 +273,672 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 550;
+  white-space: nowrap;
 }
 
-.pl-panel__cols {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.pl-panel__col {
-  flex: 1 1 240px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.pl-panel__col + .pl-panel__col {
-  border-left: 1px solid var(--hairline);
-  flex: 1.3 1 280px;
-}
-
-.pl-panel__msg {
-  padding: 32px 24px;
-  color: var(--ink-muted);
-}
-
-.pl-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.pl-stat__label {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 450;
-  letter-spacing: 0.24px;
-  color: var(--ink-muted);
-}
-
-.pl-pair {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.pl-pair > .pl-stat:last-child {
-  text-align: right;
-}
-
-.pl-split {
-  display: flex;
-}
-
-.pl-split > .pl-stat:first-child {
-  flex: 1;
-  padding-right: 16px;
-  border-right: 1px solid var(--hairline);
-}
-
-.pl-split > .pl-stat:last-child {
-  flex: 1.6;
-  padding-left: 16px;
-}
-
-.pl-minirows {
-  display: flex;
-  flex-direction: column;
+/*
+ * Hero "Example session": a voice call with Polliny, from wallet check to payout.
+ * The panel's data-mode (verify | speak | listen | ended | settle | paid) drives every animation.
+ */
+/* Scoped so the padding beats the `.pl ol` list reset. */
+.pl .pl-hs__steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+  padding: 14px 16px 0;
 }
 
-.pl-minirow {
+.pl-hs__steps > li {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: 0.14px;
-}
-
-.pl-minirow > :nth-child(2) {
-  flex-grow: 1;
-  text-align: right;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
   color: var(--ink-muted);
+  transition: color 0.3s;
 }
 
-.pl-minirow > :last-child {
-  min-width: 48px;
-  text-align: right;
+.pl-hs__steps > li[data-state="current"] {
+  color: var(--ink);
 }
 
-.pl-next {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 12px;
-  border-top: 1px solid var(--hairline);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 550;
-  letter-spacing: 0.14px;
+.pl-hs__track {
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--secondary-fill);
+  overflow: hidden;
 }
 
-.pl-chart {
+.pl-hs__fill {
   display: block;
-  width: 100%;
-  height: auto;
+  height: 100%;
+  background: var(--pollen);
+  transform-origin: left;
+  transition: transform 0.12s linear;
 }
 
-.pl-chart .grid {
-  stroke: var(--hairline);
-  stroke-width: 1;
+.pl-hs__steps > li[data-state="done"] .pl-hs__fill {
+  background: var(--ink-muted);
 }
 
-.pl-chart .area {
-  fill: url(#pl-fade);
-}
-
-.pl-chart .released {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.6;
-}
-
-.pl-chart .locked {
-  fill: none;
-  stroke: var(--pollen);
-  stroke-width: 1.4;
-  stroke-dasharray: 3 4;
-}
-
-.pl-legend {
+/* Fixed to the tallest scene (Interview: two turns) so the panel never jumps. */
+.pl-hs__stage {
+  position: relative;
   display: flex;
-  gap: 16px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--ink-muted);
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-height: 460px;
+  padding: 64px 20px 20px;
 }
 
-.pl-legend span {
+/* A pollen spotlight behind the orb; brightest while Polliny talks and when the reward lands. */
+.pl-hs__stage::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(100%, 480px);
+  height: 240px;
+  translate: -50% 0;
+  /* Eased stops instead of a straight fade, so the light has no visible edge or banding. */
+  background: radial-gradient(
+    closest-side,
+    var(--pollen-soft) 0%,
+    color-mix(in srgb, var(--pollen-soft) 82%, transparent) 18%,
+    color-mix(in srgb, var(--pollen-soft) 55%, transparent) 38%,
+    color-mix(in srgb, var(--pollen-soft) 28%, transparent) 60%,
+    color-mix(in srgb, var(--pollen-soft) 9%, transparent) 80%,
+    transparent 100%
+  );
+  filter: blur(20px);
+  opacity: 0.35;
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+
+.pl-hs[data-mode="speak"] .pl-hs__stage::before,
+.pl-hs[data-mode="paid"] .pl-hs__stage::before {
+  opacity: 1;
+}
+
+.pl-hs[data-mode="ended"] .pl-hs__stage::before {
+  opacity: 0;
+}
+
+/* ---- The orb: Polliny's face in the call ---- */
+.pl-hs__orb {
+  position: relative;
+  flex: none;
+  width: 112px;
+  height: 112px;
+  /* Room for the glow and ripples, so they never reach the step tabs or the status pill. */
+  margin-bottom: 26px;
+  scale: 1;
+  transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.6s, opacity 0.6s;
+}
+
+.pl-hs__core {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--pollen);
+}
+
+/* Two layers turning against each other, so the surface looks alive rather than spun. */
+.pl-hs__core::before,
+.pl-hs__core::after {
+  content: "";
+  position: absolute;
+  inset: -25%;
+}
+
+.pl-hs__core::before {
+  background:
+    radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--pollen) 55%, var(--ink)) 0, transparent 42%),
+    radial-gradient(circle at 72% 62%, color-mix(in srgb, var(--pollen) 40%, var(--canvas)) 0, transparent 48%),
+    radial-gradient(circle at 38% 80%, var(--pollen) 0, transparent 50%),
+    var(--pollen);
+  filter: blur(8px);
+  animation: pl-hs-spin 9s linear infinite;
+}
+
+.pl-hs__core::after {
+  background:
+    radial-gradient(circle at 66% 28%, color-mix(in srgb, var(--ink) 60%, transparent) 0, transparent 34%),
+    radial-gradient(circle at 24% 66%, color-mix(in srgb, var(--canvas) 60%, transparent) 0, transparent 42%);
+  filter: blur(10px);
+  mix-blend-mode: soft-light;
+  animation: pl-hs-spin 6s linear infinite reverse;
+}
+
+/* A fixed highlight and shade on top, so the orb reads as a sphere. */
+.pl-hs__orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--ink) 45%, transparent) 0, transparent 36%);
+  box-shadow: inset 0 -14px 28px color-mix(in srgb, var(--canvas) 55%, transparent);
+}
+
+.pl-hs__glow {
+  position: absolute;
+  inset: -45%;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--pollen) 70%, transparent) 0%,
+    color-mix(in srgb, var(--pollen) 50%, transparent) 30%,
+    color-mix(in srgb, var(--pollen) 24%, transparent) 55%,
+    color-mix(in srgb, var(--pollen) 8%, transparent) 78%,
+    transparent 100%
+  );
+  filter: blur(24px);
+  opacity: 0.25;
+  transition: opacity 0.6s;
+}
+
+.pl-hs__ring {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--pollen);
+  border-radius: var(--radius-pill);
+  opacity: 0;
+}
+
+.pl-hs__spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: var(--radius-pill);
+  background: var(--pollen);
+  opacity: 0;
+  animation: pl-hs-spark 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Verify: the orb waits, grey, while a ring scans round it. */
+.pl-hs[data-mode="verify"] .pl-hs__orb {
+  scale: 0.82;
+  filter: grayscale(0.85) brightness(0.75);
+}
+
+.pl-hs[data-mode="verify"] .pl-hs__ring:first-of-type,
+.pl-hs[data-mode="settle"] .pl-hs__ring:first-of-type {
+  inset: -10px;
+  opacity: 1;
+  border-color: transparent;
+  border-top-color: var(--pollen);
+  animation: pl-hs-spin 1s linear infinite;
+}
+
+/* Polliny speaks: the orb swells with the voice and sends out ripples. */
+.pl-hs[data-mode="speak"] .pl-hs__orb {
+  animation: pl-hs-talk 0.42s ease-in-out infinite alternate;
+}
+
+.pl-hs[data-mode="speak"] .pl-hs__glow,
+.pl-hs[data-mode="paid"] .pl-hs__glow {
+  opacity: 0.6;
+}
+
+.pl-hs[data-mode="speak"] .pl-hs__ring,
+.pl-hs[data-mode="paid"] .pl-hs__ring {
+  animation: pl-hs-ripple 1.6s ease-out infinite;
+}
+
+.pl-hs[data-mode="speak"] .pl-hs__ring + .pl-hs__ring,
+.pl-hs[data-mode="paid"] .pl-hs__ring + .pl-hs__ring {
+  animation-delay: -0.8s;
+}
+
+/* The participant answers: Polliny listens, smaller and calm; the dock mic picks up the voice. */
+.pl-hs[data-mode="listen"] .pl-hs__orb {
+  scale: 0.9;
+}
+
+/* Call over: the orb dims while the transcript is checked. */
+.pl-hs[data-mode="ended"] .pl-hs__orb {
+  scale: 0.72;
+  opacity: 0.5;
+  filter: grayscale(0.9);
+}
+
+.pl-hs[data-mode="ended"] .pl-hs__glow {
+  opacity: 0;
+}
+
+.pl-hs[data-mode="settle"] .pl-hs__orb {
+  scale: 0.86;
+}
+
+/* Paid: the orb bursts once and throws pollen sparks. */
+.pl-hs[data-mode="paid"] .pl-hs__orb {
+  animation: pl-hs-burst 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pl .pl-hs__status {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--secondary-fill);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.pl-hs__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-muted);
+}
+
+.pl-hs[data-mode="speak"] .pl-hs__dot,
+.pl-hs[data-mode="listen"] .pl-hs__dot {
+  background: var(--pollen);
+  animation: pl-hs-blink 1.2s ease-in-out infinite;
+}
+
+.pl-hs[data-mode="paid"] .pl-hs__dot {
+  background: var(--pollen);
+}
+
+/* ---- Scenes under the orb ---- */
+.pl-hs__content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  animation: pl-hs-enter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pl-hs__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-self: center;
+}
+
+.pl-hs__checks > li,
+.pl-hs__chips > li {
   display: flex;
   align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
+  transition: color 0.3s, background-color 0.3s;
+}
+
+.pl-hs__checks > li[data-on],
+.pl-hs__chips > li[data-on] {
+  color: var(--ink);
+}
+
+.pl-hs__checks > li.pollen-text {
+  color: var(--pollen-text);
+}
+
+.pl-hs__tick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  transition: background-color 0.3s, border-color 0.3s;
+}
+
+.pl-hs__tick > svg {
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.3s, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-on] > .pl-hs__tick,
+.pl-hs__matched > .pl-hs__tick {
+  background: var(--secondary-fill);
+  border-color: transparent;
+}
+
+[data-on] > .pl-hs__tick > svg,
+.pl-hs__matched > .pl-hs__tick > svg {
+  opacity: 1;
+  transform: none;
+}
+
+.pl-hs__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
 }
 
-.pl-legend i {
-  width: 12px;
-  height: 0;
-  border-top: 2px solid var(--ink);
+.pl-hs__chips > li {
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
 }
 
-.pl-legend i.dashed {
-  border-top: 2px dashed var(--pollen);
+.pl-hs__chips > li[data-on] {
+  background: var(--secondary-fill);
+  border-color: transparent;
+}
+
+.pl-hs__chips .pl-hs__tick,
+.pl-hs__matched > .pl-hs__tick {
+  width: 14px;
+  height: 14px;
+}
+
+.pl-hs__captions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.pl .pl-hs__turn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 400px;
+  animation: pl-hs-enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pl .pl-hs__turn[data-past] {
+  color: var(--ink-muted);
+  opacity: 0.6;
+}
+
+.pl-hs__speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+}
+
+.pl-hs__speaker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-muted);
+}
+
+.pl-hs__speaker[data-who="agent"]::before {
+  background: var(--pollen);
+}
+
+.pl-hs__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--pollen);
+  animation: pl-hs-blink 0.8s steps(1) infinite;
+}
+
+/* Words not spoken yet keep their room, so the caption never reflows as it types. */
+.pl-hs__ghost {
+  opacity: 0;
+}
+
+/* With sound, the whole line shows and the spoken words light up as the voice reaches them. */
+.pl-hs[data-voice] .pl-hs__ghost {
+  opacity: 0.3;
+}
+
+.pl .pl-hs__listen {
+  flex: none;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pl .pl-hs__listen[aria-pressed="true"] {
+  border-color: var(--pollen);
+  color: var(--ink);
+}
+
+.pl-hs__finding {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  animation: pl-hs-enter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pl-hs__finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--ink-muted);
+}
+
+.pl-hs__matched {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.pl .pl-hs__amount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.35;
+  transition: opacity 0.4s;
+}
+
+.pl .pl-hs__amount[data-on] {
+  opacity: 1;
+  animation: pl-hs-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pl .pl-hs__note {
+  text-align: center;
+}
+
+/* ---- Dock: who is on the call, the participant's mic, the reward ---- */
+.pl-hs__dock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--hairline);
+  background: var(--fill-subtle);
+}
+
+.pl-hs__agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.pl-hs__agent-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.pl-hs__avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background:
+    radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--pollen) 50%, var(--ink)) 0, transparent 45%),
+    radial-gradient(circle at 70% 75%, color-mix(in srgb, var(--pollen) 40%, var(--canvas)) 0, transparent 55%),
+    var(--pollen);
+  transition: box-shadow 0.3s;
+}
+
+.pl-hs[data-mode="speak"] .pl-hs__avatar {
+  box-shadow: 0 0 0 3px var(--pollen-soft);
+}
+
+.pl-hs__mic {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+  color: var(--ink-muted);
+}
+
+.pl-hs__mic > svg {
+  margin-right: 4px;
+}
+
+.pl-hs__mic > i {
+  width: 2px;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  transform: scaleY(0.2);
+  transition: transform 0.3s;
+}
+
+.pl-hs[data-mode="listen"] .pl-hs__mic {
+  color: var(--ink);
+}
+
+.pl-hs[data-mode="listen"] .pl-hs__mic > i {
+  animation: pl-hs-wave 0.7s ease-in-out infinite;
+}
+
+.pl-hs__reward {
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  transition: color 0.4s, border-color 0.4s;
+}
+
+.pl-hs__reward[data-paid] {
+  border-color: var(--pollen);
+  color: var(--ink);
+}
+
+@keyframes pl-hs-spin {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes pl-hs-talk {
+  from { transform: scale(0.97); }
+  to { transform: scale(1.07); }
+}
+
+@keyframes pl-hs-ripple {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(1.55); opacity: 0; }
+}
+
+@keyframes pl-hs-burst {
+  0% { transform: scale(0.86); }
+  40% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pl-hs-spark {
+  0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(-96px) scale(0.3); opacity: 0; }
+}
+
+@keyframes pl-hs-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pl-hs-pop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pl-hs-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+.pl-hs__bar-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* On narrow phones the network caption gives way first; the brand and the toggle keep their size. */
+.pl-hs__bar-end > .t-caption {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Square icon button: pause / play the example (WCAG 2.2.2). */
+.pl .pl-hs__toggle {
+  flex: none;
+  width: 28px;
+  padding: 0;
+}
+
+@keyframes pl-hs-wave {
+  0%, 100% { transform: scaleY(0.2); }
+  50% { transform: scaleY(1); }
+}
+
+/* Phone: a smaller orb, more room for captions that wrap; the dock drops the mic. */
+@media (max-width: 640px) {
+  .pl-hs__stage { min-height: 490px; padding: 52px 16px 16px; }
+  .pl-hs__orb { width: 92px; height: 92px; margin-bottom: 20px; }
+  .pl-hs__mic { display: none; }
+}
+
+/* Smallest phones (up to 360px): Listen becomes a square icon button so brand, Listen and pause share one line. */
+@media (max-width: 360px) {
+  .pl-hs__listen-text,
+  .pl-hs__bar-end > .t-caption { display: none; }
+  .pl .pl-hs__listen { width: 28px; padding: 0; justify-content: center; }
+  .pl-hs__bar-end { gap: 8px; }
+}
+
+/* Pause (WCAG 2.2.2) stops every moving part, not just the clock. */
+.pl-hs[data-paused] *,
+.pl-hs[data-paused] *::before,
+.pl-hs[data-paused] *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-hs *,
+  .pl-hs *::before,
+  .pl-hs *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* ---------- 01 Sponsors and participants ---------- */
@@ -330,44 +966,248 @@
   margin-top: auto;
 }
 
-/* ---------- 02 Live ledger ---------- */
-
-.pl-counters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Under the example vault: says the figures are an example, not the live devnet study. */
+.pl .pl-well__note {
+  padding: 4px 0 12px;
 }
 
-.pl-counters > div {
-  padding: 16px 24px;
-  border-right: 1px solid var(--hairline);
-  border-bottom: 1px solid var(--hairline);
+/* ---------- Live devnet ticker ---------- */
+
+/*
+ * One strip between hairlines: label, three totals, the latest reward. Real figures only.
+ * The FAQ's own top rule closes it, so it draws only the top one.
+ */
+.pl-ticker__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 40px;
+  padding: 24px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-ticker__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.pl .pl-ticker__stats {
+  display: flex;
+  gap: 32px;
+}
+
+.pl-ticker__stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pl .pl-ticker__latest {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.pl-ticker__latest a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+}
+
+.pl-ticker__latest svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pl .pl-ticker__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.pl-ticker__more svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pl .pl-ticker__msg {
+  flex: 1 1 280px;
+}
+
+/* ---------- Developers banner (home) ---------- */
+
+.pl .pl-api {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 32px 48px;
+  padding: 32px 40px;
+  margin-bottom: 96px;
+}
+
+.pl-api__text {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.pl-counters > div:last-child {
-  border-right: 0;
+.pl .pl-api__calls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.pl-panel__foot {
-  padding: 12px 24px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--ink-muted);
+.pl-api__calls li {
+  padding: 4px 10px;
+  border-radius: var(--radius-chip);
+  background: var(--secondary-fill);
+  color: var(--pollen-text);
 }
 
-.pl-subsec {
-  margin-top: 64px;
+.pl .pl-api__cta {
+  white-space: nowrap;
+  gap: 8px;
+}
+
+/* ---------- /ledger ---------- */
+
+.pl-lg__hero {
   display: flex;
   flex-direction: column;
+  gap: 20px;
+  padding-top: 72px;
+  padding-bottom: 72px;
+}
+
+.pl .pl-lg__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-lg__gap {
+  margin-top: 40px;
+}
+
+/* Hairline cells, figures under their labels; 3 totals or 4 study figures per row. */
+.pl .pl-lg__grid {
+  display: grid;
+  margin-top: 40px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-lg__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pl-lg__grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.pl-lg__grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 24px 24px 0;
+}
+
+.pl-lg__grid > div + div {
+  padding-left: 24px;
+  border-left: 1px solid var(--hairline);
+}
+
+.pl .pl-lg__study {
+  padding: 32px;
+}
+
+.pl-lg__study-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
   gap: 24px;
 }
 
-.pl-subsec__head {
+.pl-lg__study-head > div {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-width: 720px;
+}
+
+.pl .pl-lg__join {
+  flex: none;
+  gap: 6px;
+}
+
+.pl .pl-lg__study .pl-lg__grid {
+  margin-top: 32px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-lg__feed {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The card already pads the rows' column; the feed starts flush with the figures above. */
+.pl-lg__feed .pl-feed {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.pl-lg__feed li:first-child {
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-lg__feed .pl-feed__empty {
+  padding: 16px 0;
+}
+
+.pl .pl-lg__accounts {
+  margin-top: 40px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl-lg__accounts > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 48px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl-lg__accounts > li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pl .pl-lg__addr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pl-lg__addr svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------- /developers ---------- */
+
+.pl-devpage__title {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .pl .muted:is(p) {
@@ -405,7 +1245,8 @@
 .pl .il .dash { stroke-dasharray: 2 3; }
 .pl .il .flow { stroke-dasharray: 2 3; animation: pl-flow 1.2s linear infinite; }
 .pl .il .pulse { animation: pl-pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.pl .il .sweep { stroke-dasharray: 100 100; animation: pl-sweep 6s linear infinite; }
+/* A voice bar: swings in height around its own centre. */
+.pl .il .wave { animation: pl-il-wave 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 
 @keyframes pl-flow {
   to { stroke-dashoffset: -10; }
@@ -416,9 +1257,9 @@
   50% { opacity: 1; transform: scale(1); }
 }
 
-@keyframes pl-sweep {
-  from { stroke-dashoffset: 100; }
-  to { stroke-dashoffset: 0; }
+@keyframes pl-il-wave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -630,7 +1471,7 @@
 /* Brand on the left, the three link columns grouped on the right. */
 .pl-foot {
   border-top: 1px solid var(--hairline);
-  padding: 80px 0 96px;
+  padding: 72px 0 64px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -650,8 +1491,75 @@
   max-width: 280px;
 }
 
-.pl-foot__brand .pl-btn {
-  margin-top: 16px;
+/* The network the whole page runs on, as a chip under the brand rather than fine print at the bottom. */
+.pl .pl-foot__brand .pl-foot__status {
+  max-width: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  color: var(--ink-muted);
+}
+
+/* Every account behind the rewards, one cell each, linked to Explorer. */
+.pl-foot__onchain {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 40px;
+}
+
+.pl .pl-foot__onchain dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.pl-foot__onchain dl > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.pl-foot__onchain dl > div + div {
+  border-left: 1px solid var(--hairline);
+}
+
+.pl .pl-foot__onchain dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink);
+}
+
+.pl .pl-foot__onchain dd a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.pl .pl-foot__onchain dd a:hover {
+  text-decoration: underline;
+}
+
+.pl-foot__onchain dd svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0.5;
+}
+
+.pl .pl-foot__top {
+  flex: none;
 }
 
 .pl-foot__links {
@@ -707,7 +1615,11 @@
   .pl-hero__side { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 32px 80px; }
   .pl-hero__side > h2 { flex: 1 1 320px; max-width: 520px; }
   .pl-hero__flow { flex: 0 0 auto; }
-  .pl-shot--ledger { padding: 48px; }
+  .pl .pl-check__card { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .pl-check__intro { max-width: 640px; }
+  .pl .pl-api { grid-template-columns: minmax(0, 1fr) auto; }
+  .pl .pl-api__calls { grid-row: 2; grid-column: 1 / -1; }
+  .pl .pl-ticker__latest { margin-left: 0; }
 }
 
 @media (max-width: 900px) {
@@ -715,10 +1627,13 @@
   .pl-sides,
   .pl-dev,
   .pl-whys { grid-template-columns: minmax(0, 1fr); }
-  .pl-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pl-foot { flex-direction: column; padding: 64px 0 72px; }
+  .pl-foot { flex-direction: column; padding: 64px 0 56px; }
   .pl-foot__brand { flex: none; }
   .pl-foot__links { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; }
+  /* Accounts in a 2 × 2 grid. */
+  .pl .pl-foot__onchain dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-foot__onchain dl > div:nth-child(odd) { border-left: 0; }
+  .pl-foot__onchain dl > div:nth-child(n + 3) { border-top: 1px solid var(--hairline); }
   .pl .pl-tools { grid-template-columns: minmax(0, 1fr); margin-top: 48px; }
   .pl-tools > div { gap: 4px; padding: 16px 0; }
 }
@@ -729,25 +1644,43 @@
 }
 
 @media (max-width: 640px) {
-  /* Comparison: each row becomes the label on top, then the two answers side by side. */
+  /* Comparison: each row becomes its label, then the three answers stacked, each named by its column. */
   .pl-compare table,
+  .pl-compare tbody,
+  .pl-compare tr { display: block; }
   .pl-compare thead,
-  .pl-compare tbody { display: block; }
-  .pl-compare colgroup,
-  .pl-compare__corner { display: none; }
-  .pl-compare tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .pl-compare th,
-  .pl-compare td { padding: 12px 14px; }
-  .pl-compare tbody th { grid-column: 1 / -1; padding: 20px 0 4px; }
-  .pl-compare tr { gap: 0; }
-  .pl-compare tbody td,
-  .pl-compare tbody tr:last-child > td { border-top: 0; border-bottom: 0; padding-top: 4px; }
-  .pl-compare tbody tr:last-child > th { border-bottom: 0; }
-  .pl-compare tbody .pl-compare__old,
-  .pl-compare thead .pl-compare__old { padding-left: 0; }
+  .pl-compare colgroup { display: none; }
+  .pl-compare tbody th { display: block; padding: 24px 0 8px; }
+  .pl-compare tbody td { display: block; padding: 8px 0; border-top: 0; }
+  .pl-compare tbody tr:last-child > * { border-bottom: 0; }
+  .pl-compare tbody tr:last-child > td:last-child { border-bottom: 1px solid var(--hairline); padding-bottom: 24px; }
+  .pl-compare .pl-compare__us { border-left: 0; }
+  .pl-compare tbody td::before {
+    content: attr(data-col);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-muted);
+  }
+  .pl-compare tbody .pl-compare__us::before { color: var(--pollen-text); }
   .pl-compare__cell { align-items: flex-start; gap: 8px; }
   .pl-compare__chip { margin-top: 2px; }
   .pl .pl-compare td { font-size: 14px; line-height: 20px; }
+  .pl .pl-api { grid-template-columns: minmax(0, 1fr); padding: 24px; margin-bottom: 64px; }
+  .pl .pl-api__cta { justify-self: start; }
+  .pl .pl-ticker__stats { gap: 24px; }
+  .pl-lg__hero { padding-top: 48px; padding-bottom: 48px; }
+  .pl-lg__grid--3,
+  .pl-lg__grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-lg__grid > div,
+  .pl-lg__grid > div + div { padding: 16px 0; border-left: 0; border-bottom: 1px solid var(--hairline); }
+  .pl-lg__grid > div:nth-child(even) { padding-left: 16px; border-left: 1px solid var(--hairline); }
+  .pl-lg__grid--3 > div:last-child { grid-column: 1 / -1; }
+  .pl .pl-lg__study .pl-lg__grid { border-bottom: 0; }
+  .pl .pl-lg__study { padding: 20px; }
+  .pl-lg__study-head { flex-direction: column; }
+  .pl-lg__accounts > li { grid-template-columns: minmax(0, 1fr); }
   .pl-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pl-logos__cell { min-height: 88px; }
   .pl-logos__cell:nth-child(4) { border-left: 0; }
@@ -755,11 +1688,18 @@
   .pl-sec { padding: 64px 0; }
   .pl-body,
   .pl-band-wrap { margin-top: 48px; }
-  .pl .t-display { font-size: 32px; line-height: 40px; letter-spacing: -0.32px; }
-  .pl .t-title { font-size: 24px; line-height: 32px; letter-spacing: -0.12px; }
-  .pl-shot--hero,
-  .pl-shot--ledger { padding: 16px; }
+  .pl .t-display { font-size: 32px; line-height: 40px; }
+  .pl .t-title { font-size: 24px; line-height: 32px; }
+  .pl-shot--hero { padding: 16px; }
   .pl-side { padding: 24px; }
-  .pl-foot { padding: 48px 0 56px; gap: 48px; }
+  .pl .pl-check__card { padding: 24px; }
+  .pl-check { padding-bottom: 64px; }
+  .pl-check__row { flex-direction: column; }
+  /* In a column, `flex: 1` would size the field's height from zero. */
+  .pl .pl-check__row > .pl-input { flex: none; }
+  .pl .pl-check__trust { flex-direction: column; padding-top: 20px; }
+  .pl-join__demo { padding: 16px; }
+  .pl-foot { padding: 48px 0 40px; gap: 40px; }
+  .pl-foot__onchain { padding-bottom: 32px; }
   .pl-foot__links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; }
 }

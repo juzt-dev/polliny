@@ -35,7 +35,7 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 550;
-  letter-spacing: 0.14px;
+  letter-spacing: var(--tracking-small);
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
@@ -119,14 +119,14 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 550;
-  letter-spacing: 0.14px;
+  letter-spacing: var(--tracking-small);
 }
 
 .pl .pl-field__hint {
   font-size: 12px;
   line-height: 16px;
   font-weight: 450;
-  letter-spacing: 0.24px;
+  letter-spacing: var(--tracking-caption);
   color: var(--ink-muted);
 }
 
@@ -134,7 +134,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 450;
-  letter-spacing: 0.24px;
+  letter-spacing: var(--tracking-caption);
   color: var(--negative);
 }
 
@@ -223,7 +223,7 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 400;
-  letter-spacing: 0.14px;
+  letter-spacing: var(--tracking-small);
 }
 
 .pl .pl-notice--ok {
@@ -380,7 +380,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 550;
-  letter-spacing: 0.24px;
+  letter-spacing: var(--tracking-caption);
   text-align: center;
 }
 
@@ -591,7 +591,7 @@
   border-bottom: 1px solid var(--hairline);
   font-size: 14px;
   line-height: 20px;
-  letter-spacing: 0.14px;
+  letter-spacing: var(--tracking-small);
 }
 
 .pl-feed__kind {
@@ -745,12 +745,6 @@
   gap: 12px 32px;
 }
 
-.pl-foot__chain {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-}
-
 .pl .pl-foot__net {
   display: inline-flex;
   align-items: center;
@@ -784,7 +778,6 @@
 
 @media (max-width: 640px) {
   /* Phones: logo and Menu only; the hero carries the main call to action right below. */
-  .pl-nav__end > a.t-nav,
   .pl-nav__end > .pl-btn--primary { display: none; }
   .pl .pl-menu__panel .pl-menu__extra { display: flex; }
   .pl-band { grid-template-columns: minmax(0, 1fr); }

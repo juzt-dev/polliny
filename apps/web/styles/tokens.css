@@ -28,6 +28,15 @@
   /* Type */
   --font-sans: var(--font-neue), "PP Neue Montreal", Inter, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
+  /* Optical tracking in em, so it follows the size: large text tightens, body sits at the
+     font's own spacing, small text opens up a little. */
+  --tracking-display: -0.02em;
+  --tracking-title: -0.015em;
+  --tracking-heading: -0.01em;
+  --tracking-lead: -0.005em;
+  --tracking-body: 0;
+  --tracking-small: 0.005em;
+  --tracking-caption: 0.02em;
 
   /* Shape and layout */
   --radius-pill: 1000px;
