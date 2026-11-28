@@ -1,7 +1,7 @@
 import { internalError } from "@/lib/http";
 import type { InterviewsList } from "@/lib/research/contract";
 import { toInterviewRecords } from "@/lib/research/interviews";
-import { consentCoversReview } from "@/lib/research/review";
+import { canShareReviewAnswers } from "@/lib/research/review";
 import { noStore, requireOwnedCampaign } from "@/lib/research/routes";
 import { listCampaignParticipants, listCampaignSessions, listRewards } from "@/lib/research/store";
 
@@ -18,9 +18,9 @@ export async function GET(request: Request, { params }: Params): Promise<Respons
       listCampaignParticipants(id),
       listRewards(id),
     ]);
-    const canShareForReview = new Set(participants.filter((p) => consentCoversReview(p.consent_version)).map((p) => p.id));
+    const consent = new Map(participants.map((p) => [p.id, p.consent_version]));
     const sponsorSessions = sessions.map((session) =>
-      session.review?.status === "flagged" && canShareForReview.has(session.participant_id)
+      canShareReviewAnswers(session, consent.get(session.participant_id))
         ? session
         : { ...session, transcript: null },
     );

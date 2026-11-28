@@ -430,7 +430,7 @@ describe("POST /api/research/campaigns/:id/sessions/:sessionId/review", () => {
     vi.mocked(store.decideReview).mockImplementation(async (_id, r) => session({ status: "completed", review: r }));
     const res = await reviewRoute.POST(reviewRequest("approve"), ctx);
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ status: "approved" });
+    expect(await res.json()).toMatchObject({ status: "approved", reason: "" });
     expect(vi.mocked(store.decideReview).mock.calls[0][1].reviewedAt).toBeTruthy();
   });
 

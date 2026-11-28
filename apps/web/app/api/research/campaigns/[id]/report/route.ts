@@ -28,6 +28,10 @@ async function buildReport(campaign: Campaign): Promise<Report> {
   ]);
   const now = Date.now();
   const paid = rewards.filter((r) => r.status === "paid");
+  const pendingParticipantIds = new Set(sessions.filter((s) => s.review?.status === "flagged").map((s) => s.participant_id));
+  const consent = await Promise.all(
+    [...pendingParticipantIds].map(async (id) => [id, (await getParticipant(id))?.consent_version] as const),
+  );
   return {
     campaign,
     // No per-wallet list: its activity numbers would match a participant's interview checks.
@@ -44,7 +48,7 @@ async function buildReport(campaign: Campaign): Promise<Report> {
       paidUnits: paid.reduce((sum, r) => sum + BigInt(r.amount_units), 0n).toString(),
       feeUnits: paid.reduce((sum, r) => sum + BigInt(r.gross_units) - BigInt(r.amount_units), 0n).toString(),
     },
-    reviews: reviewItems(sessions),
+    reviews: reviewItems(sessions, new Map(consent)),
     insights,
   };
 }
