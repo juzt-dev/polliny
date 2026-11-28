@@ -321,7 +321,7 @@ function StatusSection({
           {i.callStarted ? `Running now${since !== null ? ` · ${callLength(since)}` : ""}` : "Joined. The call has not started yet."}
         </Working>
         <p className="cv-p muted">
-          The checks and transcript appear about a minute after the call ends. There is nothing to do yet.
+          The checks appear about a minute after the call ends. There is nothing to do yet.
         </p>
       </>
     );

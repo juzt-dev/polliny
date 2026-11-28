@@ -269,6 +269,29 @@ describe("GET /api/research/campaigns/:id/interviews", () => {
     expect(JSON.stringify(body.interviews)).not.toContain('"release"');
     expect(body.people).toEqual({ signedIn: 1, qualified: 1 });
   });
+
+  it("shares transcripts only while a participant who consented is awaiting sponsor review", async () => {
+    const transcript = [{ role: "user" as const, message: "A private response.", timeInCallSecs: 10 }];
+    const flagged = { status: "flagged", reason: "Topic mismatch", model: "test", checkedAt: iso(1), reviewedAt: null } as const;
+    vi.mocked(store.listCampaignParticipants).mockResolvedValue([
+      participant("pending"),
+      { ...participant("legacy"), consent_version: "2026-11-28.1" },
+      participant("clear"),
+    ]);
+    vi.mocked(store.listCampaignSessions).mockResolvedValue([
+      session("pending", { transcript, review: flagged }),
+      session("legacy", { transcript, review: flagged }),
+      session("clear", { transcript }),
+    ]);
+    const res = await get(SPONSOR);
+    expect(res.status).toBe(200);
+    const { interviews } = await res.json();
+    expect(interviews).toEqual([
+      expect.objectContaining({ id: "pending", transcript }),
+      expect.objectContaining({ id: "legacy", transcript: null }),
+      expect.objectContaining({ id: "clear", transcript: null }),
+    ]);
+  });
 });
 
 describe("GET /api/research/campaigns/:id/report", () => {
