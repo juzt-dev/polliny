@@ -221,7 +221,7 @@ export function ResultStage({
                 role="status"
               >
                 {review.status === "flagged"
-                  ? "Your answers appeared off-topic. The study sponsor is reviewing the interview before payment."
+                  ? "The study sponsor needs to review your interview before payment."
                   : review.status === "approved"
                     ? "The study sponsor approved your reward."
                     : "The study sponsor found that this interview did not address the study."}{" "}
@@ -256,12 +256,16 @@ export function ResultStage({
 
             {mode === "sending" && !busy ? (
               <>
-                <Wait>The reward is set aside and the payout is on its way</Wait>
+                <p className="ps-p" role="status">Your payout has not finished yet.</p>
+                <button type="button" className="pl-btn pl-btn--primary ps-cta" onClick={() => void claim()}>
+                  Retry payout
+                </button>
                 {reward?.lockTx ? (
                   <p className="ps-p">
                     <TxLink signature={reward.lockTx}>View the allocation</TxLink>
                   </p>
                 ) : null}
+                <ErrorNote text={reward?.error} />
               </>
             ) : null}
 
