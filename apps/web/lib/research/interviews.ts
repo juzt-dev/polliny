@@ -230,7 +230,10 @@ export function callLength(secs: number): string {
   return s % 60 === 0 ? `${m} min` : `${m} min ${s % 60} s`;
 }
 
-/** The four published checks: two from eligibility, two from completion. */
+/**
+ * The four published checks: two from eligibility, two from completion. They match `checkEligibility`:
+ * a wallet with no use of the program in the scanned window counts as inactive.
+ */
 export function interviewChecks(i: InterviewRecord, c: Campaign): InterviewCheck[] {
   const e = c.eligibility;
   const done = i.completion;
@@ -239,8 +242,8 @@ export function interviewChecks(i: InterviewRecord, c: Campaign): InterviewCheck
   return [
     {
       rule: `Inactive on ${programName(e.programLabel)} ${e.minInactiveDays}+ days`,
-      value: days === null ? "No activity" : plural(days, "day"),
-      result: days === null ? "fail" : days >= e.minInactiveDays ? "pass" : "fail",
+      value: !a ? "Not read" : days === null ? "No use found" : plural(days, "day"),
+      result: !a ? "fail" : days === null || days >= e.minInactiveDays ? "pass" : "fail",
     },
     {
       rule: `At least ${plural(e.minInteractions, "past transaction")}`,
