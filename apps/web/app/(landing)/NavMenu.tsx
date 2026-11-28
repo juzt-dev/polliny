@@ -39,11 +39,18 @@ export function NavMenu({ links }: { links: readonly NavLink[] }) {
     <details ref={ref} className="pl-menu">
       <summary className="pl-btn pl-btn--secondary pl-btn--sm">Menu</summary>
       <nav className="pl-menu__panel" aria-label="Site">
-        {links.map((link) => (
-          <a key={link.label} href={link.href} className="t-nav" onClick={close}>
-            {link.label}
-          </a>
-        ))}
+        {links.map((link) =>
+          // App routes go through Link; in-page anchors (#how) stay plain links.
+          link.href.startsWith("/") ? (
+            <Link key={link.label} href={link.href} className="t-nav" onClick={close}>
+              {link.label}
+            </Link>
+          ) : (
+            <a key={link.label} href={link.href} className="t-nav" onClick={close}>
+              {link.label}
+            </a>
+          ),
+        )}
         <Link href="/research" className="t-nav pl-menu__extra" onClick={close}>
           Sponsor console
         </Link>

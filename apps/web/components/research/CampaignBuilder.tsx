@@ -292,7 +292,9 @@ export function CampaignBuilder({
             />
           </Field>
         </div>
-        <p className="t-small muted">Rewards never depend on sentiment, criticism or what the participant says.</p>
+        <p className="t-small muted">
+          Rewards never depend on sentiment or criticism. Off-topic interviews wait for your review before payout.
+        </p>
 
         <h3 className="t-body rs-subhead">Reward and budget</h3>
         <div className="pl-form__row">

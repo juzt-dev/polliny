@@ -1,0 +1,501 @@
+/*
+ * Docs-only layout (/docs/*). Every rule targets a dc- class, because route CSS stays loaded
+ * after client navigation (see styles/README.md). Colours come from styles/tokens.css only.
+ */
+
+/* ---------- Frame: sidebar + page ---------- */
+
+.dc-frame {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 64px;
+  border-top: 1px solid var(--hairline);
+}
+
+.dc-main {
+  min-width: 0;
+  padding: 48px 0 96px;
+}
+
+/* Header link for the current section. */
+.pl .dc-app .pl-nav__links a[aria-current="page"] {
+  color: var(--pollen-text);
+}
+
+/* ---------- Sidebar ---------- */
+
+.dc-side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 48px 0 48px;
+}
+
+.pl .dc-side__toggle {
+  display: none;
+}
+
+.dc-side__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.pl .dc-side__group h2 {
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.pl .dc-side__group ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--hairline);
+}
+
+.pl .dc-side__group a {
+  display: block;
+  margin-left: -1px;
+  padding: 6px 0 6px 14px;
+  border-left: 1px solid transparent;
+  color: var(--ink-muted);
+}
+
+.pl .dc-side__group a:hover {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.pl .dc-side__group a[aria-current="page"] {
+  color: var(--ink);
+  border-left-color: var(--pollen);
+}
+
+/* ---------- Page: article + "On this page" rail ---------- */
+
+.dc-page {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) 200px;
+  justify-content: space-between;
+  gap: 64px;
+}
+
+.dc-article {
+  min-width: 0;
+}
+
+.dc-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pl .dc-intro .pollen-text {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.dc-summary {
+  margin-top: 32px;
+  padding: 20px 24px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.pl .dc-summary ul {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.pl .dc-summary li {
+  position: relative;
+  padding-left: 18px;
+}
+
+.pl .dc-summary li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1000px;
+  background: var(--pollen);
+}
+
+.dc-toc {
+  position: sticky;
+  top: 48px;
+  align-self: start;
+}
+
+.pl .dc-toc ul {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.pl .dc-toc a {
+  color: var(--ink-muted);
+}
+
+.pl .dc-toc a:hover {
+  color: var(--ink);
+  opacity: 1;
+}
+
+/* ---------- Prose ---------- */
+
+.dc-prose {
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 48px;
+  scroll-margin-top: 24px;
+}
+
+.pl .dc-section h2 {
+  scroll-margin-top: 24px;
+}
+
+.pl .dc-section h3 {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 550;
+}
+
+.pl .dc-section p,
+.pl .dc-section li {
+  font-size: 16px;
+  line-height: 26px;
+  letter-spacing: 0.24px;
+  color: var(--ink-muted);
+}
+
+.pl .dc-section strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+/* Plain prose lists only; classed lists (dc-cards, dc-flow) style themselves. */
+.pl .dc-section ul:not([class]),
+.pl .dc-section ol:not([class]) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 22px;
+}
+
+.pl .dc-section ul:not([class]) {
+  list-style: disc;
+}
+
+.pl .dc-section ol:not([class]) {
+  list-style: decimal;
+}
+
+.pl .dc-section li::marker {
+  color: var(--ink-muted);
+}
+
+.pl .dc-prose a:not(.dc-anchor):not(.pl-btn) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 4px;
+}
+
+.pl .dc-prose a:not(.dc-anchor):not(.pl-btn):hover {
+  text-decoration-color: var(--ink);
+  opacity: 1;
+}
+
+.pl .dc-anchor {
+  color: var(--ink);
+}
+
+.pl .dc-anchor:hover::after {
+  content: " #";
+  color: var(--ink-muted);
+}
+
+.pl .dc-c {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--fill-subtle);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.dc-code {
+  margin: 4px 0;
+}
+
+/* A numbered flow, one step per row, used for the research loop. */
+.pl .dc-flow {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--hairline);
+  counter-reset: dc-flow;
+}
+
+.pl .dc-flow li {
+  counter-increment: dc-flow;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  background: var(--canvas);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pl .dc-flow li::before {
+  content: counter(dc-flow, decimal-leading-zero);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--pollen-text);
+}
+
+.pl .dc-flow strong {
+  color: var(--ink);
+}
+
+/* Cards that link to the next pages (overview). */
+.pl .dc-cards {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pl .dc-cards a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+.pl .dc-cards a:hover {
+  border-color: var(--pollen);
+  opacity: 1;
+}
+
+.pl .dc-cards .t-body {
+  color: var(--ink);
+}
+
+.pl .dc-cards .t-small {
+  color: var(--ink-muted);
+}
+
+/* ---------- Note ---------- */
+
+.dc-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border-left: 2px solid var(--pollen);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  background: var(--surface);
+}
+
+.pl .dc-note p,
+.pl .dc-note li {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* ---------- Table ---------- */
+
+.dc-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.pl .dc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.14px;
+}
+
+.pl .dc-table th,
+.pl .dc-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pl .dc-table th {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  letter-spacing: 0.24px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.pl .dc-table td {
+  color: var(--ink-muted);
+}
+
+.pl .dc-table td:first-child {
+  color: var(--ink);
+}
+
+/* ---------- Pager ---------- */
+
+.dc-pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 64px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pl .dc-pager__link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  transition: border-color 0.15s;
+}
+
+.pl .dc-pager__link:hover {
+  border-color: var(--pollen);
+  opacity: 1;
+}
+
+.pl .dc-pager__link--next {
+  grid-column: 2;
+  text-align: right;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1200px) {
+  .dc-page {
+    grid-template-columns: minmax(0, 760px);
+  }
+
+  .dc-toc {
+    display: none;
+  }
+
+  .pl .dc-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .dc-frame {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .dc-side {
+    position: relative;
+    max-height: none;
+    overflow: visible;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .pl .dc-side__toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .pl .dc-side__toggle svg {
+    margin-left: auto;
+    transition: transform 0.15s;
+  }
+
+  .pl .dc-side--open .dc-side__toggle svg {
+    transform: rotate(180deg);
+  }
+
+  .dc-side__groups {
+    display: none;
+    padding: 20px 4px 8px;
+  }
+
+  .dc-side--open .dc-side__groups {
+    display: flex;
+  }
+
+  .dc-main {
+    padding-top: 32px;
+  }
+}
+
+@media (max-width: 640px) {
+  .pl .dc-flow,
+  .pl .dc-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dc-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pl .dc-pager__link--next {
+    grid-column: 1;
+  }
+
+  .dc-summary {
+    padding: 16px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl .dc-cards a,
+  .pl .dc-pager__link,
+  .pl .dc-side__toggle svg {
+    transition: none;
+  }
+}

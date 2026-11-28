@@ -29,6 +29,7 @@ const NAV_LINKS: readonly NavLink[] = [
   { href: "#sides", label: "Participants" },
   { href: "#how", label: "How it works" },
   { href: "#developers", label: "Developers" },
+  { href: "/docs", label: "Docs" },
   { href: "#faq", label: "FAQ" },
 ];
 
@@ -170,6 +171,7 @@ const FOOT_COLS: { title: string; links: FootItem[] }[] = [
   {
     title: "Developers",
     links: [
+      { label: "Docs", href: "/docs" },
       { label: "Research API", href: "#developers" },
     ],
   },
@@ -234,11 +236,17 @@ function Landing({ ledger, status }: { ledger: PublicLedger | null; status: Live
             <Logo />
           </Link>
           <nav className="pl-nav__links" aria-label="Site">
-            {NAV_LINKS.map((link) => (
-              <a key={link.label} href={link.href} className="t-nav">
-                {link.label}
-              </a>
-            ))}
+            {NAV_LINKS.map((link) =>
+              link.href.startsWith("/") ? (
+                <Link key={link.label} href={link.href} className="t-nav">
+                  {link.label}
+                </Link>
+              ) : (
+                <a key={link.label} href={link.href} className="t-nav">
+                  {link.label}
+                </a>
+              ),
+            )}
           </nav>
           <div className="pl-nav__end">
             <Link href="/research" className="t-nav">

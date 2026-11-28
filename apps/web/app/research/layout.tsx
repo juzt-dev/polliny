@@ -13,9 +13,14 @@ export default function ResearchLayout({ children }: LayoutProps<"/research">) {
   return (
     <ResearchShell
       nav={
-        <Link href="/research" className="t-nav">
-          Studies
-        </Link>
+        <>
+          <Link href="/research" className="t-nav">
+            Studies
+          </Link>
+          <Link href="/docs" className="t-nav">
+            Docs
+          </Link>
+        </>
       }
     >
       {children}

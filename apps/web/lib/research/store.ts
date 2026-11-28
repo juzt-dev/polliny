@@ -8,6 +8,7 @@ import type {
   EligibilityRules,
   Insights,
   InterviewGuide,
+  RelevanceReview,
   RewardStatus,
   RewardView,
   SessionState,
@@ -263,6 +264,8 @@ export type ParticipantRow = {
   campaign_id: string;
   wallet: string;
   token_hash: string;
+  /** The consent version accepted at verification (CONSENT_VERSION at that time). */
+  consent_version: string;
   eligible: boolean;
   eligibility: { activity: WalletActivity; reasons: string[] };
 };
@@ -305,6 +308,7 @@ export type SessionRow = {
   completion: CompletionCheck | null;
   transcript: TranscriptTurn[] | null;
   completed_at: string | null;
+  review: RelevanceReview | null;
 };
 
 export class SlotError extends Error {
@@ -401,6 +405,46 @@ export async function finishSession(
     .select("*")
     .maybeSingle();
   if (error) throw new Error(`finish session: ${error.message}`);
+  return data;
+}
+
+/**
+ * Stores the first relevance verdict of a completed session. A concurrent
+ * claim may have stored one already; that one wins and is returned.
+ */
+export async function recordReview(sessionId: string, review: RelevanceReview): Promise<RelevanceReview> {
+  const { data, error } = await db()
+    .from("research_sessions")
+    .update({ review })
+    .eq("id", sessionId)
+    .eq("status", "completed")
+    .is("review", null)
+    .select("review")
+    .maybeSingle();
+  if (error) throw new Error(`record review: ${error.message}`);
+  if (data?.review) return data.review as RelevanceReview;
+  const current = await getSession(sessionId);
+  if (!current?.review) throw new Error("record review: session is not completed");
+  return current.review;
+}
+
+/**
+ * The sponsor's decision on a flagged session. Only a flagged review changes;
+ * a rejection also rejects the session, which frees its interview slot.
+ */
+export async function decideReview(
+  sessionId: string,
+  review: RelevanceReview,
+): Promise<SessionRow | null> {
+  const { data, error } = await db()
+    .from("research_sessions")
+    .update({ review, ...(review.status === "rejected" ? { status: "rejected" } : {}) })
+    .eq("id", sessionId)
+    .eq("status", "completed")
+    .eq("review->>status", "flagged")
+    .select("*")
+    .maybeSingle();
+  if (error) throw new Error(`decide review: ${error.message}`);
   return data;
 }
 
@@ -548,6 +592,12 @@ export async function saveInsights(campaignId: string, report: Insights): Promis
     .from("research_insights")
     .upsert({ campaign_id: campaignId, report, generated_at: report.generatedAt }, { onConflict: "campaign_id" });
   if (error) throw new Error(`save insights: ${error.message}`);
+}
+
+/** Drops a study's saved findings (they relied on evidence that no longer counts). */
+export async function clearInsights(campaignId: string): Promise<void> {
+  const { error } = await db().from("research_insights").delete().eq("campaign_id", campaignId);
+  if (error) throw new Error(`clear insights: ${error.message}`);
 }
 
 export async function getInsights(campaignId: string): Promise<Insights | null> {
