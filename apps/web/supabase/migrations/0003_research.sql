@@ -1,6 +1,5 @@
--- Research pivot: behavioral snapshots, Claude-proposed studies, wallet-verified
+-- Research: behavioral snapshots, Claude-proposed studies, wallet-verified
 -- participants, voice interview sessions, reward ledger and insights.
--- The affiliate tables (0001, 0002) are untouched.
 -- Amounts are USDC base units (6 decimals) stored as bigint.
 
 create table public.research_snapshots (
@@ -80,8 +79,7 @@ create table public.research_sessions (
 create index research_sessions_campaign_idx on public.research_sessions (campaign_id, status);
 create index research_sessions_participant_idx on public.research_sessions (participant_id);
 
--- One reward per wallet per campaign, mirrored by the on-chain Commission PDA
--- (seeded by order_ref = sha256("research:{campaign}:{wallet}")).
+-- One reward per wallet per campaign, mirrored by the on-chain reward account.
 create table public.research_rewards (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references public.research_campaigns (id) on delete cascade,

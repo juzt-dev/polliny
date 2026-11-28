@@ -2,19 +2,19 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-// The escrow program's affiliate-named accounts and instructions are reached
-// only through lib/escrow.ts, which maps them to research names.
+// Use the escrow adapter for reads and transactions in the app.
 const ESCROW_NAMES = [
-  "agentPda",
-  "commissionPda",
-  "shopPda",
-  "vaultPda",
-  "ixCancel",
-  "ixCreateShop",
+  "participantPda",
+  "rewardPda",
+  "rewardVaultPda",
+  "studyPda",
+  "vaultTokenPda",
+  "ixAllocateReward",
+  "ixCloseStudy",
+  "ixCreateStudy",
   "ixDeposit",
-  "ixLock",
-  "ixRegisterAgent",
-  "ixRelease",
+  "ixRegisterParticipant",
+  "ixPayReward",
   "ixWithdraw",
 ];
 
@@ -31,7 +31,7 @@ const eslintConfig = defineConfig([
             {
               name: "@polliny/chain",
               importNames: ESCROW_NAMES,
-              message: "Use the research names in lib/escrow.ts.",
+              message: "Use lib/escrow.ts.",
             },
           ],
         },

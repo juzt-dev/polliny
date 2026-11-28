@@ -4,7 +4,7 @@ import type { Campaign, RelevanceReview, ReviewItem } from "@/lib/research/contr
 import { type SessionRow, recordReview } from "@/lib/research/store";
 
 /**
- * Relevance review before a reward is paid (migration 0006).
+ * Relevance review before a reward is paid (migration 0007).
  *
  * The objective completion check (call status, duration, answers) still
  * decides whether a session completed. On the first claim, Claude also checks

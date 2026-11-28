@@ -16,7 +16,7 @@ const CHAIN_STATE: Record<RewardStatus, RewardState> = {
   allocating: "allocated",
   allocated: "allocated",
   paid: "paid",
-  failed: "unfunded",
+  failed: "unavailable",
 };
 
 const STATE_WORD: Record<RewardStatus, string> = {

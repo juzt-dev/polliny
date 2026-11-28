@@ -2,9 +2,9 @@ use anchor_lang::prelude::*;
 use solana_sha256_hasher::hashv;
 
 use crate::errors::PollinyError;
-use crate::state::{Agent, Commission, CommissionStatus, Config, Shop, Study, BPS_DENOMINATOR};
+use crate::state::{Participant, Reward, RewardStatus, Config, RewardVault, Study, BPS_DENOMINATOR};
 
-/// Smallest gross amount whose payout at `fee_bps` (as `release` computes it)
+/// Smallest gross amount whose payout at `fee_bps` (as `pay_reward` computes it)
 /// is exactly `reward`. The payout grows by 0 or 1 per unit of gross, so an
 /// exact gross always exists below 100% fee.
 pub fn gross_for_payout(reward: u64, fee_bps: u16) -> Result<u64> {
@@ -38,16 +38,16 @@ pub struct CreateStudy<'info> {
     pub config: Account<'info, Config>,
     #[account(
         mut,
-        seeds = [Shop::SEED, shop.authority.as_ref()],
-        bump = shop.bump,
+        seeds = [RewardVault::SEED, reward_vault.authority.as_ref()],
+        bump = reward_vault.bump,
         has_one = authority @ PollinyError::Unauthorized
     )]
-    pub shop: Account<'info, Shop>,
+    pub reward_vault: Account<'info, RewardVault>,
     #[account(
         init,
         payer = authority,
         space = 8 + Study::INIT_SPACE,
-        seeds = [Study::SEED, shop.key().as_ref(), study_id.as_ref()],
+        seeds = [Study::SEED, reward_vault.key().as_ref(), study_id.as_ref()],
         bump
     )]
     pub study: Account<'info, Study>,
@@ -68,12 +68,12 @@ pub fn handle_create_study(
         .checked_mul(u64::from(max_rewards))
         .ok_or(PollinyError::MathOverflow)?;
 
-    let shop = &mut ctx.accounts.shop;
-    require!(budget <= shop.free_balance, PollinyError::InsufficientFreeBalance);
-    shop.free_balance -= budget;
+    let reward_vault = &mut ctx.accounts.reward_vault;
+    require!(budget <= reward_vault.free_balance, PollinyError::InsufficientFreeBalance);
+    reward_vault.free_balance -= budget;
 
     ctx.accounts.study.set_inner(Study {
-        shop: shop.key(),
+        reward_vault: reward_vault.key(),
         study_id,
         reward_units,
         gross_units,
@@ -96,52 +96,51 @@ pub struct AllocateReward<'info> {
     pub config: Account<'info, Config>,
     #[account(
         mut,
-        seeds = [Shop::SEED, shop.authority.as_ref()],
-        bump = shop.bump
+        seeds = [RewardVault::SEED, reward_vault.authority.as_ref()],
+        bump = reward_vault.bump
     )]
-    pub shop: Account<'info, Shop>,
+    pub reward_vault: Account<'info, RewardVault>,
     #[account(
         mut,
-        seeds = [Study::SEED, shop.key().as_ref(), study.study_id.as_ref()],
+        seeds = [Study::SEED, reward_vault.key().as_ref(), study.study_id.as_ref()],
         bump = study.bump,
-        has_one = shop
+        has_one = reward_vault
     )]
     pub study: Account<'info, Study>,
-    /// CHECK: only its key is used, as the agent PDA seed and the reward's recipient.
-    pub agent_wallet: UncheckedAccount<'info>,
-    /// CHECK: deserialized as `Agent` in the handler, as in `lock_commission`.
+    /// CHECK: only its key is used, as the participant PDA seed and the reward's recipient.
+    pub participant_wallet: UncheckedAccount<'info>,
+    /// CHECK: deserialized as `Participant` in the handler.
     #[account(
         mut,
-        seeds = [Agent::SEED, agent_wallet.key().as_ref()],
+        seeds = [Participant::SEED, participant_wallet.key().as_ref()],
         bump,
-        owner = crate::ID @ PollinyError::AgentNotRegistered
+        owner = crate::ID @ PollinyError::ParticipantNotRegistered
     )]
-    pub agent: UncheckedAccount<'info>,
+    pub participant: UncheckedAccount<'info>,
     #[account(
         init,
         payer = attestor,
-        space = 8 + Commission::INIT_SPACE,
-        seeds = [Commission::SEED, shop.key().as_ref(), reward_ref.as_ref()],
+        space = 8 + Reward::INIT_SPACE,
+        seeds = [Reward::SEED, reward_vault.key().as_ref(), reward_ref.as_ref()],
         bump
     )]
-    pub commission: Account<'info, Commission>,
+    pub reward: Account<'info, Reward>,
     pub system_program: Program<'info, System>,
 }
 
 /// Verifier-signed: allocates the study's fixed reward to a registered wallet,
-/// at most once per wallet, out of the study's reserved budget. The reward has
-/// no hold: it can be paid out at once and can no longer be cancelled.
+/// at most once per wallet, out of the study's reserved budget. It is payable immediately.
 pub fn handle_allocate_reward(ctx: Context<AllocateReward>, reward_ref_arg: [u8; 32]) -> Result<()> {
     let study_key = ctx.accounts.study.key();
-    let wallet = ctx.accounts.agent_wallet.key();
+    let wallet = ctx.accounts.participant_wallet.key();
     require!(
         reward_ref_arg == reward_ref(&study_key, &wallet),
         PollinyError::InvalidRewardRef
     );
 
-    let agent_info = ctx.accounts.agent.to_account_info();
-    let mut agent = Agent::try_deserialize(&mut &agent_info.try_borrow_data()?[..])
-        .map_err(|_| error!(PollinyError::AgentNotRegistered))?;
+    let participant_info = ctx.accounts.participant.to_account_info();
+    let mut participant = Participant::try_deserialize(&mut &participant_info.try_borrow_data()?[..])
+        .map_err(|_| error!(PollinyError::ParticipantNotRegistered))?;
 
     let study = &mut ctx.accounts.study;
     require!(!study.closed, PollinyError::StudyClosed);
@@ -153,34 +152,34 @@ pub fn handle_allocate_reward(ctx: Context<AllocateReward>, reward_ref_arg: [u8;
         .ok_or(PollinyError::StudyFull)?;
     study.rewards_allocated += 1;
 
-    let shop = &mut ctx.accounts.shop;
-    shop.locked_balance = shop
+    let reward_vault = &mut ctx.accounts.reward_vault;
+    reward_vault.locked_balance = reward_vault
         .locked_balance
         .checked_add(gross)
         .ok_or(PollinyError::MathOverflow)?;
-    shop.orders_locked = shop
-        .orders_locked
+    reward_vault.rewards_allocated = reward_vault
+        .rewards_allocated
         .checked_add(1)
         .ok_or(PollinyError::MathOverflow)?;
-    agent.orders = agent
-        .orders
+    participant.rewards_allocated = participant
+        .rewards_allocated
         .checked_add(1)
         .ok_or(PollinyError::MathOverflow)?;
 
     let now = Clock::get()?.unix_timestamp;
-    ctx.accounts.commission.set_inner(Commission {
-        shop: shop.key(),
-        agent: wallet,
-        order_ref: reward_ref_arg,
-        order_subtotal: study.reward_units,
+    ctx.accounts.reward.set_inner(Reward {
+        reward_vault: reward_vault.key(),
+        participant: wallet,
+        reference: reward_ref_arg,
+        reward_units: study.reward_units,
         amount: gross,
         fee_bps: study.fee_bps,
-        status: CommissionStatus::Locked,
-        locked_at: now,
-        unlock_ts: now,
-        bump: ctx.bumps.commission,
+        status: RewardStatus::Allocated,
+        allocated_at: now,
+        payable_at: now,
+        bump: ctx.bumps.reward,
     });
-    agent.try_serialize(&mut &mut agent_info.try_borrow_mut_data()?[..])?;
+    participant.try_serialize(&mut &mut participant_info.try_borrow_mut_data()?[..])?;
     Ok(())
 }
 
@@ -189,16 +188,16 @@ pub struct CloseStudy<'info> {
     pub authority: Signer<'info>,
     #[account(
         mut,
-        seeds = [Shop::SEED, shop.authority.as_ref()],
-        bump = shop.bump,
+        seeds = [RewardVault::SEED, reward_vault.authority.as_ref()],
+        bump = reward_vault.bump,
         has_one = authority @ PollinyError::Unauthorized
     )]
-    pub shop: Account<'info, Shop>,
+    pub reward_vault: Account<'info, RewardVault>,
     #[account(
         mut,
-        seeds = [Study::SEED, shop.key().as_ref(), study.study_id.as_ref()],
+        seeds = [Study::SEED, reward_vault.key().as_ref(), study.study_id.as_ref()],
         bump = study.bump,
-        has_one = shop
+        has_one = reward_vault
     )]
     pub study: Account<'info, Study>,
 }
@@ -208,8 +207,8 @@ pub struct CloseStudy<'info> {
 pub fn handle_close_study(ctx: Context<CloseStudy>) -> Result<()> {
     let study = &mut ctx.accounts.study;
     require!(!study.closed, PollinyError::StudyClosed);
-    let shop = &mut ctx.accounts.shop;
-    shop.free_balance = shop
+    let reward_vault = &mut ctx.accounts.reward_vault;
+    reward_vault.free_balance = reward_vault
         .free_balance
         .checked_add(study.reserved_units)
         .ok_or(PollinyError::MathOverflow)?;

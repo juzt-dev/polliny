@@ -21,49 +21,28 @@ pub mod polliny {
         instructions::config::handle_update_config(ctx, attestor, fee_bps)
     }
 
-    pub fn create_shop(
-        ctx: Context<CreateShop>,
-        commission_bps: u16,
-        hold_seconds: i64,
-    ) -> Result<()> {
-        instructions::shop::handle_create_shop(ctx, commission_bps, hold_seconds)
-    }
-
-    pub fn update_shop(
-        ctx: Context<UpdateShop>,
-        commission_bps: u16,
-        hold_seconds: i64,
-    ) -> Result<()> {
-        instructions::shop::handle_update_shop(ctx, commission_bps, hold_seconds)
+    // Keep the wire format so existing clients can still open a reward vault.
+    #[instruction(discriminator = [83, 215, 157, 151, 185, 162, 84, 154])]
+    pub fn open_reward_vault(ctx: Context<OpenRewardVault>, _reserved: [u8; 10]) -> Result<()> {
+        instructions::vault::handle_open_reward_vault(ctx)
     }
 
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-        instructions::shop::handle_deposit(ctx, amount)
+        instructions::vault::handle_deposit(ctx, amount)
     }
 
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
-        instructions::shop::handle_withdraw(ctx, amount)
+        instructions::vault::handle_withdraw(ctx, amount)
     }
 
-    pub fn register_agent(ctx: Context<RegisterAgent>) -> Result<()> {
-        instructions::agent::handle_register_agent(ctx)
+    #[instruction(discriminator = [135, 157, 66, 195, 2, 113, 175, 30])]
+    pub fn register_participant(ctx: Context<RegisterParticipant>) -> Result<()> {
+        instructions::participant::handle_register_participant(ctx)
     }
 
-    pub fn lock_commission(
-        ctx: Context<LockCommission>,
-        order_ref: [u8; 32],
-        order_subtotal: u64,
-        amount: u64,
-    ) -> Result<()> {
-        instructions::commission::handle_lock_commission(ctx, order_ref, order_subtotal, amount)
-    }
-
-    pub fn cancel_commission(ctx: Context<CancelCommission>, refund_amount: u64) -> Result<()> {
-        instructions::commission::handle_cancel_commission(ctx, refund_amount)
-    }
-
-    pub fn release(ctx: Context<Release>) -> Result<()> {
-        instructions::commission::handle_release(ctx)
+    #[instruction(discriminator = [253, 249, 15, 206, 28, 127, 193, 241])]
+    pub fn pay_reward(ctx: Context<PayReward>) -> Result<()> {
+        instructions::reward::handle_pay_reward(ctx)
     }
 
     pub fn create_study(

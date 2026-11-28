@@ -4,7 +4,7 @@ import { Connection, PublicKey, SystemProgram, TransactionInstruction } from "@s
 import { PROGRAM_ID, USDC_MINT } from "./constants";
 import idl from "./idl/polliny.json";
 import type { Polliny } from "./idl/polliny";
-import { agentPda, commissionPda, configPda, programDataPda, shopPda, studyPda, vaultPda } from "./pda";
+import { configPda, participantPda, programDataPda, rewardPda, rewardVaultPda, studyPda, vaultTokenPda } from "./pda";
 
 // The runtime JSON is snake_case; `Polliny` is the generated camelCase type of
 // the same IDL (Anchor's documented pattern). programId.test.ts guards the address.
@@ -49,134 +49,91 @@ export function ixInitConfig(
     .instruction();
 }
 
-export function ixCreateShop(authority: PublicKey, commissionBps: number, holdSeconds: number): Promise<TransactionInstruction> {
-  const shop = shopPda(authority);
+export function ixOpenRewardVault(authority: PublicKey): Promise<TransactionInstruction> {
+  const rewardVault = rewardVaultPda(authority);
   return builder()
-    .methods.createShop(commissionBps, new BN(holdSeconds))
+    .methods.openRewardVault(Array<number>(10).fill(0))
     .accountsStrict({
       authority,
       config: configPda(),
-      shop,
+      rewardVault,
       usdcMint: USDC_MINT,
-      vault: vaultPda(shop),
+      vault: vaultTokenPda(rewardVault),
       tokenProgram: TOKEN_PROGRAM_ID,
       systemProgram: SystemProgram.programId,
     })
     .instruction();
 }
 
-/** Moves `amount` USDC units from the authority's USDC ATA into the shop vault. */
+/** Moves `amount` USDC units from the authority's USDC ATA into the sponsor's vault. */
 export function ixDeposit(authority: PublicKey, amount: bigint): Promise<TransactionInstruction> {
-  const shop = shopPda(authority);
+  const rewardVault = rewardVaultPda(authority);
   return builder()
     .methods.deposit(bn(amount))
     .accountsStrict({
       authority,
       config: configPda(),
-      shop,
+      rewardVault,
       usdcMint: USDC_MINT,
       from: usdcAta(authority),
-      vault: vaultPda(shop),
+      vault: vaultTokenPda(rewardVault),
       tokenProgram: TOKEN_PROGRAM_ID,
     })
     .instruction();
 }
 
-/** Moves `amount` free USDC units from the shop vault to the authority's USDC ATA. */
+/** Moves `amount` free USDC units from the sponsor's vault to the authority's USDC ATA. */
 export function ixWithdraw(authority: PublicKey, amount: bigint): Promise<TransactionInstruction> {
-  const shop = shopPda(authority);
+  const rewardVault = rewardVaultPda(authority);
   return builder()
     .methods.withdraw(bn(amount))
     .accountsStrict({
       authority,
       config: configPda(),
-      shop,
+      rewardVault,
       usdcMint: USDC_MINT,
-      vault: vaultPda(shop),
+      vault: vaultTokenPda(rewardVault),
       to: usdcAta(authority),
       tokenProgram: TOKEN_PROGRAM_ID,
     })
     .instruction();
 }
 
-export function ixRegisterAgent(wallet: PublicKey): Promise<TransactionInstruction> {
+export function ixRegisterParticipant(wallet: PublicKey): Promise<TransactionInstruction> {
   return builder()
-    .methods.registerAgent()
+    .methods.registerParticipant()
     .accountsStrict({
       wallet,
-      agent: agentPda(wallet),
+      participant: participantPda(wallet),
       systemProgram: SystemProgram.programId,
-    })
-    .instruction();
-}
-
-/** Attestor-signed: reserves `amount` of the shop's free balance for an order. */
-export function ixLock(
-  attestor: PublicKey,
-  shopAuthority: PublicKey,
-  agentWallet: PublicKey,
-  orderRef: Uint8Array,
-  subtotal: bigint,
-  amount: bigint,
-): Promise<TransactionInstruction> {
-  const shop = shopPda(shopAuthority);
-  return builder()
-    .methods.lockCommission(Array.from(orderRef), bn(subtotal), bn(amount))
-    .accountsStrict({
-      attestor,
-      config: configPda(),
-      shop,
-      agentWallet,
-      agent: agentPda(agentWallet),
-      commission: commissionPda(shop, orderRef),
-      systemProgram: SystemProgram.programId,
-    })
-    .instruction();
-}
-
-/** Attestor-signed: a refund >= the order subtotal cancels; a smaller one scales the commission down. */
-export function ixCancel(
-  attestor: PublicKey,
-  shopAuthority: PublicKey,
-  orderRef: Uint8Array,
-  refund: bigint,
-): Promise<TransactionInstruction> {
-  const shop = shopPda(shopAuthority);
-  return builder()
-    .methods.cancelCommission(bn(refund))
-    .accountsStrict({
-      attestor,
-      config: configPda(),
-      shop,
-      commission: commissionPda(shop, orderRef),
     })
     .instruction();
 }
 
 /**
- * Permissionless payout after the hold. `treasury` is `Config.treasury` (fetch
+ * Permissionless payout. `treasury` is `Config.treasury` (fetch
  * it once with `program.account.config.fetch(configPda())`); it cannot be derived.
  */
-export function ixRelease(
+export function ixPayReward(
   payer: PublicKey,
-  shopAuthority: PublicKey,
-  agentWallet: PublicKey,
-  orderRef: Uint8Array,
+  sponsor: PublicKey,
+  participantWallet: PublicKey,
+  reference: Uint8Array,
   treasury: PublicKey,
 ): Promise<TransactionInstruction> {
-  const shop = shopPda(shopAuthority);
+  const rewardVault = rewardVaultPda(sponsor);
   return builder()
-    .methods.release()
+    .methods.payReward()
     .accountsStrict({
       payer,
       config: configPda(),
-      shop,
-      commission: commissionPda(shop, orderRef),
-      agentWallet,
-      agent: agentPda(agentWallet),
+      rewardVault,
+      reward: rewardPda(rewardVault, reference),
+      participantWallet,
+      participant: participantPda(participantWallet),
       usdcMint: USDC_MINT,
-      vault: vaultPda(shop),
-      agentToken: usdcAta(agentWallet),
+      vault: vaultTokenPda(rewardVault),
+      participantToken: usdcAta(participantWallet),
       treasury,
       tokenProgram: TOKEN_PROGRAM_ID,
       associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -185,58 +142,58 @@ export function ixRelease(
     .instruction();
 }
 
-/** Shop-authority-signed: reserves `maxRewards` grossed-up rewards of `rewardUnits` for a study. */
+/** Sponsor-signed: reserves `maxRewards` grossed-up rewards of `rewardUnits` for a study. */
 export function ixCreateStudy(
   authority: PublicKey,
   studyId: Uint8Array,
   rewardUnits: bigint,
   maxRewards: number,
 ): Promise<TransactionInstruction> {
-  const shop = shopPda(authority);
+  const rewardVault = rewardVaultPda(authority);
   return builder()
     .methods.createStudy(Array.from(studyId), bn(rewardUnits), maxRewards)
     .accountsStrict({
       authority,
       config: configPda(),
-      shop,
-      study: studyPda(shop, studyId),
+      rewardVault,
+      study: studyPda(rewardVault, studyId),
       systemProgram: SystemProgram.programId,
     })
     .instruction();
 }
 
 /**
- * Attestor-signed: allocates the study's fixed reward to `agentWallet`.
+ * Attestor-signed: allocates the study's fixed reward to `participantWallet`.
  * `rewardRef` must be sha256("research" || study address || wallet).
  */
 export function ixAllocateReward(
   attestor: PublicKey,
-  shopAuthority: PublicKey,
+  sponsor: PublicKey,
   studyId: Uint8Array,
-  agentWallet: PublicKey,
+  participantWallet: PublicKey,
   rewardRef: Uint8Array,
 ): Promise<TransactionInstruction> {
-  const shop = shopPda(shopAuthority);
+  const rewardVault = rewardVaultPda(sponsor);
   return builder()
     .methods.allocateReward(Array.from(rewardRef))
     .accountsStrict({
       attestor,
       config: configPda(),
-      shop,
-      study: studyPda(shop, studyId),
-      agentWallet,
-      agent: agentPda(agentWallet),
-      commission: commissionPda(shop, rewardRef),
+      rewardVault,
+      study: studyPda(rewardVault, studyId),
+      participantWallet,
+      participant: participantPda(participantWallet),
+      reward: rewardPda(rewardVault, rewardRef),
       systemProgram: SystemProgram.programId,
     })
     .instruction();
 }
 
-/** Shop-authority-signed: closes the study and returns its unallocated budget to the free balance. */
+/** Sponsor-signed: closes the study and returns its unallocated budget to the free balance. */
 export function ixCloseStudy(authority: PublicKey, studyId: Uint8Array): Promise<TransactionInstruction> {
-  const shop = shopPda(authority);
+  const rewardVault = rewardVaultPda(authority);
   return builder()
     .methods.closeStudy()
-    .accountsStrict({ authority, shop, study: studyPda(shop, studyId) })
+    .accountsStrict({ authority, rewardVault, study: studyPda(rewardVault, studyId) })
     .instruction();
 }

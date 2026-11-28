@@ -8,14 +8,14 @@ export const metadata: Metadata = {
   description: "The Anchor program on Solana devnet that reserves study budgets and pays exact USDC rewards.",
 };
 
-const SEEDS = `config      = ["config"]
-vault       = ["shop", sponsor wallet]            # program name: Shop
-vault USDC  = ["vault", vault]                    # token account
-study       = ["study", vault, study_id]          # study_id: 16 bytes
-participant = ["agent", participant wallet]       # program name: Agent
-reward      = ["commission", vault, reward_ref]   # program name: Commission
+const SEEDS = `config       = ["config"]
+reward vault = ["shop", sponsor wallet]
+vault USDC   = ["vault", reward vault]           # token account
+study        = ["study", reward vault, study_id] # study_id: 16 bytes
+participant  = ["agent", participant wallet]
+reward       = ["commission", reward vault, reward_ref]
 
-reward_ref  = sha256("research" || study || participant wallet)`;
+reward_ref   = sha256("research" || study || participant wallet)`;
 
 export default function Escrow() {
   const programId = PROGRAM_ID.toBase58();
@@ -29,8 +29,8 @@ export default function Escrow() {
           Program <C>{programId}</C> on devnet.
         </>,
         <>The sponsor reserves the whole budget before the study opens. The verifier can only allocate the fixed reward from it.</>,
-        <>Anyone can pay out an allocated reward. Nobody can take it back.</>,
-        <>The program was first built for an earlier affiliate pilot, so some accounts keep their original names.</>,
+        <>Anyone can pay out an allocated reward. No instruction takes it back.</>,
+        <>Some seed strings date from the program&apos;s earlier pilot; they are kept so existing addresses stay valid.</>,
       ]}
       toc={[
         { id: "accounts", label: "Accounts" },
@@ -42,13 +42,13 @@ export default function Escrow() {
     >
       <Section id="accounts" title="Accounts">
         <Table
-          head={["Research name", "Program name", "Holds"]}
+          head={["Account", "Holds"]}
           rows={[
-            ["Config", <C key="a">Config</C>, "Admin, verifier key (attestor), fee in bps, treasury, USDC mint."],
-            ["Sponsor reward vault", <C key="b">Shop</C>, "The sponsor's USDC vault with free and locked balances."],
-            ["Study", <C key="c">Study</C>, "Reward, grossed-up amount, fee snapshot, max rewards, allocated count, reserved budget, closed flag."],
-            ["Registered participant", <C key="d">Agent</C>, "A wallet registered to receive rewards."],
-            ["Reward", <C key="e">Commission</C>, "One allocated reward for one wallet in one study."],
+            [<C key="a">Config</C>, "Admin, verifier key (attestor), fee in bps, treasury, USDC mint."],
+            [<C key="b">RewardVault</C>, "The sponsor's USDC vault with free and locked balances."],
+            [<C key="c">Study</C>, "Reward, grossed-up amount, fee snapshot, max rewards, allocated count, reserved budget, closed flag."],
+            [<C key="d">Participant</C>, "A wallet registered to receive rewards."],
+            [<C key="e">Reward</C>, "One allocated reward for one wallet in one study."],
           ]}
         />
       </Section>
@@ -57,13 +57,13 @@ export default function Escrow() {
         <Table
           head={["Instruction", "Signer", "Does"]}
           rows={[
-            [<C key="a">create_shop</C>, "sponsor", "Opens the sponsor's reward vault."],
+            [<C key="a">open_reward_vault</C>, "sponsor", "Opens the sponsor's reward vault and its USDC token account."],
             [<C key="b">deposit</C>, "sponsor", "Moves USDC from the sponsor's wallet into the vault's free balance."],
             [<C key="c">withdraw</C>, "sponsor", "Takes USDC back, from the free balance only."],
             [<C key="d">create_study</C>, "sponsor", "Moves participants × gross reward from free balance into the study. Stores the fee."],
-            [<C key="e">register_agent</C>, "participant", "Registers the wallet, once, so it can receive rewards."],
+            [<C key="e">register_participant</C>, "participant", "Registers the wallet, once, so it can receive rewards."],
             [<C key="f">allocate_reward</C>, "verifier", "Locks exactly the study's gross reward for one wallet. Takes no amount."],
-            [<C key="g">release</C>, "anyone", "Pays the reward to the participant and the fee to the treasury."],
+            [<C key="g">pay_reward</C>, "anyone", "Pays the reward to the participant and the fee to the treasury."],
             [<C key="h">close_study</C>, "sponsor", "Returns the unallocated budget to the free balance. Allocated rewards still pay."],
           ]}
         />
@@ -90,7 +90,7 @@ export default function Escrow() {
             allocates, and only to a registered wallet.
           </li>
           <li>A fee change after <C>create_study</C> does not change that study&apos;s rewards.</li>
-          <li>The verifier cannot cancel an allocated reward and the sponsor cannot withdraw it.</li>
+          <li>No instruction cancels an allocated reward, and <C>withdraw</C> reads only the free balance.</li>
         </ul>
         <Note title="Not trustless">
           The program limits what the verifier key can do, but the verifier still decides that an interview met the

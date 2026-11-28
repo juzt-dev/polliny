@@ -6,24 +6,18 @@ pub enum PollinyError {
     Unauthorized,
     #[msg("Basis points must be at most 10000")]
     InvalidBps,
-    #[msg("Hold period must not be negative")]
-    InvalidHold,
-    #[msg("Shop free balance is too low")]
-    InsufficientFreeBalance,
-    #[msg("Commission is not locked")]
-    NotLocked,
-    #[msg("Commission is still in its hold period")]
-    StillHeld,
-    #[msg("Refund amount is invalid")]
-    InvalidRefund,
-    #[msg("Agent is not registered")]
-    AgentNotRegistered,
+    #[msg("Reward vault's free balance is too low")]
+    InsufficientFreeBalance = 3,
+    #[msg("Reward is not allocated")]
+    NotAllocated,
+    #[msg("Reward is not payable yet")]
+    NotPayableYet,
+    #[msg("Participant is not registered")]
+    ParticipantNotRegistered = 7,
     #[msg("Arithmetic overflow")]
     MathOverflow,
-    #[msg("Hold period has ended; the commission can no longer be cancelled")]
-    HoldWindowPassed,
     #[msg("A study needs a positive reward and at least one participant")]
-    InvalidStudy,
+    InvalidStudy = 10,
     #[msg("The study is closed")]
     StudyClosed,
     #[msg("Every reward of the study is already allocated")]

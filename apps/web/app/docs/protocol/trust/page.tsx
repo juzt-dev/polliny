@@ -93,8 +93,8 @@ export default function Trust() {
           <li>Wallet activity is not proof of identity or humanity. The only Sybil limit is one reward per wallet per study.</li>
           <li>Polliny analyzes cohorts the sponsor supplies; it does not detect anomalies on a protocol by itself yet.</li>
           <li>
-            The older affiliate instruction <C>lock_commission</C> still exists in the program. A leaked verifier key could
-            use it against a vault&apos;s free balance, not against reserved study budgets.
+            The program source no longer has the earlier pilot&apos;s instructions, but the devnet deployment keeps them
+            until the program is upgraded.
           </li>
           <li>The console and the landing poll every few seconds rather than streaming updates.</li>
         </ul>

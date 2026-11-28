@@ -116,7 +116,7 @@ export default function HowItWorks() {
             ["Study", "closed", "No new interviews. Unallocated budget can return to the sponsor's vault."],
             ["Reward", "allocated", "Locked for the wallet from the study budget, payout pending."],
             ["Reward", "paid", "Sent to the participant's wallet. Visible on Solana Explorer."],
-            ["Reward", "cancelled / unfunded", "Not paid. Shown muted on the ledger."],
+            ["Reward", "unavailable", "The allocation or payout failed. Not paid; shown muted on the ledger."],
           ]}
         />
       </Section>

@@ -11,7 +11,7 @@ use {
     anchor_spl::token::spl_token,
     litesvm::{types::FailedTransactionMetadata, LiteSVM},
     litesvm_token::{get_spl_account, CreateAccount, CreateMint, MintTo},
-    polliny::state::{Agent, Commission, Config, Shop, Study},
+    polliny::state::{Participant, Reward, Config, RewardVault, Study},
     solana_clock::Clock,
     solana_keypair::Keypair,
     solana_signer::Signer,
@@ -147,8 +147,8 @@ impl TestEnv {
         self.anchor_account(&config_pda())
     }
 
-    pub fn shop(&self, authority: &Pubkey) -> Shop {
-        self.anchor_account(&shop_pda(authority))
+    pub fn reward_vault(&self, authority: &Pubkey) -> RewardVault {
+        self.anchor_account(&reward_vault_pda(authority))
     }
 
     pub fn anchor_account<T: AccountDeserialize>(&self, address: &Pubkey) -> T {
@@ -165,21 +165,16 @@ impl TestEnv {
             .amount
     }
 
-    /// Creates a shop for a fresh funded authority and returns that authority.
-    pub fn create_shop(&mut self, commission_bps: u16, hold_seconds: i64) -> Keypair {
+    /// Creates a reward vault for a fresh funded authority.
+    pub fn open_vault(&mut self) -> Keypair {
         let authority = self.funded_wallet();
-        let ix = ix_create_shop(
-            &authority.pubkey(),
-            &self.usdc_mint,
-            commission_bps,
-            hold_seconds,
-        );
+        let ix = ix_open_reward_vault(&authority.pubkey(), &self.usdc_mint);
         self.send(ix, &[&authority]).unwrap();
         authority
     }
 
-    /// Mints `amount` USDC to a new account of the shop authority and deposits it.
-    pub fn fund_shop(&mut self, authority: &Keypair, amount: u64) {
+    /// Mints `amount` USDC to a new account of the sponsor and deposits it.
+    pub fn fund_vault(&mut self, authority: &Keypair, amount: u64) {
         let from = self.usdc_account(&authority.pubkey());
         self.mint_usdc(&from, amount);
         let ix = ix_deposit(&authority.pubkey(), &self.usdc_mint, &from, amount);
@@ -213,12 +208,12 @@ pub fn config_pda() -> Pubkey {
     Pubkey::find_program_address(&[Config::SEED], &polliny::ID).0
 }
 
-pub fn shop_pda(authority: &Pubkey) -> Pubkey {
-    Pubkey::find_program_address(&[Shop::SEED, authority.as_ref()], &polliny::ID).0
+pub fn reward_vault_pda(authority: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[RewardVault::SEED, authority.as_ref()], &polliny::ID).0
 }
 
-pub fn vault_pda(shop: &Pubkey) -> Pubkey {
-    Pubkey::find_program_address(&[Shop::VAULT_SEED, shop.as_ref()], &polliny::ID).0
+pub fn vault_token_pda(reward_vault: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[RewardVault::VAULT_SEED, reward_vault.as_ref()], &polliny::ID).0
 }
 
 fn ix<A: ToAccountMetas, D: InstructionData>(accounts: A, data: D) -> Instruction {
@@ -262,45 +257,19 @@ pub fn ix_update_config(admin: &Pubkey, attestor: &Pubkey, fee_bps: u16) -> Inst
     )
 }
 
-pub fn ix_create_shop(
-    authority: &Pubkey,
-    usdc_mint: &Pubkey,
-    commission_bps: u16,
-    hold_seconds: i64,
-) -> Instruction {
-    let shop = shop_pda(authority);
+pub fn ix_open_reward_vault(authority: &Pubkey, usdc_mint: &Pubkey) -> Instruction {
+    let reward_vault = reward_vault_pda(authority);
     ix(
-        polliny::accounts::CreateShop {
+        polliny::accounts::OpenRewardVault {
             authority: *authority,
             config: config_pda(),
-            shop,
+            reward_vault,
             usdc_mint: *usdc_mint,
-            vault: vault_pda(&shop),
+            vault: vault_token_pda(&reward_vault),
             token_program: spl_token::ID,
             system_program: system_program::ID,
         },
-        polliny::instruction::CreateShop {
-            commission_bps,
-            hold_seconds,
-        },
-    )
-}
-
-pub fn ix_update_shop(
-    authority: &Pubkey,
-    shop: &Pubkey,
-    commission_bps: u16,
-    hold_seconds: i64,
-) -> Instruction {
-    ix(
-        polliny::accounts::UpdateShop {
-            authority: *authority,
-            shop: *shop,
-        },
-        polliny::instruction::UpdateShop {
-            commission_bps,
-            hold_seconds,
-        },
+        polliny::instruction::OpenRewardVault { _reserved: [0; 10] },
     )
 }
 
@@ -310,25 +279,25 @@ pub fn ix_deposit(
     from: &Pubkey,
     amount: u64,
 ) -> Instruction {
-    let shop = shop_pda(authority);
+    let reward_vault = reward_vault_pda(authority);
     ix(
         polliny::accounts::Deposit {
             authority: *authority,
             config: config_pda(),
-            shop,
+            reward_vault,
             usdc_mint: *usdc_mint,
             from: *from,
-            vault: vault_pda(&shop),
+            vault: vault_token_pda(&reward_vault),
             token_program: spl_token::ID,
         },
         polliny::instruction::Deposit { amount },
     )
 }
 
-/// `signer` is normally the shop authority; tests pass another key to check access control.
+/// `signer` is normally the reward_vault authority; tests pass another key to check access control.
 pub fn ix_withdraw(
     signer: &Pubkey,
-    shop: &Pubkey,
+    reward_vault: &Pubkey,
     usdc_mint: &Pubkey,
     to: &Pubkey,
     amount: u64,
@@ -337,9 +306,9 @@ pub fn ix_withdraw(
         polliny::accounts::Withdraw {
             authority: *signer,
             config: config_pda(),
-            shop: *shop,
+            reward_vault: *reward_vault,
             usdc_mint: *usdc_mint,
-            vault: vault_pda(shop),
+            vault: vault_token_pda(reward_vault),
             to: *to,
             token_program: spl_token::ID,
         },
@@ -347,91 +316,46 @@ pub fn ix_withdraw(
     )
 }
 
-pub fn agent_pda(wallet: &Pubkey) -> Pubkey {
-    Pubkey::find_program_address(&[Agent::SEED, wallet.as_ref()], &polliny::ID).0
+pub fn participant_pda(wallet: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[Participant::SEED, wallet.as_ref()], &polliny::ID).0
 }
 
-pub fn commission_pda(shop: &Pubkey, order_ref: &[u8; 32]) -> Pubkey {
-    Pubkey::find_program_address(&[Commission::SEED, shop.as_ref(), order_ref], &polliny::ID).0
+pub fn reward_pda(reward_vault: &Pubkey, reference: &[u8; 32]) -> Pubkey {
+    Pubkey::find_program_address(&[Reward::SEED, reward_vault.as_ref(), reference], &polliny::ID).0
 }
 
-pub fn ix_register_agent(wallet: &Pubkey) -> Instruction {
+pub fn ix_register_participant(wallet: &Pubkey) -> Instruction {
     ix(
-        polliny::accounts::RegisterAgent {
+        polliny::accounts::RegisterParticipant {
             wallet: *wallet,
-            agent: agent_pda(wallet),
+            participant: participant_pda(wallet),
             system_program: system_program::ID,
         },
-        polliny::instruction::RegisterAgent {},
+        polliny::instruction::RegisterParticipant {},
     )
 }
 
-/// `signer` is normally the config attestor; tests pass another key to check access control.
-pub fn ix_lock_commission(
-    signer: &Pubkey,
-    shop: &Pubkey,
-    agent_wallet: &Pubkey,
-    order_ref: [u8; 32],
-    order_subtotal: u64,
-    amount: u64,
-) -> Instruction {
-    ix(
-        polliny::accounts::LockCommission {
-            attestor: *signer,
-            config: config_pda(),
-            shop: *shop,
-            agent_wallet: *agent_wallet,
-            agent: agent_pda(agent_wallet),
-            commission: commission_pda(shop, &order_ref),
-            system_program: system_program::ID,
-        },
-        polliny::instruction::LockCommission {
-            order_ref,
-            order_subtotal,
-            amount,
-        },
-    )
-}
-
-/// `signer` is normally the config attestor; tests pass another key to check access control.
-pub fn ix_cancel_commission(
-    signer: &Pubkey,
-    shop: &Pubkey,
-    order_ref: [u8; 32],
-    refund_amount: u64,
-) -> Instruction {
-    ix(
-        polliny::accounts::CancelCommission {
-            attestor: *signer,
-            config: config_pda(),
-            shop: *shop,
-            commission: commission_pda(shop, &order_ref),
-        },
-        polliny::instruction::CancelCommission { refund_amount },
-    )
-}
-
-/// Permissionless: `payer` is any signer and pays for the agent's token account if missing.
-pub fn ix_release(
+/// Permissionless: `payer` is any signer and pays for the participant's token account if missing.
+pub fn ix_pay_reward(
     payer: &Pubkey,
-    shop: &Pubkey,
-    order_ref: [u8; 32],
-    agent_wallet: &Pubkey,
+    reward_vault: &Pubkey,
+    reference: [u8; 32],
+    participant_wallet: &Pubkey,
     usdc_mint: &Pubkey,
     treasury: &Pubkey,
 ) -> Instruction {
     ix(
-        polliny::accounts::Release {
+        polliny::accounts::PayReward {
             payer: *payer,
             config: config_pda(),
-            shop: *shop,
-            commission: commission_pda(shop, &order_ref),
-            agent_wallet: *agent_wallet,
-            agent: agent_pda(agent_wallet),
+            reward_vault: *reward_vault,
+            reward: reward_pda(reward_vault, &reference),
+            participant_wallet: *participant_wallet,
+            participant: participant_pda(participant_wallet),
             usdc_mint: *usdc_mint,
-            vault: vault_pda(shop),
-            agent_token: anchor_spl::associated_token::get_associated_token_address(
-                agent_wallet,
+            vault: vault_token_pda(reward_vault),
+            participant_token: anchor_spl::associated_token::get_associated_token_address(
+                participant_wallet,
                 usdc_mint,
             ),
             treasury: *treasury,
@@ -439,12 +363,12 @@ pub fn ix_release(
             associated_token_program: anchor_spl::associated_token::ID,
             system_program: system_program::ID,
         },
-        polliny::instruction::Release {},
+        polliny::instruction::PayReward {},
     )
 }
 
-pub fn study_pda(shop: &Pubkey, study_id: &[u8; 16]) -> Pubkey {
-    Pubkey::find_program_address(&[Study::SEED, shop.as_ref(), study_id], &polliny::ID).0
+pub fn study_pda(reward_vault: &Pubkey, study_id: &[u8; 16]) -> Pubkey {
+    Pubkey::find_program_address(&[Study::SEED, reward_vault.as_ref(), study_id], &polliny::ID).0
 }
 
 pub fn ix_create_study(
@@ -453,13 +377,13 @@ pub fn ix_create_study(
     reward_units: u64,
     max_rewards: u32,
 ) -> Instruction {
-    let shop = shop_pda(authority);
+    let reward_vault = reward_vault_pda(authority);
     ix(
         polliny::accounts::CreateStudy {
             authority: *authority,
             config: config_pda(),
-            shop,
-            study: study_pda(&shop, &study_id),
+            reward_vault,
+            study: study_pda(&reward_vault, &study_id),
             system_program: system_program::ID,
         },
         polliny::instruction::CreateStudy {
@@ -473,20 +397,20 @@ pub fn ix_create_study(
 /// `signer` is normally the config attestor; tests pass another key to check access control.
 pub fn ix_allocate_reward(
     signer: &Pubkey,
-    shop: &Pubkey,
+    reward_vault: &Pubkey,
     study: &Pubkey,
-    agent_wallet: &Pubkey,
+    participant_wallet: &Pubkey,
     reward_ref: [u8; 32],
 ) -> Instruction {
     ix(
         polliny::accounts::AllocateReward {
             attestor: *signer,
             config: config_pda(),
-            shop: *shop,
+            reward_vault: *reward_vault,
             study: *study,
-            agent_wallet: *agent_wallet,
-            agent: agent_pda(agent_wallet),
-            commission: commission_pda(shop, &reward_ref),
+            participant_wallet: *participant_wallet,
+            participant: participant_pda(participant_wallet),
+            reward: reward_pda(reward_vault, &reward_ref),
             system_program: system_program::ID,
         },
         polliny::instruction::AllocateReward { reward_ref },
@@ -497,7 +421,7 @@ pub fn ix_close_study(authority: &Pubkey, study: &Pubkey) -> Instruction {
     ix(
         polliny::accounts::CloseStudy {
             authority: *authority,
-            shop: shop_pda(authority),
+            reward_vault: reward_vault_pda(authority),
             study: *study,
         },
         polliny::instruction::CloseStudy {},

@@ -84,19 +84,9 @@ Prioritize a reliable end-to-end demonstration over feature breadth.
 - Do not treat wallet ownership as proof of unique human identity.
 - Do not let AI arbitrarily deny rewards based on negative feedback.
 
-## 10. Migration from the existing Polliny codebase
-Preserve the original affiliate implementation in a separate Git branch.
-Reuse existing components where appropriate:
-- Solana program and client.
-- USDC escrow and vault infrastructure.
-- Settlement and claim mechanisms.
-- Webhook processing.
-- Idempotency and duplicate-event protection.
-- Supabase infrastructure.
-- Authentication and API architecture.
-- Dashboard components and design system.
-Remove Shopify and affiliate-specific features from the new MVP's critical path.
-Review and test all smart contract invariants before adapting commission settlement into research reward settlement.
+## 10. Contract verification
+Test that study budgets, payout amounts and one reward per wallet are enforced
+by the program itself, not just by the app.
 
 ## 11. Product vision
 Polliny becomes an autonomous research and customer intelligence infrastructure for the on-chain economy.
@@ -109,32 +99,13 @@ Polliny rewards them for sharing their experience.
 The sections above are the product brief. The sections below record how the
 code on branch `feat/polliny-research` stands against it.
 
-## History
+## Research escrow
 
-Polliny started as an affiliate network: AI agents earned USDC commissions on
-Shopify orders. The escrow program in `programs/polliny` comes from that pilot.
-It runs on devnet as program `97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`.
-The research upgrade (devnet, 2026-11-28) added a `Study` account and three instructions beside
-the affiliate ones, so older accounts keep their affiliate names.
-`apps/web/lib/escrow.ts` is the one module that maps those names to the
-research model:
-
-| Program name | Research name |
-|---|---|
-| `Shop` account and its token vault | sponsor reward vault |
-| `Study` account | one study's reserved budget and fixed reward |
-| `create_study` | reserve a study's budget (sponsor signs) |
-| `allocate_reward` | allocate a reward (verifier signs) |
-| `close_study` | return a study's unallocated budget |
-| `Commission` account | reward |
-| reward reference seed | `sha256("research" \|\| study account \|\| wallet)` |
-| `release` | pay out a reward |
-| `Agent` account | registered participant wallet |
-| `Config.attestor` | verifier key |
-
-The affiliate product lives on branch `feat/polliny-mvp`. Its tables stay in
-migrations `0001_init.sql` and `0002_search.sql` because those migrations
-already ran on the shared local database.
+The Solana program reserves rewards in a sponsor-funded vault. Each study
+sets a fixed reward, a fee and a maximum number of participants.
+`allocate_reward` can only allocate from that study; `pay_reward` sends the
+fixed payout to the registered wallet. The backend verifier is the key
+stored in `Config.attestor`.
 
 ## Security and trust, checked against the code
 
@@ -158,11 +129,9 @@ history reads. The open items each need a decision before work starts.
 1. **Per-study budget on chain. Closed.** Each study has its own account and
    reserved budget. Before the upgrade, one vault per sponsor capped the
    sponsor's total and the per-study cap lived off chain.
-2. **Per-reward limit on chain. Closed.** `allocate_reward` takes no amount.
-   Before the upgrade the verifier key could allocate any amount up to the
-   vault's free balance. The old `lock_commission` still exists for the
-   affiliate branch, so a leaked verifier key can still use it against a
-   vault's free balance (not against reserved study budgets).
+2. **Per-reward limit on chain. Closed in source.** `allocate_reward` takes
+   no amount and cannot allocate out of a vault's free balance. The devnet
+   program must be upgraded to disable the retired instructions.
 3. **$3 platform fee per completed interview.** The program takes 2%
    (`Config.fee_bps = 200`) at payout. Each reward is grossed up so the
    participant receives the exact reward and the sponsor pays the fee. A flat
@@ -188,14 +157,10 @@ history reads. The open items each need a decision before work starts.
 
 ## Contract invariants for research rewards
 
-Section 10 asks for a review of the program before commission settlement
-becomes reward settlement. `programs/polliny/tests/research.rs` drives the
-program the way the backend does: the sponsor reserves a study, the verifier
-allocates a reward, and anyone pays it out in the same slot. Run it with
+`programs/polliny/tests/research.rs` exercises the program's study funding,
+allocation and immediate payout in LiteSVM. Run it with
 `anchor build && cargo test -p polliny --test research`.
 
-All 11 tests pass on 2026-11-28 in LiteSVM. The same build was deployed to
-devnet that day (slot 526990559); its bytes match `target/deploy/polliny.so`.
 The tests show these properties:
 
 - A 5 USDC reward at 200 bps reserves 5,102,040 units per participant. The
@@ -211,7 +176,7 @@ The tests show these properties:
 - A full study (`StudyFull`) and a closed study (`StudyClosed`) allocate
   nothing more. Only the verifier allocates, and only to a registered wallet.
 - A fee change after `create_study` does not change the reward.
-- The verifier cannot cancel an allocated reward (`HoldWindowPassed`) and the
-  sponsor cannot withdraw it (`InsufficientFreeBalance`).
+- There is no instruction to cancel an allocation, and the sponsor cannot
+  withdraw funds backing it (`InsufficientFreeBalance`).
 - `close_study` returns the unallocated budget to the vault's free balance.
   Rewards allocated before the close still pay out.

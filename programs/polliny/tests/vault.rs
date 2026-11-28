@@ -79,137 +79,97 @@ fn update_config_admin_only() {
 }
 
 #[test]
-fn create_shop_rejects_bps_over_10000() {
+fn create_reward_vault_sets_fields_and_vault() {
     let mut env = TestEnv::with_config(200);
-    let authority = env.funded_wallet();
+    let authority = env.open_vault();
+    let reward_vault_key = reward_vault_pda(&authority.pubkey());
 
-    let ix = ix_create_shop(&authority.pubkey(), &env.usdc_mint, 10_001, 0);
-    assert_error(env.send(ix, &[&authority]), PollinyError::InvalidBps);
+    let reward_vault = env.reward_vault(&authority.pubkey());
+    assert_eq!(reward_vault.authority, authority.pubkey());
+    assert_eq!(reward_vault.free_balance, 0);
+    assert_eq!(reward_vault.locked_balance, 0);
+    assert_eq!(reward_vault.amount_released, 0);
 
-    let ix = ix_create_shop(&authority.pubkey(), &env.usdc_mint, 1_000, -1);
-    assert_error(env.send(ix, &[&authority]), PollinyError::InvalidHold);
-}
-
-#[test]
-fn create_shop_sets_fields_and_vault() {
-    let mut env = TestEnv::with_config(200);
-    let authority = env.create_shop(1_000, 3_600);
-    let shop_key = shop_pda(&authority.pubkey());
-
-    let shop = env.shop(&authority.pubkey());
-    assert_eq!(shop.authority, authority.pubkey());
-    assert_eq!(shop.commission_bps, 1_000);
-    assert_eq!(shop.hold_seconds, 3_600);
-    assert_eq!(shop.free_balance, 0);
-    assert_eq!(shop.locked_balance, 0);
-    assert_eq!(shop.orders_locked, 0);
-    assert_eq!(shop.orders_cancelled, 0);
-    assert_eq!(shop.orders_unfunded, 0);
-    assert_eq!(shop.amount_released, 0);
-
-    let vault_key = vault_pda(&shop_key);
+    let vault_key = vault_token_pda(&reward_vault_key);
     let vault = get_spl_account::<spl_token::state::Account>(&env.svm, &vault_key).unwrap();
     assert_eq!(vault.mint, env.usdc_mint);
-    assert_eq!(vault.owner, shop_key);
+    assert_eq!(vault.owner, reward_vault_key);
     assert_eq!(vault.amount, 0);
 }
 
 #[test]
-fn create_shop_rejects_other_mint() {
+fn create_reward_vault_rejects_other_mint() {
     let mut env = TestEnv::with_config(200);
     let other_mint = env.other_mint();
     let authority = env.funded_wallet();
 
-    let ix = ix_create_shop(&authority.pubkey(), &other_mint, 1_000, 0);
+    let ix = ix_open_reward_vault(&authority.pubkey(), &other_mint);
     assert_error(env.send(ix, &[&authority]), AnchorError::ConstraintAddress);
-}
-
-#[test]
-fn update_shop_by_authority_only() {
-    let mut env = TestEnv::with_config(200);
-    let authority = env.create_shop(1_000, 3_600);
-    let shop_key = shop_pda(&authority.pubkey());
-
-    let stranger = env.funded_wallet();
-    let ix = ix_update_shop(&stranger.pubkey(), &shop_key, 500, 60);
-    assert_error(env.send(ix, &[&stranger]), PollinyError::Unauthorized);
-
-    let ix = ix_update_shop(&authority.pubkey(), &shop_key, 10_001, 60);
-    assert_error(env.send(ix, &[&authority]), PollinyError::InvalidBps);
-
-    let ix = ix_update_shop(&authority.pubkey(), &shop_key, 500, -5);
-    assert_error(env.send(ix, &[&authority]), PollinyError::InvalidHold);
-
-    let ix = ix_update_shop(&authority.pubkey(), &shop_key, 500, 60);
-    env.send(ix, &[&authority]).unwrap();
-    let shop = env.shop(&authority.pubkey());
-    assert_eq!(shop.commission_bps, 500);
-    assert_eq!(shop.hold_seconds, 60);
 }
 
 #[test]
 fn deposit_moves_tokens_to_vault() {
     let mut env = TestEnv::with_config(200);
-    let authority = env.create_shop(1_000, 0);
+    let authority = env.open_vault();
     let from = env.usdc_account(&authority.pubkey());
     env.mint_usdc(&from, 30 * USDC);
 
     let ix = ix_deposit(&authority.pubkey(), &env.usdc_mint, &from, 20_000_000);
     env.send(ix, &[&authority]).unwrap();
 
-    let vault = vault_pda(&shop_pda(&authority.pubkey()));
+    let vault = vault_token_pda(&reward_vault_pda(&authority.pubkey()));
     assert_eq!(env.token_balance(&vault), 20_000_000);
     assert_eq!(env.token_balance(&from), 10_000_000);
-    let shop = env.shop(&authority.pubkey());
-    assert_eq!(shop.free_balance, 20_000_000);
-    assert_eq!(shop.locked_balance, 0);
+    let reward_vault = env.reward_vault(&authority.pubkey());
+    assert_eq!(reward_vault.free_balance, 20_000_000);
+    assert_eq!(reward_vault.locked_balance, 0);
 }
 
 #[test]
 fn deposit_rejects_other_mint() {
     let mut env = TestEnv::with_config(200);
-    let authority = env.create_shop(1_000, 0);
+    let authority = env.open_vault();
     let other_mint = env.other_mint();
     let from = env.token_account_for(&other_mint, &authority.pubkey());
 
     let ix = ix_deposit(&authority.pubkey(), &other_mint, &from, 1);
     assert_error(env.send(ix, &[&authority]), AnchorError::ConstraintAddress);
-    assert_eq!(env.shop(&authority.pubkey()).free_balance, 0);
+    assert_eq!(env.reward_vault(&authority.pubkey()).free_balance, 0);
 }
 
 #[test]
 fn withdraw_only_from_free_balance() {
     let mut env = TestEnv::with_config(200);
-    let authority = env.create_shop(1_000, 0);
-    env.fund_shop(&authority, 20_000_000);
-    let shop_key = shop_pda(&authority.pubkey());
+    let authority = env.open_vault();
+    env.fund_vault(&authority, 20_000_000);
+    let reward_vault_key = reward_vault_pda(&authority.pubkey());
     let mint = env.usdc_mint;
     let to = env.usdc_account(&authority.pubkey());
 
-    let ix = ix_withdraw(&authority.pubkey(), &shop_key, &mint, &to, 25_000_000);
+    let ix = ix_withdraw(&authority.pubkey(), &reward_vault_key, &mint, &to, 25_000_000);
     let res = env.send(ix, &[&authority]);
     assert_error(res, PollinyError::InsufficientFreeBalance);
 
-    let ix = ix_withdraw(&authority.pubkey(), &shop_key, &mint, &to, 5_000_000);
+    let ix = ix_withdraw(&authority.pubkey(), &reward_vault_key, &mint, &to, 5_000_000);
     env.send(ix, &[&authority]).unwrap();
 
-    assert_eq!(env.shop(&authority.pubkey()).free_balance, 15_000_000);
-    assert_eq!(env.token_balance(&vault_pda(&shop_key)), 15_000_000);
+    assert_eq!(env.reward_vault(&authority.pubkey()).free_balance, 15_000_000);
+    assert_eq!(env.token_balance(&vault_token_pda(&reward_vault_key)), 15_000_000);
     assert_eq!(env.token_balance(&to), 5_000_000);
 }
 
 #[test]
 fn withdraw_by_non_authority_fails() {
     let mut env = TestEnv::with_config(200);
-    let authority = env.create_shop(1_000, 0);
-    env.fund_shop(&authority, 20_000_000);
-    let shop_key = shop_pda(&authority.pubkey());
+    let authority = env.open_vault();
+    env.fund_vault(&authority, 20_000_000);
+    let reward_vault_key = reward_vault_pda(&authority.pubkey());
 
     let thief = env.funded_wallet();
     let to = env.usdc_account(&thief.pubkey());
-    let ix = ix_withdraw(&thief.pubkey(), &shop_key, &env.usdc_mint, &to, 5_000_000);
+    let ix = ix_withdraw(&thief.pubkey(), &reward_vault_key, &env.usdc_mint, &to, 5_000_000);
     assert_error(env.send(ix, &[&thief]), PollinyError::Unauthorized);
 
-    assert_eq!(env.shop(&authority.pubkey()).free_balance, 20_000_000);
-    assert_eq!(env.token_balance(&vault_pda(&shop_key)), 20_000_000);
+    assert_eq!(env.reward_vault(&authority.pubkey()).free_balance, 20_000_000);
+    assert_eq!(env.token_balance(&vault_token_pda(&reward_vault_key)), 20_000_000);
 }

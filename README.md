@@ -19,9 +19,6 @@ are in [docs/product/polliny.md](docs/product/polliny.md).
 
 - Behavioral data: read-only from **Solana mainnet** (public RPC by default).
 - Rewards: **Solana devnet** with Circle's devnet test USDC. No real money moves.
-- The escrow program was first built for an earlier affiliate pilot; that
-  product (its app, API and MCP server) lives on branch `feat/polliny-mvp` and
-  is not part of this branch.
 
 ## How it works
 
@@ -40,13 +37,13 @@ participant ─ signs challenge ─► eligible? ─► slot reserved ─► Ele
 
 | Piece | Where |
 |---|---|
-| Escrow program (Anchor, devnet `97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`) | `programs/polliny` (unchanged by the pivot) |
-| Chain client (program names) | `packages/chain` |
-| Escrow adapter (program names to research names) | `apps/web/lib/escrow.ts` |
+| Escrow program (Anchor, devnet `97tN7SVTjskDDehMgZWFC2VVN9uRvVH1XC7HT7cbRq4B`) | `programs/polliny` |
+| Chain client | `packages/chain` |
+| Research escrow adapter | `apps/web/lib/escrow.ts` |
 | Research backend | `apps/web/lib/research/*`, `apps/web/app/api/research/*`, `apps/web/app/api/webhooks/elevenlabs` |
 | Research UI | `/` (landing with the live reward ledger), `/research` (sponsor console), `/research/:id` (report), `/s/:id` (participant) |
 | Design system | `apps/web/styles` (read `styles/README.md` first), primitives in `apps/web/components/ui` |
-| Schema | `apps/web/supabase/migrations/0003_research.sql` |
+| Schema | `apps/web/supabase/migrations` |
 
 ### Trust boundary (read this)
 
@@ -56,17 +53,28 @@ completion criteria (ElevenLabs status `done`, minimum duration, minimum
 number of participant turns). Before paying, Claude checks only whether the
 answers address the study; an off-topic interview waits for the sponsor to
 approve or reject it, so Claude alone never refuses a reward (migration
-`0006_research_review.sql`). The sponsor first reserves the study's whole
+`0007_research_review.sql`). The sponsor first reserves the study's whole
 budget in an on-chain study account, which fixes the reward and the
 participant count. After that, the verifier key can only allocate that fixed
 reward from that budget, once per wallet per study: the program checks the
 reward reference `sha256("research" || study account || wallet)` and the
-reward account it seeds can exist only once. The older affiliate instruction
-`lock_commission` is still in the program; see the gaps in the product doc.
+reward account it seeds can exist only once.
 Claude and ElevenLabs never sign or authorize transfers. Rewards never depend
 on whether a participant's feedback is positive or negative, only on the
 completion criteria and on the answers addressing the study. Wallet activity is not proof of identity or
 humanity; there is no Sybil resistance beyond one reward per wallet per study.
+
+### Existing installations
+
+The program cleanup preserves existing account addresses and layouts. An
+upgrade of the devnet program is required to disable the retired instructions.
+Apply Supabase migrations `0006` and `0007` when releasing the updated web app.
+`0006` renames the reward reference column without changing any reward rows.
+`0007` adds the interview review column; it was first numbered `0006`, so a
+database that already recorded version `0006` for it still needs
+`0006_research_reward_reference.sql` applied by hand. Migration
+versions `0001` and `0002` are no-ops on new databases; previously applied
+schemas and data are left in place.
 
 ### Fees
 
@@ -146,7 +154,6 @@ backend uses it (reserve a study, allocate, pay out, close).
 ## Docs
 
 - [Product brief, security checklist and gaps](docs/product/polliny.md)
-- [Pivot audit and challenged assumptions](docs/research/pivot-plan.md)
 - [ElevenLabs agent setup](docs/research/elevenlabs-agent.md)
 
 ## License
