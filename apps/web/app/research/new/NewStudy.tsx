@@ -30,6 +30,7 @@ import {
   MAX_PROGRAM_NAME,
   MAX_TARGET_PROGRAMS,
   cleanProgramName,
+  presetLabel,
   splitProgramIds,
   whyNotProgramIds,
   whyNotProgramName,
@@ -53,25 +54,27 @@ const EMPTY: CohortForm = { programId: KNOWN_PROGRAMS[0].id, otherId: "", otherN
 
 const errText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
-/** The program part of the analyze request. */
+/** The program part of the analyze request; an empty name leaves presets their own. */
 function targetOf(f: CohortForm): { programIds: string[]; programLabel?: string } {
   if (f.programId !== OTHER) return { programIds: [f.programId] };
-  return { programIds: splitProgramIds(f.otherId), programLabel: cleanProgramName(f.otherName) };
+  const name = cleanProgramName(f.otherName);
+  return { programIds: splitProgramIds(f.otherId), ...(name ? { programLabel: name } : {}) };
 }
 
 /**
  * The cohort form refilled from an earlier analysis (after a reload on the signal step). Anything
  * but one preset under its own name (several programs, a custom id or name) comes back as Other,
- * so the next analysis keeps the same target.
+ * so the next analysis keeps the same target. A name the presets generated is left out: the
+ * server makes it again, and it can be longer than a typed name may be.
  */
 function cohortFrom(s: Snapshot): CohortForm {
   const ids = s.metrics.programIds;
-  const preset = ids.length === 1 ? KNOWN_PROGRAMS.find((p) => p.id === ids[0]) : undefined;
-  const asPreset = preset !== undefined && preset.label === s.metrics.programLabel;
+  const generated = presetLabel(ids) === s.metrics.programLabel;
+  const asPreset = ids.length === 1 && generated;
   return {
-    programId: asPreset ? preset.id : ids.length ? OTHER : EMPTY.programId,
+    programId: asPreset ? ids[0] : ids.length ? OTHER : EMPTY.programId,
     otherId: asPreset ? "" : ids.join(", "),
-    otherName: asPreset ? "" : s.metrics.programLabel,
+    otherName: generated ? "" : s.metrics.programLabel,
     text: s.wallets.map((w) => w.wallet).join("\n"),
     days: String(s.metrics.inactivityDays),
     scan: String(s.metrics.scanLimitPerWallet),
@@ -229,7 +232,9 @@ function Cohort({
   const otherName = cleanProgramName(form.otherName);
   // Problems show once something is typed; an empty field only holds the button back.
   const idWhy = other ? whyNotProgramIds(otherId) : null;
-  const nameWhy = other ? whyNotProgramName(otherName) : null;
+  // Presets have their own names, so only ids outside them need one typed.
+  const nameOptional = other && !otherName && presetLabel(splitProgramIds(otherId)) !== null;
+  const nameWhy = other && !nameOptional ? whyNotProgramName(otherName) : null;
 
   let status: { text: string; bad: boolean } | null = null;
   if (check.lines > 0) {

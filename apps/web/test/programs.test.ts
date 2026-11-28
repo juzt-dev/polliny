@@ -4,6 +4,7 @@ import { KNOWN_PROGRAMS } from "@/lib/research/contract";
 import {
   MAX_PROGRAM_NAME,
   cleanProgramName,
+  presetLabel,
   programTarget,
   sharedProgramIds,
   splitProgramIds,
@@ -55,6 +56,16 @@ describe("program target", () => {
     expect(whyNotProgramName("Kamino Lend (v2)")).toBeNull();
     // A label joined from several presets must survive a round trip through the form.
     expect(whyNotProgramName(`${KNOWN_PROGRAMS[1].label} + ${KNOWN_PROGRAMS[3].label}`)).toBeNull();
+  });
+
+  it("names presets when no name is given, even past the typed-name limit", () => {
+    const all = KNOWN_PROGRAMS.map((p) => p.id);
+    const label = presetLabel(all);
+    expect(label).toBe(KNOWN_PROGRAMS.map((p) => p.label).join(" + "));
+    expect(label!.length).toBeGreaterThan(MAX_PROGRAM_NAME);
+    expect(programTarget(all, undefined)).toEqual({ programIds: all, programLabel: label });
+    expect(presetLabel([JUP.id, DRIFT])).toBeNull();
+    expect(presetLabel([])).toBeNull();
   });
 
   it("reads several ids from one field", () => {

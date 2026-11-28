@@ -104,7 +104,14 @@ export function programTarget(programIds: unknown, programLabel: unknown): Progr
     if (why) return { error: `programLabel: ${why}` };
     return { programIds: ids, programLabel: name };
   }
+  const label = presetLabel(ids);
+  if (label === null) return { error: "programLabel is required for a program outside the presets" };
+  return { programIds: ids, programLabel: label };
+}
+
+/** The name presets get when the sponsor gives none ("Raydium AMM v4 + Orca Whirlpools"); null if any id is not a preset. */
+export function presetLabel(ids: string[]): string | null {
   const known = ids.map((id) => KNOWN_PROGRAMS.find((p) => p.id === id));
-  if (known.some((p) => !p)) return { error: "programLabel is required for a program outside the presets" };
-  return { programIds: ids, programLabel: known.map((p) => p!.label).join(" + ") };
+  if (ids.length === 0 || known.some((p) => !p)) return null;
+  return known.map((p) => p!.label).join(" + ");
 }
