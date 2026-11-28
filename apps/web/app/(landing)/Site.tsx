@@ -86,8 +86,11 @@ export function SectionHead({ id, n, name, children }: { id: string; n: string; 
   );
 }
 
-/** Announcement bar and top navigation, shared by the home page and /developers. */
-export function SiteHeader() {
+/**
+ * Announcement bar and top navigation, shared by every public page (home, /join, /ledger,
+ * /developers, /docs). `current` marks the link of the page being shown.
+ */
+export function SiteHeader({ current }: { current?: string } = {}) {
   return (
     <>
       <Link href="/ledger" className="pl-announce">
@@ -102,7 +105,12 @@ export function SiteHeader() {
         </Link>
         <nav className="pl-nav__links" aria-label="Site">
           {NAV_LINKS.map((link) => (
-            <Link key={link.label} href={link.href} className="t-nav">
+            <Link
+              key={link.label}
+              href={link.href}
+              className="t-nav"
+              aria-current={link.href === current ? "page" : undefined}
+            >
               {link.label}
             </Link>
           ))}
@@ -115,7 +123,7 @@ export function SiteHeader() {
           <Link href="/research" className="pl-btn pl-btn--primary pl-btn--sm">
             Launch a study
           </Link>
-          <NavMenu links={NAV_LINKS} />
+          <NavMenu links={NAV_LINKS} current={current} />
         </div>
       </header>
     </>

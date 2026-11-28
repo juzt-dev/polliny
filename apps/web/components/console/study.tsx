@@ -173,8 +173,8 @@ export function ProgressCard({ campaign, progress: p }: { campaign: Campaign; pr
         <Rows items={items} />
       </div>
       <p className="cv-p muted">
-        Participants get {usdc2(campaign.rewardUnits)} USDC each. The {pct(campaign.feeBps)} fee is taken as each reward
-        is paid.
+        {usdc2(campaign.rewardUnits)} USDC to each participant. The {pct(campaign.feeBps)} fee on the total is taken as
+        each reward is paid.
       </p>
     </section>
   );

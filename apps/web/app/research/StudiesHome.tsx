@@ -287,8 +287,7 @@ function FirstStudy() {
           Run your first study
         </h2>
         <p className="t-body muted">
-          Paste wallets that used your program. Polliny finds who stopped, drafts the interview, and you pay only for
-          completed interviews.
+          Find who stopped using your program and interview them. Pay only for completed interviews.
         </p>
       </div>
       <div className="cv-row">

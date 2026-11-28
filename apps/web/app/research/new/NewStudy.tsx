@@ -219,7 +219,7 @@ function Cohort({
   else if (check.skipped.length > 0) {
     const k = check.skipped.length;
     note = `${n} ${n === 1 ? "wallet" : "wallets"} will be read. The ${k} ${k === 1 ? "line" : "lines"} above ${k === 1 ? "is" : "are"} skipped.`;
-  } else note = "Nothing is saved until the study is drafted. Reading takes about a minute.";
+  } else note = "Reading takes about a minute.";
 
   function onDrop(e: DragEvent<HTMLTextAreaElement>) {
     const file = e.dataTransfer.files[0];
@@ -246,7 +246,7 @@ function Cohort({
       <PageHead
         crumb={newStudyCrumb}
         title="Who do you want to hear from?"
-        sub="Paste wallets that used your program. Polliny reads their public history and finds who stopped."
+        sub="Paste wallets that used your program. Polliny finds who stopped."
       />
       <Steps current={0} />
       <ErrorNote text={error} />
@@ -332,13 +332,7 @@ function Cohort({
           <h2 id="cohort-reads" className="cv-h3">
             What Polliny reads
           </h2>
-          <p className="cv-p">
-            Each wallet’s public transactions on Solana mainnet, to count who stopped using the program.
-          </p>
-          <p className="cv-p muted">
-            Read-only: no wallet is contacted and nothing is signed. The draft is written from totals only, never from
-            addresses.
-          </p>
+          <p className="cv-p muted">Public mainnet history, read-only. Nothing is signed; the draft uses totals only.</p>
         </aside>
       </div>
     </WizardPage>
@@ -402,7 +396,7 @@ function Reading({ count, scan, onCancel }: { count: number; scan: string; onCan
       <PageHead
         crumb={newStudyCrumb}
         title={`Reading ${count} ${count === 1 ? "wallet" : "wallets"}`}
-        sub="About a minute. Results appear here as soon as every wallet is read."
+        sub="About a minute."
       />
       <Steps current={1} />
       <section className="cv-card cv-pad" aria-label="Progress">
@@ -530,7 +524,7 @@ function Signal({
             <Button onClick={onBack}>Change cohort</Button>
           </WizardBar>
         ) : (
-          <WizardBar note="Next, Polliny drafts a study from this signal. You edit everything before money moves.">
+          <WizardBar note="You can edit the draft before any money moves.">
             <Button variant="secondary" onClick={onBack}>
               Back
             </Button>
@@ -594,12 +588,9 @@ function Evidence({ groups, scan }: { groups: WalletGroups; scan: number }) {
   return (
     <section className="cv-sec" aria-labelledby="signal-evidence">
       <div className="cv-sec__head">
-        <div className="cv-stack cv-stack--4">
-          <h2 id="signal-evidence" className="cv-h2">
-            Evidence per wallet
-          </h2>
-          <p className="cv-p muted">Read from mainnet. The draft uses the totals, not these addresses.</p>
-        </div>
+        <h2 id="signal-evidence" className="cv-h2">
+          Evidence per wallet
+        </h2>
         <div className="cv-seg" role="group" aria-label="Filter wallets">
           {keys.map((k) => (
             <button
@@ -710,7 +701,7 @@ function Drafting({ stopped }: { stopped: number }) {
       <PageHead
         crumb={newStudyCrumb}
         title="Drafting your study"
-        sub={`From the ${stopped} stopped wallets and their history. Usually under a minute.`}
+        sub={`From ${stopped} stopped wallets. Usually under a minute.`}
       />
       <Steps current={2} />
       <div className="cv-split">
