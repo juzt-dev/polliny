@@ -24,5 +24,11 @@
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "toml": "^5.0.1",
+      "jayson": "^5.1.0"
+    }
   }
 }
