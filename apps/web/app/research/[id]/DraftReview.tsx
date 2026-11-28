@@ -177,7 +177,7 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
       <PageHead
         crumb={newStudyCrumb}
         title="Review the draft"
-        sub="Polliny wrote this from the signal. Edit anything before money moves."
+        sub="Edit anything before money moves."
         actions={
           saved.snapshotId ? (
             redrafting ? (
@@ -195,7 +195,7 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
       <div className="cv-split">
         <section className="cv-card" aria-label="Study draft">
           <fieldset className="cv-fieldset" disabled={redrafting}>
-            <Group title="Reward and places" hint="Fixed on chain once you publish">
+            <Group title="Reward and places" hint="Fixed at publish">
               <div className="cv-grid2">
                 <UnitField
                   id="d-reward"
@@ -211,12 +211,11 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
                   label="Places"
                   value={form.places}
                   error={errors.places}
-                  hint="Anyone who meets the rule below can join, not only your cohort."
                   onChange={(v) => set("places", v)}
                 />
               </div>
             </Group>
-            <Group title="Who can join" hint="Checked on chain when a participant signs in">
+            <Group title="Who can join" hint="Any wallet that meets this, not only your cohort">
               <div className="cv-grid2">
                 <UnitField
                   id="d-inactive"
@@ -231,12 +230,12 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
                   label="Minimum past transactions"
                   value={form.minTx}
                   error={errors.minTx}
-                  hint={`Counted in the wallet’s latest ${saved.eligibility.scanLimit} transactions`}
+                  hint={`In its latest ${saved.eligibility.scanLimit}`}
                   onChange={(v) => set("minTx", v)}
                 />
               </div>
             </Group>
-            <Group title="Interview guide" hint="The interviewer asks each one, in this order">
+            <Group title="Interview guide" hint="Asked in this order">
               <ProseField
                 id="d-opening"
                 label="Opening line"
@@ -251,7 +250,7 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
                 onChange={(q) => set("questions", q)}
               />
             </Group>
-            <Group title="When an interview counts" hint="Shown to participants. The reward never depends on the answers.">
+            <Group title="When an interview counts" hint="Never depends on what they say">
               <div className="cv-grid2">
                 <UnitField
                   id="d-minutes"
@@ -315,7 +314,7 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
               ]}
             />
           </div>
-          <p className="cv-p muted">Unused budget comes back to your vault when you close the study.</p>
+          <p className="cv-p muted">Unused budget returns when you close the study.</p>
         </aside>
       </div>
     </WizardPage>

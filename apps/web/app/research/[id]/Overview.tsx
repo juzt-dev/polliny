@@ -34,8 +34,7 @@ export function Overview() {
     return (
       <>
         <Note role="status">
-          <b>Your study is live.</b> Post the invite link where your users are. You pay only when someone completes an
-          interview.
+          <b>Your study is live.</b> Share the invite link with your users.
         </Note>
         <ShareCard campaign={c} />
         <div className="cv-split cv-split--even">
@@ -54,7 +53,7 @@ export function Overview() {
             </h2>
           </div>
           <div className="cv-card cv-emptyline">
-            No interviews yet. New interviews show up here about a minute after the call ends.
+            No interviews yet.
           </div>
         </section>
       </>
@@ -82,7 +81,7 @@ export function Overview() {
           <b>
             All {progress.max} {progress.max === 1 ? "place is" : "places are"} taken.
           </b>{" "}
-          The invite link no longer lets people join. Read the findings once the last interviews finish.
+          The invite link is closed.
         </Note>
       ) : null}
       <div className="cv-split cv-split--even">

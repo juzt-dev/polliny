@@ -76,8 +76,7 @@ function ReviewQueue({
         {pending > 0 ? `${pending} interview${pending === 1 ? "" : "s"} waiting for your decision` : "Reviewed interviews"}
       </h2>
       <p className="cv-p muted">
-        These interviews appeared off-topic or could not be checked. Review whether the answers address the study,
-        not whether they are positive. Approving allows the participant to claim; rejecting frees the slot.
+        Off-topic or unchecked. Judge relevance, not tone: approve to let them claim, reject to free the place.
       </p>
       <ErrorNote text={error} />
       {items.map(({ sessionId, completedAt, review, answers }) => (
@@ -123,9 +122,7 @@ function InterviewList() {
   const all = list.interviews;
   if (all.length === 0) {
     return (
-      <div className="cv-card cv-emptyline">
-        No interviews yet. New interviews show up here about a minute after the call ends.
-      </div>
+      <div className="cv-card cv-emptyline">No interviews yet.</div>
     );
   }
 
@@ -322,9 +319,7 @@ function StatusSection({
         <Working>
           {i.callStarted ? `Running now${since !== null ? ` · ${callLength(since)}` : ""}` : "Joined. The call has not started yet."}
         </Working>
-        <p className="cv-p muted">
-          The checks appear about a minute after the call ends. There is nothing to do yet.
-        </p>
+        <p className="cv-p muted">Checks appear about a minute after the call.</p>
       </>
     );
   } else if (status === "not_paid") {
@@ -332,7 +327,7 @@ function StatusSection({
     body = (
       <Note tone="quiet">
         <b>Not paid.</b> {missed.length > 0 ? `It missed: ${missed.join(", ")}.` : "It did not meet the completion rules."}{" "}
-        The place is open again and the budget stays in the study.
+        The place is open again.
       </Note>
     );
   } else if (status === "payout_failed") {
@@ -350,8 +345,7 @@ function StatusSection({
   } else if (status === "ended") {
     body = (
       <Note tone="quiet">
-        <b>No result.</b> The call&apos;s result did not reach Polliny before its time ran out. Nothing was paid and the
-        place is open again.
+        <b>No result.</b> The call timed out. Nothing was paid; the place is open again.
       </Note>
     );
   }

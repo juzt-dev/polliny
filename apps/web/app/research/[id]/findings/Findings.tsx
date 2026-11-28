@@ -51,8 +51,7 @@ export function Findings() {
               {completed} completed {completed === 1 ? "interview is" : "interviews are"} ready to read.
             </p>
             <p className="cv-p muted">
-              Polliny groups answers into themes and checks every quote against its transcript. Interviews waiting for
-              your review are left out.
+              Every quote is checked against its transcript. Interviews awaiting review are left out.
             </p>
             <ErrorNote text={error} />
             <div>
@@ -80,8 +79,7 @@ export function Findings() {
               ) : null}
             </div>
             <p className="cv-p muted">
-              Themes, quotes and recommendations show up here once enough interviews finish. Share the invite link to
-              get more people in.
+              Themes and quotes appear once enough interviews finish.
             </p>
           </>
         )}

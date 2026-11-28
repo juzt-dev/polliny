@@ -25,9 +25,9 @@ const VISIBILITY_OPTIONS: { value: StudyVisibility; title: string; text: string 
   {
     value: "public",
     title: "Public",
-    text: "Listed on Polliny’s study market. Anyone whose wallet matches can join.",
+    text: "Listed on the study market.",
   },
-  { value: "invite", title: "Invite-only", text: "Only people with your study link can find it." },
+  { value: "invite", title: "Invite-only", text: "Only people with your link." },
 ];
 
 const errText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
@@ -231,7 +231,7 @@ export function FundStudy({ id }: { id: string }) {
               title="Open your reward vault"
               text={
                 <>
-                  One time. A Polliny account on Solana that only you can withdraw from.
+                  One time. Only you can withdraw from it.
                   {rowError("open")}
                 </>
               }
@@ -301,7 +301,7 @@ export function FundStudy({ id }: { id: string }) {
               title={`Reserve ${usdc2(funding.budgetUnits)} USDC for this study`}
               text={
                 <>
-                  Moves it from available to reserved. Polliny can pay it only to participants who complete.
+                  Paid out only for completed interviews.
                   {rowError("reserve")}
                 </>
               }
@@ -363,10 +363,7 @@ export function FundStudy({ id }: { id: string }) {
               ]}
             />
           </div>
-          <p className="cv-p muted">
-            After publishing, the reward and places are fixed on chain. Close the study any time to get unused budget
-            back.
-          </p>
+          <p className="cv-p muted">Reward and places are fixed at publish. Unused budget returns when you close.</p>
           <fieldset className="cv-fieldset" disabled={publishing}>
             <legend className="cv-legend cv-p muted">Who can find this study</legend>
             <div className="cv-opts">
@@ -418,7 +415,7 @@ function FundFrame({ id, bar, children }: { id: string; bar?: ReactNode; childre
       <PageHead
         crumb={newStudyCrumb}
         title="Fund and publish"
-        sub="Three devnet transactions. You approve each one in your wallet."
+        sub="Three devnet transactions, each approved in your wallet."
       />
       <Steps current={3} links={{ 2: `/research/${id}` }} />
       {children}
