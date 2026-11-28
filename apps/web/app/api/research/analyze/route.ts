@@ -1,7 +1,7 @@
 import { parseWallet } from "@/lib/chain";
 import { internalError, jsonError, readJsonObject } from "@/lib/http";
 import { programTarget } from "@/lib/research/programs";
-import { MAX_COHORT, MAX_SCAN_LIMIT, analyzeCohort } from "@/lib/research/service";
+import { MAX_COHORT, MAX_SCAN_LIMIT, analyzeCohort, checkTargetPrograms } from "@/lib/research/service";
 import { noStore } from "@/lib/research/routes";
 import { requireSponsorSession } from "@/lib/session";
 
@@ -37,6 +37,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
+    const notProgram = await checkTargetPrograms(target.programIds);
+    if (notProgram) return jsonError(400, notProgram);
     const snapshot = await analyzeCohort({
       sponsor: auth.sponsor,
       programIds: target.programIds,

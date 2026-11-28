@@ -26,7 +26,15 @@ import {
   type WalletActivity,
 } from "@/lib/research/contract";
 import { shortAddr } from "@/lib/format";
-import { MAX_PROGRAM_NAME, cleanProgramName, whyNotProgramId, whyNotProgramName } from "@/lib/research/programs";
+import {
+  MAX_PROGRAM_NAME,
+  MAX_TARGET_PROGRAMS,
+  cleanProgramName,
+  presetLabel,
+  splitProgramIds,
+  whyNotProgramIds,
+  whyNotProgramName,
+} from "@/lib/research/programs";
 import {
   MIN_STOPPED,
   type WalletGroups,
@@ -46,20 +54,27 @@ const EMPTY: CohortForm = { programId: KNOWN_PROGRAMS[0].id, otherId: "", otherN
 
 const errText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
-/** The program part of the analyze request. */
+/** The program part of the analyze request; an empty name leaves presets their own. */
 function targetOf(f: CohortForm): { programIds: string[]; programLabel?: string } {
   if (f.programId !== OTHER) return { programIds: [f.programId] };
-  return { programIds: [f.otherId.trim()], programLabel: cleanProgramName(f.otherName) };
+  const name = cleanProgramName(f.otherName);
+  return { programIds: splitProgramIds(f.otherId), ...(name ? { programLabel: name } : {}) };
 }
 
-/** The cohort form refilled from an earlier analysis (after a reload on the signal step). */
+/**
+ * The cohort form refilled from an earlier analysis (after a reload on the signal step). Anything
+ * but one preset under its own name (several programs, a custom id or name) comes back as Other,
+ * so the next analysis keeps the same target. A name the presets generated is left out: the
+ * server makes it again, and it can be longer than a typed name may be.
+ */
 function cohortFrom(s: Snapshot): CohortForm {
-  const id = s.metrics.programIds[0] ?? EMPTY.programId;
-  const preset = KNOWN_PROGRAMS.some((p) => p.id === id);
+  const ids = s.metrics.programIds;
+  const generated = presetLabel(ids) === s.metrics.programLabel;
+  const asPreset = ids.length === 1 && generated;
   return {
-    programId: preset ? id : OTHER,
-    otherId: preset ? "" : id,
-    otherName: preset ? "" : s.metrics.programLabel,
+    programId: asPreset ? ids[0] : ids.length ? OTHER : EMPTY.programId,
+    otherId: asPreset ? "" : ids.join(", "),
+    otherName: generated ? "" : s.metrics.programLabel,
     text: s.wallets.map((w) => w.wallet).join("\n"),
     days: String(s.metrics.inactivityDays),
     scan: String(s.metrics.scanLimitPerWallet),
@@ -216,8 +231,10 @@ function Cohort({
   const otherId = form.otherId.trim();
   const otherName = cleanProgramName(form.otherName);
   // Problems show once something is typed; an empty field only holds the button back.
-  const idWhy = other ? whyNotProgramId(otherId) : null;
-  const nameWhy = other ? whyNotProgramName(otherName) : null;
+  const idWhy = other ? whyNotProgramIds(otherId) : null;
+  // Presets have their own names, so only ids outside them need one typed.
+  const nameOptional = other && !otherName && presetLabel(splitProgramIds(otherId)) !== null;
+  const nameWhy = other && !nameOptional ? whyNotProgramName(otherName) : null;
 
   let status: { text: string; bad: boolean } | null = null;
   if (check.lines > 0) {
@@ -230,7 +247,7 @@ function Cohort({
   }
 
   let why: string | null = null;
-  if (idWhy || nameWhy) why = "Enter the program id and its name to continue.";
+  if (idWhy || nameWhy) why = "Enter the program ids and a name to continue.";
   else if (n === 0) why = "Paste at least one wallet to analyze.";
   else if (tooMany) why = `Remove ${n - MAX_COHORT} ${n - MAX_COHORT === 1 ? "wallet" : "wallets"}; one study reads up to ${MAX_COHORT}.`;
   else if (daysError || scanError) why = "Fix the numbers above to continue.";
@@ -279,9 +296,10 @@ function Cohort({
               <div className="cv-grid2">
                 <TextField
                   id="cohort-program-id"
-                  label="Program id"
+                  label="Program ids"
                   value={form.otherId}
                   error={otherId ? idWhy : null}
+                  hint={`Up to ${MAX_TARGET_PROGRAMS}, separated by commas.`}
                   mono
                   onChange={(v) => set("otherId", v)}
                 />

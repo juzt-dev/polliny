@@ -1,7 +1,14 @@
 import "server-only";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { checkEligibility, computeCohortMetrics, rpcHostOf, scanWallet } from "@/lib/research/analytics";
-import type { Campaign, EligibilityRules, SessionView, WalletActivity } from "@/lib/research/contract";
+import {
+  type Campaign,
+  type EligibilityRules,
+  KNOWN_PROGRAMS,
+  type SessionView,
+  type WalletActivity,
+} from "@/lib/research/contract";
+import { whyNotDeployed } from "@/lib/research/programs";
 import { type Conversation, checkCompletion, isFinal } from "@/lib/research/elevenlabs";
 import {
   type SessionRow,
@@ -24,6 +31,19 @@ export function analyticsSource(): { connection: Connection; network: string; rp
 }
 
 export { MAX_COHORT, MAX_SCAN_LIMIT } from "./contract";
+
+/** Ids outside the presets must be deployed programs on the analytics network; returns why not, or null. */
+export async function checkTargetPrograms(programIds: string[]): Promise<string | null> {
+  const custom = programIds.filter((id) => !KNOWN_PROGRAMS.some((p) => p.id === id));
+  if (custom.length === 0) return null;
+  const src = analyticsSource();
+  const accounts = await src.connection.getMultipleAccountsInfo(custom.map((id) => new PublicKey(id)));
+  for (const [i, id] of custom.entries()) {
+    const why = whyNotDeployed(id, accounts[i], src.network);
+    if (why) return why;
+  }
+  return null;
+}
 
 export async function analyzeCohort(input: {
   sponsor: string;
