@@ -293,6 +293,29 @@ export async function getParticipant(id: string): Promise<ParticipantRow | null>
   return data;
 }
 
+/** The wallet's participant record in a study, if it ever verified there. */
+export async function findParticipant(campaignId: string, wallet: string): Promise<ParticipantRow | null> {
+  const { data, error } = await db()
+    .from("research_participants")
+    .select("*")
+    .eq("campaign_id", campaignId)
+    .eq("wallet", wallet)
+    .maybeSingle();
+  if (error) throw new Error(`find participant: ${error.message}`);
+  return data;
+}
+
+/** Issues a returning participant a new token; consent and eligibility stay as recorded. */
+export async function rotateParticipantToken(id: string, tokenHash: string): Promise<ParticipantRow> {
+  const res = await db()
+    .from("research_participants")
+    .update({ token_hash: tokenHash, verified_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("*")
+    .single();
+  return must(res, "rotate participant token") as ParticipantRow;
+}
+
 // ---------------------------------------------------------------- sessions
 
 export type SessionRow = {
@@ -407,6 +430,29 @@ export async function finishSession(
 export async function listCampaignSessions(campaignId: string): Promise<SessionRow[]> {
   const res = await db().from("research_sessions").select("*").eq("campaign_id", campaignId);
   return must(res, "list sessions") as SessionRow[];
+}
+
+/**
+ * The session a returning participant should see: a passed interview first,
+ * then any other finished one, then one still in progress. A bare reservation
+ * (never started) is nothing to restore.
+ */
+export function pickRestorableSession(sessions: SessionRow[]): SessionRow | null {
+  const rank = (s: SessionRow) =>
+    s.status === "completed" && s.completion?.passed
+      ? 0
+      : s.status === "completed" || s.status === "rejected" || s.status === "expired"
+        ? 1
+        : s.status === "in_progress"
+          ? 2
+          : 3;
+  const best = [...sessions].sort((a, b) => rank(a) - rank(b))[0];
+  return best && rank(best) < 3 ? best : null;
+}
+
+export async function listParticipantSessions(participantId: string): Promise<SessionRow[]> {
+  const res = await db().from("research_sessions").select("*").eq("participant_id", participantId);
+  return must(res, "list participant sessions") as SessionRow[];
 }
 
 // ---------------------------------------------------------------- registration top-ups

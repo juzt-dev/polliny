@@ -7,13 +7,14 @@ import { describeTxError } from "@/lib/client/chain";
 import {
   daysAgo,
   loadParticipant,
+  participantApi,
   researchApi,
   saveParticipant,
   signText,
   type StoredParticipant,
   useHydrated,
 } from "@/lib/client/research";
-import { loadSessionId, useInterview } from "@/lib/client/researchInterview";
+import { loadSessionId, saveSessionId, useInterview } from "@/lib/client/researchInterview";
 import { useWallet } from "@/lib/client/wallet";
 import type { Challenge, PublicCampaign, VerifyResult } from "@/lib/research/contract";
 import { shortAddr } from "@/lib/format";
@@ -21,7 +22,7 @@ import { CallStage } from "./CallStage";
 import { ReadyStage } from "./ReadyStage";
 import { CheckingStage, ResultStage } from "./ResultStage";
 import { Steps } from "./Stage";
-import { formatDuration, stepStates, usdcFixed, type View } from "./stageLogic";
+import { flowView, formatDuration, stepStates, usdcFixed } from "./stageLogic";
 
 export function ParticipantPortal({ id }: { id: string }) {
   const [campaign, setCampaign] = useState<PublicCampaign | null>(null);
@@ -67,33 +68,39 @@ function Flow({
 }) {
   const interview = useInterview(participant?.token ?? null);
   const resumed = useRef(false);
+  const [restored, setRestored] = useState(false);
   const { verify, phase, session } = interview;
+  const closed = campaign.status === "closed";
 
-  // A reload after the call: pick the stored session up again.
+  // A reload after the call picks the stored session up again. On a closed
+  // study a participant who signed in again (no stored session in this tab)
+  // asks the server for their interview, so a passed one can still be claimed.
   useEffect(() => {
     if (resumed.current || !participant) return;
     resumed.current = true;
-    const sessionId = loadSessionId(participant.token);
-    if (sessionId) void verify(sessionId);
-  }, [participant, verify]);
+    const token = participant.token;
+    const stored = loadSessionId(token);
+    const restore = async () => {
+      let sessionId = stored;
+      if (!sessionId && closed) {
+        const found = await participantApi<{ sessionId: string | null }>(token, "GET", "/api/research/interviews").catch(
+          () => null,
+        );
+        sessionId = found?.sessionId ?? null;
+        if (sessionId) saveSessionId(token, sessionId);
+      }
+      if (sessionId) await verify(sessionId);
+    };
+    void restore().finally(() => setRestored(true));
+  }, [participant, verify, closed]);
 
-  const finished =
-    session && (session.status === "completed" || session.status === "rejected" || session.status === "expired");
-
-  const view: View =
-    campaign.status !== "live"
-      ? { kind: "closed" }
-      : !participant
-        ? { kind: "consent" }
-        : !participant.verify.eligible
-          ? { kind: "not_eligible" }
-          : finished
-            ? { kind: "result", status: session.status, reward: session.reward }
-            : phase === "verifying" || phase === "done"
-              ? { kind: "checking" }
-              : phase === "starting" || phase === "live" || phase === "ending"
-                ? { kind: "call" }
-                : { kind: "ready" };
+  const view = flowView({
+    campaignStatus: campaign.status,
+    participant: participant ? { eligible: participant.verify.eligible } : null,
+    session,
+    phase,
+    restoring: !restored,
+  });
   const reading = view.kind === "closed" || view.kind === "consent" || view.kind === "not_eligible";
 
   return (
@@ -120,10 +127,27 @@ function Flow({
 
         {view.kind === "closed" ? (
           <div className="ps-split">
-            <div>
-              <p className="pl-notice pl-notice--error" role="alert">
-                This study is not accepting participants right now.
-              </p>
+            <div className="ps-rail">
+              {view.signedIn ? (
+                <>
+                  <p className="pl-notice pl-notice--error" role="alert">
+                    This study closed before an interview from this wallet was recorded, so there is no reward to
+                    claim.
+                  </p>
+                  <p>
+                    <button type="button" className="ps-quiet" onClick={() => onParticipant(null)}>
+                      Use a different wallet
+                    </button>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="pl-notice pl-notice--error" role="alert">
+                    This study is not accepting new participants.
+                  </p>
+                  {closed ? <JoinStep campaign={campaign} onVerified={onParticipant} returning /> : null}
+                </>
+              )}
             </div>
             <StudyRail campaign={campaign} />
           </div>
@@ -233,18 +257,25 @@ function StudyRail({ campaign }: { campaign: PublicCampaign }) {
   );
 }
 
+/**
+ * Consent and wallet signature. `returning` is the closed-study version: no new
+ * consent, just a signature so a wallet that already took part can read its
+ * result and claim (the server lets only such a wallet in).
+ */
 function JoinStep({
   campaign,
   onVerified,
+  returning = false,
 }: {
   campaign: PublicCampaign;
   onVerified: (p: StoredParticipant) => void;
+  returning?: boolean;
 }) {
   const wallet = useWallet();
   const [agreed, setAgreed] = useState<boolean[]>(() => campaign.consentText.map(() => false));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const allAgreed = agreed.every(Boolean);
+  const allAgreed = returning || agreed.every(Boolean);
 
   async function verify() {
     setError(null);
@@ -270,6 +301,42 @@ function JoinStep({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (returning) {
+    return (
+      <section className="pl-card rs-card" aria-labelledby="rs-join">
+        <div className="rs-card__head">
+          <div>
+            <h2 id="rs-join" className="t-heading">
+              Took part already?
+            </h2>
+          </div>
+        </div>
+        <p className="t-small muted">
+          Sign with the wallet you used to see your result and claim a reward you earned. It is a free message
+          signature, not a transaction.
+        </p>
+        {!wallet.walletName ? (
+          <p className="pl-notice pl-notice--error" role="alert">
+            Install Phantom (or another Solana wallet) to sign in.
+          </p>
+        ) : (
+          <div className="pl-btns">
+            {!wallet.address ? (
+              <Button onClick={() => void wallet.connect()} disabled={wallet.connecting}>
+                {wallet.connecting ? "Connecting…" : `Connect ${wallet.walletName}`}
+              </Button>
+            ) : (
+              <Button onClick={verify} disabled={busy}>
+                {busy ? "Signing in…" : `Sign in with ${shortAddr(wallet.address)}`}
+              </Button>
+            )}
+          </div>
+        )}
+        <ErrorNote text={error} />
+      </section>
+    );
   }
 
   return (

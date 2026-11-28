@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   callProgress,
+  flowView,
+  type FlowInput,
   formatClock,
   formatDuration,
   interviewChips,
@@ -123,5 +125,47 @@ describe("interviewChips", () => {
     const chips = interviewChips({ passed: true, durationSecs: 214, userTurns: 5, reasons: [] }, criteria);
     expect(chips.map((c) => c.state)).toEqual(["pass", "pass"]);
     expect(chips[0].of).toBeUndefined();
+  });
+});
+
+describe("flowView", () => {
+  const base: FlowInput = {
+    campaignStatus: "live",
+    participant: { eligible: true },
+    session: null,
+    phase: "idle",
+    restoring: false,
+  };
+  const passed = { status: "completed" as const, reward: reward("allocated") };
+
+  it("walks a live study from consent to the call", () => {
+    expect(flowView({ ...base, participant: null })).toEqual({ kind: "consent" });
+    expect(flowView({ ...base, participant: { eligible: false } })).toEqual({ kind: "not_eligible" });
+    expect(flowView(base)).toEqual({ kind: "ready" });
+    expect(flowView({ ...base, phase: "live" })).toEqual({ kind: "call" });
+    expect(flowView({ ...base, phase: "verifying" })).toEqual({ kind: "checking" });
+  });
+
+  it("keeps a passed interview claimable after the study closes", () => {
+    expect(flowView({ ...base, campaignStatus: "closed", session: passed })).toEqual({
+      kind: "result",
+      status: "completed",
+      reward: passed.reward,
+    });
+  });
+
+  it("restores a returning participant on a closed study before deciding", () => {
+    const closed = { ...base, campaignStatus: "closed" as const };
+    expect(flowView({ ...closed, restoring: true })).toEqual({ kind: "checking" });
+    expect(flowView({ ...closed, phase: "verifying" })).toEqual({ kind: "checking" });
+    expect(flowView(closed)).toEqual({ kind: "closed", signedIn: true });
+    expect(flowView({ ...closed, participant: null, restoring: true })).toEqual({ kind: "closed", signedIn: false });
+  });
+
+  it("never offers a new interview on a closed study", () => {
+    for (const phase of ["idle", "error", "starting"] as const) {
+      const view = flowView({ ...base, campaignStatus: "closed", phase });
+      expect(view.kind).toBe("closed");
+    }
   });
 });

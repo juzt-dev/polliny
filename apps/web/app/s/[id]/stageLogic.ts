@@ -1,4 +1,11 @@
-import type { CompletionCheck, CompletionCriteria, RewardView, SessionState } from "@/lib/research/contract";
+import type { CallPhase } from "@/lib/client/researchInterview";
+import type {
+  CampaignStatus,
+  CompletionCheck,
+  CompletionCriteria,
+  RewardView,
+  SessionState,
+} from "@/lib/research/contract";
 
 /**
  * Pure helpers behind the participant stage: what the clock, the dial, the step strip and the
@@ -55,13 +62,43 @@ export type StepState = "done" | "current" | "bad" | "todo";
 
 /** Where the participant is, as the page decides it. */
 export type View =
-  | { kind: "closed" }
+  /** No new interviews. `signedIn` is a wallet that took part but has nothing to restore. */
+  | { kind: "closed"; signedIn: boolean }
   | { kind: "consent" }
   | { kind: "not_eligible" }
   | { kind: "ready" }
   | { kind: "call" }
   | { kind: "checking" }
   | { kind: "result"; status: SessionState; reward: RewardView | null };
+
+export type FlowInput = {
+  campaignStatus: CampaignStatus;
+  participant: { eligible: boolean } | null;
+  session: { status: SessionState; reward: RewardView | null } | null;
+  phase: CallPhase;
+  /** The page is still looking for the participant's earlier interview. */
+  restoring: boolean;
+};
+
+/**
+ * Which view the page shows. A finished interview always shows its result, so a
+ * passed one stays claimable after the sponsor closes the study; a closed study
+ * only ever refuses a new interview.
+ */
+export function flowView({ campaignStatus, participant, session, phase, restoring }: FlowInput): View {
+  const finished =
+    session && (session.status === "completed" || session.status === "rejected" || session.status === "expired");
+  if (participant && finished) return { kind: "result", status: session.status, reward: session.reward };
+  if (participant && (phase === "verifying" || phase === "done")) return { kind: "checking" };
+  if (campaignStatus !== "live") {
+    if (participant && restoring) return { kind: "checking" };
+    return { kind: "closed", signedIn: participant !== null };
+  }
+  if (!participant) return { kind: "consent" };
+  if (!participant.eligible) return { kind: "not_eligible" };
+  if (phase === "starting" || phase === "live" || phase === "ending") return { kind: "call" };
+  return { kind: "ready" };
+}
 
 /** The four steps: agree and connect, wallet check, interview, reward. */
 export function stepStates(view: View): [StepState, StepState, StepState, StepState] {

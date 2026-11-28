@@ -3,7 +3,7 @@ import { internalError, jsonError, readJsonObject } from "@/lib/http";
 import { CHALLENGE_PURPOSE, CHALLENGE_TTL_MS, appDomain, challengeMessage, newNonce } from "@/lib/research/auth";
 import type { Challenge } from "@/lib/research/contract";
 import { noStore } from "@/lib/research/routes";
-import { getCampaign, insertChallenge } from "@/lib/research/store";
+import { findParticipant, getCampaign, insertChallenge } from "@/lib/research/store";
 
 /**
  * `POST /api/research/participants/challenge { campaignId, wallet }` → a
@@ -17,7 +17,12 @@ export async function POST(request: Request): Promise<Response> {
   if (!wallet) return jsonError(400, "invalid wallet");
   try {
     const campaign = await getCampaign(campaignId);
-    if (!campaign || campaign.status !== "live") return jsonError(404, "study not found or not open");
+    if (!campaign || campaign.status === "draft") return jsonError(404, "study not found or not open");
+    // A closed study takes no one new, but a wallet that already took part
+    // may sign in again to see its result and claim its reward.
+    if (campaign.status === "closed" && !(await findParticipant(campaignId, wallet))) {
+      return jsonError(403, "this study is closed to new participants");
+    }
     const nonce = newNonce();
     const expiresAt = new Date(Date.now() + CHALLENGE_TTL_MS).toISOString();
     const message = challengeMessage({ domain: appDomain(request), campaignId, wallet, nonce, expiresAt });
