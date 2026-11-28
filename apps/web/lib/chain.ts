@@ -4,7 +4,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
 import { type RewardVault, type StudyBudget, readStudy, readVault, vaultTokenAddress } from "@/lib/escrow";
-import { MAX_TX_VERSION } from "@/lib/research/analytics";
+import { MAX_TX_VERSION, mapLimit } from "@/lib/research/analytics";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
@@ -69,10 +69,16 @@ export async function fetchStudy(sponsor: string, campaignId: string): Promise<S
   return readStudy(program, toPubkey(sponsor, "sponsor wallet"), campaignId);
 }
 
+/** How many vault transactions are fetched at once; public RPCs rate-limit batches and bursts. */
+const VAULT_TX_CONCURRENCY = 2;
+
 /**
  * The latest changes of a sponsor's vault token account, newest first: one
  * entry per successful transaction that touched it, with the signed change in
- * USDC base units (0 when the balance did not move).
+ * USDC base units (0 when the balance did not move). Transactions are fetched
+ * one per request, a few at a time: public devnet answers a JSON-RPC batch of
+ * them with 429. A transaction that cannot be read drops only its own entry;
+ * when none can be read the call throws, so an outage never looks like no activity.
  */
 export async function fetchVaultMoves(
   sponsor: string,
@@ -82,11 +88,20 @@ export async function fetchVaultMoves(
   const token = vaultTokenAddress(toPubkey(sponsor, "sponsor wallet"));
   const sigs = (await connection.getSignaturesForAddress(token, { limit })).filter((s) => !s.err);
   if (sigs.length === 0) return [];
-  // One transaction newer than the version asked for fails the whole batch, so ask for the newest one.
-  const txs = await connection.getParsedTransactions(
-    sigs.map((s) => s.signature),
-    { maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: "confirmed" },
+  const failures: unknown[] = [];
+  const txs = await mapLimit(sigs, VAULT_TX_CONCURRENCY, (s) =>
+    connection
+      // Asking for an older version than the transaction's makes the RPC refuse it.
+      .getParsedTransaction(s.signature, { maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: "confirmed" })
+      .catch((err: unknown) => {
+        failures.push(err);
+        return null;
+      }),
   );
+  if (failures.length === sigs.length) throw failures[0];
+  if (failures.length > 0) {
+    console.warn(`[chain] vault activity: ${failures.length} of ${sigs.length} transactions unreadable`, failures[0]);
+  }
   return sigs.flatMap((s, i) => {
     const tx = txs[i];
     if (!tx?.meta) return [];

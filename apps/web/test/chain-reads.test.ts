@@ -84,42 +84,61 @@ describe("fetchRewardVault", () => {
 });
 
 describe("fetchVaultMoves", () => {
-  it("reads a history that holds a version 1 transaction", async () => {
-    const sponsor = Keypair.generate().publicKey;
-    const token = vaultTokenAddress(sponsor);
-    const other = Keypair.generate().publicKey;
-    const parsed = (version: 0 | 1, pre: string, post: string) => ({
-      version,
-      transaction: { message: { accountKeys: [{ pubkey: other }, { pubkey: token }] } },
-      meta: {
-        preTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: pre } }],
-        postTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: post } }],
-      },
-    });
-    const history = [
-      { sig: "pay", blockTime: 1_795_900_000, tx: parsed(1, "12000000", "6897959") },
-      { sig: "fund", blockTime: 1_795_800_000, tx: parsed(0, "0", "12000000") },
-    ];
+  const sponsor = Keypair.generate().publicKey;
+  const token = vaultTokenAddress(sponsor);
+  const other = Keypair.generate().publicKey;
+  const parsed = (version: 0 | 1, pre: string, post: string) => ({
+    version,
+    transaction: { message: { accountKeys: [{ pubkey: other }, { pubkey: token }] } },
+    meta: {
+      preTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: pre } }],
+      postTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: post } }],
+    },
+  });
+  const history = [
+    { sig: "pay", blockTime: 1_795_900_000, tx: parsed(1, "12000000", "6897959") },
+    { sig: "fund", blockTime: 1_795_800_000, tx: parsed(0, "0", "12000000") },
+  ];
+  const pay = { signature: "pay", at: new Date(1_795_900_000_000).toISOString(), delta: -5_102_041n };
+  const fund = { signature: "fund", at: new Date(1_795_800_000_000).toISOString(), delta: 12_000_000n };
+
+  /** Like public devnet: batches are rate-limited; a transaction newer than the version asked for is refused. */
+  function useConnection(unreadable: string[] = []) {
     const connection = {
       async getSignaturesForAddress() {
         return history.map((h) => ({ signature: h.sig, blockTime: h.blockTime, err: null }));
       },
-      // Like the RPC: one transaction newer than the version asked for fails the whole batch.
-      async getParsedTransactions(sigs: string[], { maxSupportedTransactionVersion }: { maxSupportedTransactionVersion: number }) {
-        const txs = sigs.map((s) => history.find((h) => h.sig === s)!.tx);
-        const newest = Math.max(...txs.map((t) => t.version));
-        if (newest > maxSupportedTransactionVersion) {
-          throw new Error(`failed to get transactions: Transaction version (${newest}) is not supported by the requesting client.`);
+      async getParsedTransactions() {
+        throw new Error("429 Too Many Requests: Too many requests for a specific RPC call");
+      },
+      async getParsedTransaction(sig: string, { maxSupportedTransactionVersion }: { maxSupportedTransactionVersion: number }) {
+        if (unreadable.includes(sig)) throw new Error("429 Too Many Requests");
+        const tx = history.find((h) => h.sig === sig)!.tx;
+        if (tx.version > maxSupportedTransactionVersion) {
+          throw new Error(`failed to get transaction: Transaction version (${tx.version}) is not supported by the requesting client.`);
         }
-        return txs;
+        return tx;
       },
     };
     setChainForTests({ connection, program: {} } as unknown as ChainContext);
+  }
 
-    expect(await fetchVaultMoves(sponsor.toBase58(), 10)).toEqual([
-      { signature: "pay", at: new Date(1_795_900_000_000).toISOString(), delta: -5_102_041n },
-      { signature: "fund", at: new Date(1_795_800_000_000).toISOString(), delta: 12_000_000n },
-    ]);
+  it("reads each transaction on its own, version 1 included", async () => {
+    useConnection();
+    expect(await fetchVaultMoves(sponsor.toBase58(), 10)).toEqual([pay, fund]);
+  });
+
+  it("drops only the entry of a transaction it cannot read", async () => {
+    useConnection(["pay"]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await fetchVaultMoves(sponsor.toBase58(), 10)).toEqual([fund]);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it("fails when no transaction can be read, so an outage never reads as no activity", async () => {
+    useConnection(["pay", "fund"]);
+    await expect(fetchVaultMoves(sponsor.toBase58(), 10)).rejects.toThrow(/429/);
   });
 });
 
