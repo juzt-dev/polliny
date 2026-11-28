@@ -142,7 +142,7 @@ export function CampaignBuilder({
     <form className="pl-card rs-card" onSubmit={save} aria-labelledby="rs-builder-title">
       <div className="rs-card__head">
         <div>
-          <p className="t-caption muted">Study proposal · drafted by Claude, edited by you</p>
+          <p className="t-caption muted">Study proposal · drafted by Polliny, edited by you</p>
           <h2 id="rs-builder-title" className="t-heading">
             {campaign.title}
           </h2>
@@ -152,7 +152,7 @@ export function CampaignBuilder({
 
       {campaign.rationale ? (
         <div className="rs-rationale">
-          <p className="t-caption muted">Why this study (Claude&apos;s reasoning from the signal)</p>
+          <p className="t-caption muted">Why this study (reasoning from the signal)</p>
           <p className="t-small">{campaign.rationale}</p>
         </div>
       ) : null}

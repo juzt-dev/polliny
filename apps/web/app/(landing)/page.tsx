@@ -81,7 +81,7 @@ const STEPS = [
   },
   {
     title: "Reward and understand",
-    body: "A completed interview releases the exact reward on chain. Claude turns transcripts into quoted findings.",
+    body: "A completed interview releases the exact reward on chain. Polliny turns transcripts into quoted findings.",
     Figure: IlRelease,
   },
 ];
@@ -130,7 +130,7 @@ const WHYS = [
   },
   {
     title: "Paid out by the program",
-    body: "The verifier can only send a study’s fixed reward to the verified wallet, once. Claude and ElevenLabs never touch funds.",
+    body: "The verifier can only send a study’s fixed reward to the verified wallet, once. The interviewer and the analysis never touch funds.",
     Figure: IlVerifierOnly,
   },
 ];
@@ -150,7 +150,7 @@ const FAQ = [
   },
   {
     q: "What data does Polliny keep?",
-    a: "With your consent, the interview transcript and your wallet address. No audio is stored and wallet addresses are not sent to Claude. Only the wallet and the amount go on chain.",
+    a: "With your consent, the interview transcript and your wallet address. No audio is stored and wallet addresses are not used in the analysis. Only the wallet and the amount go on chain.",
   },
   {
     q: "Is it trustless?",

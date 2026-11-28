@@ -10,6 +10,7 @@ import {
   ixDeposit,
   ixRegisterParticipant,
   ixPayReward,
+  ixWithdraw,
   rewardVaultPda,
   studyPda,
   vaultTokenPda,
@@ -112,6 +113,9 @@ export const openVaultIx = (sponsor: PublicKey) => ixOpenRewardVault(sponsor);
 
 /** Sponsor-signed: moves `units` USDC from the sponsor's wallet into the vault. */
 export const depositIx = (sponsor: PublicKey, units: bigint) => ixDeposit(sponsor, units);
+
+/** Sponsor-signed: moves `units` of the vault's free balance back to the sponsor's USDC account. */
+export const withdrawIx = (sponsor: PublicKey, units: bigint) => ixWithdraw(sponsor, units);
 
 /**
  * Sponsor-signed: reserves `maxRewards` rewards of `rewardUnits` for the

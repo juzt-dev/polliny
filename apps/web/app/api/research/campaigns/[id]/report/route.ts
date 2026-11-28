@@ -14,7 +14,6 @@ import {
   listCampaignSessions,
   listRewards,
   saveInsights,
-  toRewardView,
 } from "@/lib/research/store";
 
 type Params = { params: Promise<{ id: string }> };
@@ -31,7 +30,8 @@ async function buildReport(campaign: Campaign): Promise<Report> {
   const paid = rewards.filter((r) => r.status === "paid");
   return {
     campaign,
-    snapshot: snapshot ? { id: snapshot.id, metrics: snapshot.metrics, wallets: snapshot.wallets } : null,
+    // No per-wallet list: its activity numbers would match a participant's interview checks.
+    snapshot: snapshot ? { id: snapshot.id, metrics: snapshot.metrics } : null,
     ledger: {
       vaultFreeUnits: vault?.freeUnits ?? null,
       vaultLockedUnits: vault?.lockedUnits ?? null,
@@ -43,7 +43,6 @@ async function buildReport(campaign: Campaign): Promise<Report> {
       paidCount: paid.length,
       paidUnits: paid.reduce((sum, r) => sum + BigInt(r.amount_units), 0n).toString(),
       feeUnits: paid.reduce((sum, r) => sum + BigInt(r.gross_units) - BigInt(r.amount_units), 0n).toString(),
-      rows: rewards.map((r) => ({ ...toRewardView(r), sessionId: r.session_id, createdAt: r.created_at })),
     },
     reviews: reviewItems(sessions),
     insights,
@@ -67,7 +66,10 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     const owned = await requireOwnedCampaign(request, (await params).id);
     if (owned instanceof Response) return owned;
     const { campaign } = owned;
-    if (!process.env.ANTHROPIC_API_KEY) return jsonError(503, "Claude is not configured (ANTHROPIC_API_KEY)");
+    if (!process.env.ANTHROPIC_API_KEY) {
+      console.warn("[research/report] ANTHROPIC_API_KEY is not set");
+      return jsonError(503, "findings are not configured");
+    }
 
     // Only reviewed evidence counts: an interview not checked yet (no claim so far) is reviewed
     // here first, and a flagged one waits for the sponsor's decision.

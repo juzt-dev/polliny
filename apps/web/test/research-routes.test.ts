@@ -90,6 +90,7 @@ const session = (over: Partial<SessionRow> = {}): SessionRow => ({
   campaign_id: CAMPAIGN_ID,
   participant_id: PARTICIPANT_ID,
   status: "in_progress",
+  reserved_at: new Date(Date.now() - 60_000).toISOString(),
   expires_at: new Date(Date.now() + 60_000).toISOString(),
   conversation_id: "conv_1",
   completion: null,
@@ -509,6 +510,7 @@ describe("POST /api/research/participants/verify", () => {
       campaign_id: CAMPAIGN_ID,
       wallet: participantWallet.publicKey.toBase58(),
       token_hash: "old",
+      consent_version: CONSENT_VERSION,
       eligible: true,
       eligibility: { activity: { daysSinceLast: 43 } as never, reasons: [] },
     };

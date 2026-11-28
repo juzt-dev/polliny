@@ -23,7 +23,9 @@ adding a page. You should not need to read `landing.css`.
 
 Fonts (`app/layout.tsx`): PP Neue Montreal as `--font-neue` (local files in `app/fonts/`), JetBrains
 Mono as `--font-jetbrains`. Weights in use: 400, 450 (body), 500 (`pl-wordmark`), 550 (medium).
-The partner marks in the logo strip, `pl-partner--elevenlabs` included, are SVGs sized by height.
+The partner marks in the landing logo strip, `pl-partner--elevenlabs` included, are SVGs sized by
+height. That strip (logos and its caption) is the only place the UI names the vendors behind the
+interviewer and the analysis; everywhere else say Polliny, "the interviewer" or "AI interviewer".
 
 **Route CSS persists across client navigation.** Once a route's CSS file has loaded (for example
 `landing.css` after a visit to `/`), Next keeps it on the page when you navigate to another
@@ -59,6 +61,13 @@ Pages and components read these names only. No new colour outside this file.
 | `--illo-3` | `#4a4a4a` | Illustration grey, darkest. |
 | `--positive` | `#3dd68c` | Success notices only. |
 | `--negative` | `#ef5b5f` | Error notices and form errors only. |
+| `--negative-text` | `#ff8a8d` | Error text on the dark ground (console). |
+| `--negative-soft` | `#ef5b5f24` | Error wash behind a notice or the wrong-network bar (console). |
+| `--edge` | `#ffffff1f` | Quiet 1px outline of a pill or option (console). |
+| `--control-edge` | `#ffffff5c` | Outline of inputs and unselected choice pills (console). |
+| `--link-underline` | `#ffffff52` | Underline of an inline text link (console). |
+| `--scrim` | `#000000b3` | Backdrop behind a dialog (console). |
+| `--orb-shade` | `#262626` | Dark end of the wallet orb gradient (console). |
 | `--shadow-panel` | `0 30px 80px #0000008c` | The floating landing panel. |
 
 ### Type, shape, layout
@@ -362,7 +371,7 @@ the participant portal), `rs-back` (muted back link), `rs-page-title`, `rs-card`
 ```tsx
 import { Button, Field, SectionHead } from "@/components/ui";
 
-<SectionHead id="rs-console-title" as="h1" title="Research console" lead="Analyze a cohort of wallets on-chain, let Claude propose a study, fund the rewards in escrow and share the interview link with your community." />
+<SectionHead id="rs-console-title" as="h1" title="Research console" lead="Analyze a cohort of wallets on-chain, let Polliny draft a study, fund the rewards in escrow and share the interview link with your community." />
 <Field id="rs-days" label="Inactive for" suffix="days">
   <input id="rs-days" className="pl-input" inputMode="numeric" />
 </Field>
