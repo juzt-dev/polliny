@@ -1,0 +1,84 @@
+name: Polliny auto-merge
+
+on:
+  pull_request_target:
+    types: [labeled, ready_for_review]
+  workflow_run:
+    workflows: [Polliny CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request_target' &&
+       github.base_ref == github.event.repository.default_branch &&
+       (github.event.action == 'ready_for_review' || github.event.label.name == 'automerge'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      # These events have a privileged token. Use API metadata only; never check out a PR here.
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const repo = context.repo;
+            const { repository, workflow_run: completed, pull_request: eventPull } = context.payload;
+            const base = repository.default_branch;
+            const labelName = 'automerge';
+            const eligible = pr => pr.state === 'open' && !pr.draft &&
+              pr.base.ref === base && pr.head.repo?.id === repository.id &&
+              pr.labels.some(label => label.name === labelName);
+
+            for (const { number } of completed?.pull_requests ?? [eventPull]) {
+              const getPull = async () => (await github.rest.pulls.get({ ...repo, pull_number: number })).data;
+              const pr = await getPull();
+              if (!eligible(pr) || (completed && completed.head_sha !== pr.head.sha)) continue;
+
+              // GitHub returns runs for this workflow newest first. A newer pending or failed run blocks merging.
+              const { data: { workflow_runs: runs } } = await github.rest.actions.listWorkflowRuns({
+                ...repo, workflow_id: 'ci.yml', event: 'pull_request', head_sha: pr.head.sha, per_page: 100
+              });
+              const matchesPull = p => p.number === number && p.base.ref === base;
+              const ci = runs.find(run => run.pull_requests.some(matchesPull));
+              if (ci?.status !== 'completed' || ci.conclusion !== 'success' ||
+                  ci.pull_requests.find(matchesPull).base.sha !== pr.base.sha) continue;
+
+              // Merge changes to the gate itself only after human review.
+              const files = await github.paginate(github.rest.pulls.listFiles, { ...repo, pull_number: number, per_page: 100 });
+              if (files.length !== pr.changed_files || files.some(file =>
+                [file.filename, file.previous_filename].some(path => path?.startsWith('.github/workflows/')))) {
+                core.notice(`PR #${number} requires a manual merge: CI workflow files changed or the file list is incomplete.`);
+                continue;
+              }
+
+              // A triage user can label a PR but must not be able to merge it through the bot.
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                ...repo, issue_number: number, per_page: 100
+              });
+              const labelChange = events.filter(event => event.label?.name === labelName &&
+                ['labeled', 'unlabeled'].includes(event.event))
+                .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)[0];
+              if (labelChange?.event !== 'labeled' || labelChange.actor?.type !== 'User') continue;
+              const access = await github.rest.repos.getCollaboratorPermissionLevel({
+                ...repo, username: labelChange.actor.login
+              }).catch(error => {
+                if (error.status === 404) return null;
+                throw error;
+              });
+              if (!['write', 'admin'].includes(access?.data.permission)) continue;
+
+              const current = await getPull();
+              if (!eligible(current) || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) continue;
+              const { data } = await github.rest.pulls.merge({
+                ...repo, pull_number: number, sha: pr.head.sha, merge_method: 'squash'
+              });
+              if (!data.merged) core.setFailed(`PR #${number}: ${data.message}`);
+            }
