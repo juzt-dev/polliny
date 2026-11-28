@@ -640,14 +640,20 @@ describe("GET /api/research/interviews", () => {
       session({ status: "completed", completion: { passed: true, durationSecs: 90, userTurns: 3, reasons: [] } }),
     ]);
     const res = await interviews.GET(get(auth));
-    expect(await res.json()).toEqual({ sessionId: SESSION_ID });
+    expect(await res.json()).toEqual({ sessionId: SESSION_ID, status: "completed" });
     expect(store.listParticipantSessions).toHaveBeenCalledWith(PARTICIPANT_ID);
+  });
+
+  it("says when the interview is rejected, so a live study can offer another", async () => {
+    const auth = await participantAuth();
+    vi.mocked(store.listParticipantSessions).mockResolvedValue([session({ status: "rejected" })]);
+    expect(await (await interviews.GET(get(auth))).json()).toEqual({ sessionId: SESSION_ID, status: "rejected" });
   });
 
   it("has nothing to restore from a bare reservation", async () => {
     const auth = await participantAuth();
     vi.mocked(store.listParticipantSessions).mockResolvedValue([session({ status: "reserved", conversation_id: null })]);
-    expect(await (await interviews.GET(get(auth))).json()).toEqual({ sessionId: null });
+    expect(await (await interviews.GET(get(auth))).json()).toEqual({ sessionId: null, status: null });
   });
 });
 

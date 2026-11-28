@@ -102,7 +102,9 @@ function Flow({
   // A reload after the call picks the stored session up again. A participant
   // who signed in again (no stored session in this tab) asks the server for
   // their interview, so a passed one can still be claimed on a full or closed
-  // study, without a microphone or a fresh wallet check.
+  // study, without a microphone or a fresh wallet check. On a live study a
+  // rejected or expired interview holds no place, so it is not restored: the
+  // wallet may start another one while places remain.
   useEffect(() => {
     if (resumed.current || !participant) return;
     resumed.current = true;
@@ -111,16 +113,19 @@ function Flow({
     const restore = async () => {
       let sessionId = stored;
       if (!sessionId) {
-        const found = await participantApi<{ sessionId: string | null }>(token, "GET", "/api/research/interviews").catch(
-          () => null,
-        );
-        sessionId = found?.sessionId ?? null;
+        const found = await participantApi<{ sessionId: string | null; status: string | null }>(
+          token,
+          "GET",
+          "/api/research/interviews",
+        ).catch(() => null);
+        const retryable = !closed && (found?.status === "rejected" || found?.status === "expired");
+        sessionId = retryable ? null : (found?.sessionId ?? null);
         if (sessionId) saveSessionId(token, sessionId);
       }
       if (sessionId) await verify(sessionId);
     };
     void restore().finally(() => setRestored(true));
-  }, [participant, verify]);
+  }, [participant, verify, closed]);
 
   const view = flowView({
     campaignStatus: campaign.status,
