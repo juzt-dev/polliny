@@ -277,9 +277,11 @@ function Activity({ view, now, onRetry }: { view: VaultView; now: number; onRetr
         <h2 id="ac-t" className="cv-h2">
           Activity
         </h2>
-        <Link className="cv-a" href="/ledger">
+        <a className="cv-a cv-out" href="/ledger" target="_blank" rel="noopener">
           Public ledger
-        </Link>
+          <IconExternal />
+          <span className="cv-sr"> (opens in a new tab)</span>
+        </a>
       </div>
       {events === null ? (
         <LoadError what="activity" error="Solana devnet did not answer." onRetry={onRetry} partial />
@@ -328,7 +330,7 @@ function Activity({ view, now, onRetry }: { view: VaultView; now: number; onRetr
             </table>
           </div>
           <p className="cv-tablenote">
-            The last {ACTIVITY_SHOWN} vault transactions on Solana devnet, and when each study reserved its budget.
+            Last {ACTIVITY_SHOWN} vault transactions.
           </p>
         </>
       )}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { IconExternal } from "@/components/console/icons";
 import { ErrorNote, Skel } from "@/components/console/parts";
 import { Button, Logo, Mark } from "@/components/ui";
 import { setOffNetwork, useOffNetwork } from "@/lib/client/network";
@@ -10,15 +11,46 @@ import { SponsorSessionProvider, useSponsorSession } from "@/lib/client/research
 import { WalletFixtureProvider, WalletProvider } from "@/lib/client/wallet";
 import { shortAddr } from "@/lib/format";
 
+/**
+ * Console pages stay in the tab. The public pages (ledger, API, docs) have the site header,
+ * not the console's, so they open in a new tab and the sponsor never drops out of the console.
+ */
 const NAV = [
-  { key: "studies", href: "/research", label: "Studies" },
-  { key: "funds", href: "/research/funds", label: "Funds" },
-  { key: "ledger", href: "/ledger", label: "Public ledger" },
-  { key: "api", href: "/developers", label: "API" },
-  { key: "docs", href: "/docs", label: "Docs" },
+  { key: "studies", href: "/research", label: "Studies", outside: false },
+  { key: "funds", href: "/research/funds", label: "Funds", outside: false },
+  { key: "ledger", href: "/ledger", label: "Public ledger", outside: true },
+  { key: "api", href: "/developers", label: "API", outside: true },
+  { key: "docs", href: "/docs", label: "Docs", outside: true },
 ] as const;
 
 type NavKey = (typeof NAV)[number]["key"];
+
+function NavItem({
+  item,
+  className,
+  current,
+  onNavigate,
+}: {
+  item: (typeof NAV)[number];
+  className: string;
+  current: boolean;
+  onNavigate?: () => void;
+}) {
+  if (item.outside) {
+    return (
+      <a href={item.href} target="_blank" rel="noopener" className={`${className} cv-out`} onClick={onNavigate}>
+        {item.label}
+        <IconExternal />
+        <span className="cv-sr"> (opens in a new tab)</span>
+      </a>
+    );
+  }
+  return (
+    <Link href={item.href} className={className} aria-current={current ? "page" : undefined} onClick={onNavigate}>
+      {item.label}
+    </Link>
+  );
+}
 
 function activeKey(pathname: string): NavKey | null {
   if (pathname.startsWith("/research/funds")) return "funds";
@@ -155,9 +187,7 @@ function TopBar({ signedIn, pending = false }: { signedIn: boolean; pending?: bo
           <>
             <nav className="cv-nav__links" aria-label="Console">
               {NAV.map((n) => (
-                <Link key={n.key} href={n.href} className="t-nav" aria-current={active === n.key ? "page" : undefined}>
-                  {n.label}
-                </Link>
+                <NavItem key={n.key} item={n} className="t-nav" current={active === n.key} />
               ))}
             </nav>
             <div className="cv-nav__end">
@@ -221,15 +251,13 @@ function AccountMenu({ active }: { active: NavKey | null }) {
         <div className="cv-menu" id="cv-account-menu">
           <nav className="cv-menu__nav" aria-label="Console">
             {NAV.map((n) => (
-              <Link
+              <NavItem
                 key={n.key}
-                href={n.href}
+                item={n}
                 className="cv-menu__item"
-                aria-current={active === n.key ? "page" : undefined}
-                onClick={() => setOpen(false)}
-              >
-                {n.label}
-              </Link>
+                current={active === n.key}
+                onNavigate={() => setOpen(false)}
+              />
             ))}
           </nav>
           <p className="cv-menu__who">
