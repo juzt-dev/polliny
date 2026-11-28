@@ -30,7 +30,7 @@ import {
   MAX_PROGRAM_NAME,
   MAX_TARGET_PROGRAMS,
   cleanProgramName,
-  linesAsList,
+  pasteAsList,
   presetLabel,
   splitProgramIds,
   whyNotProgramIds,
@@ -474,7 +474,7 @@ function TextField({
     const el = e.currentTarget;
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? el.value.length;
-    onChange(el.value.slice(0, start) + linesAsList(text) + el.value.slice(end));
+    onChange(pasteAsList(el.value.slice(0, start), text, el.value.slice(end)));
   }
   return (
     <div className="cv-field">

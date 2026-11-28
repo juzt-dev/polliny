@@ -45,13 +45,17 @@ export function splitProgramIds(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 }
 
-/** Pasted lines as one comma list ("a\nb\n" → "a, b"), for a one-line field. */
-export function linesAsList(text: string): string {
-  return text
+/**
+ * A one-line field's value after pasting lines between `before` and `after`: every line becomes
+ * an item of one comma list, and a comma also separates them from the ids already there
+ * ("a" + "\nb\nc" → "a, b, c"), since the line breaks that did are dropped.
+ */
+export function pasteAsList(before: string, pasted: string, after: string): string {
+  const lines = pasted
     .split(/[\r\n]+/)
     .map((line) => line.trim())
-    .filter(Boolean)
-    .join(", ");
+    .filter(Boolean);
+  return [before.replace(/[\s,;]+$/, ""), ...lines, after.replace(/^[\s,;]+/, "")].filter(Boolean).join(", ");
 }
 
 /** Why the typed ids cannot be the target, or null when they can. */
