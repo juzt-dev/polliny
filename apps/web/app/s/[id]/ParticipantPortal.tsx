@@ -104,7 +104,8 @@ function Flow({
   // their interview, so a passed one can still be claimed on a full or closed
   // study, without a microphone or a fresh wallet check. On a live study a
   // rejected or expired interview holds no place, so it is not restored: the
-  // wallet may start another one while places remain.
+  // wallet may start another one while places remain. With no place left the
+  // result is shown, since a new call could not start.
   useEffect(() => {
     if (resumed.current || !participant) return;
     resumed.current = true;
@@ -118,14 +119,14 @@ function Flow({
           "GET",
           "/api/research/interviews",
         ).catch(() => null);
-        const retryable = !closed && (found?.status === "rejected" || found?.status === "expired");
+        const retryable = !closed && !full && (found?.status === "rejected" || found?.status === "expired");
         sessionId = retryable ? null : (found?.sessionId ?? null);
         if (sessionId) saveSessionId(token, sessionId);
       }
       if (sessionId) await verify(sessionId);
     };
     void restore().finally(() => setRestored(true));
-  }, [participant, verify, closed]);
+  }, [participant, verify, closed, full]);
 
   const view = flowView({
     campaignStatus: campaign.status,
