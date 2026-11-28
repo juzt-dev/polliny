@@ -181,6 +181,210 @@
   color: var(--negative);
 }
 
+/* ---------- /join: the participant door ---------- */
+
+.pl-check--page {
+  padding-top: 64px;
+  padding-bottom: 64px;
+}
+
+.pl-earn {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 96px;
+}
+
+.pl .pl-earn__steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pl-earn__step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+}
+
+.pl-earn__n {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--secondary-fill);
+  font-size: 14px;
+}
+
+@media (max-width: 1024px) {
+  .pl .pl-earn__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .pl-check--page { padding-top: 32px; padding-bottom: 40px; }
+  .pl .pl-earn__steps { grid-template-columns: minmax(0, 1fr); }
+  .pl-earn { padding-bottom: 64px; }
+}
+
+/* Home: the link from the participant card to the market on /join. */
+.pl .pl-join__browse {
+  align-self: flex-start;
+  margin-top: 16px;
+}
+
+.pl-join__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* /join: intro card, then the market, then the study-link field, stacked. */
+.pl .pl-check--page {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.pl .pl-check__card--page {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.pl-check--page .pl-check__intro {
+  max-width: 640px;
+}
+
+.pl .pl-join__link {
+  padding: 32px;
+}
+
+.pl-join__link > .pl-join__invite {
+  max-width: 640px;
+}
+
+/* ---------- /join: the study market ---------- */
+
+.pl-market {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* "Open studies" on the left, "Check my wallet" (or the result line) on the right; wraps on phones. */
+.pl-market__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pl-market__checked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+/* A text-only button for secondary moves such as "Check another wallet". */
+.pl .pl-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.pl .pl-quiet:hover {
+  color: var(--ink);
+}
+
+.pl .pl-market__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+}
+
+.pl .pl-market__bad {
+  color: var(--negative-text);
+}
+
+.pl .pl-market__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pl-market__grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+.pl .pl-market__card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+
+.pl-market__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.pl-market__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* Places and Start sit on the card's bottom edge, so cards in a row line up. */
+.pl-market__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+/* A checked wallet qualifies: a quiet success tag; pollen stays on Start. */
+.pl .pl-tag--ok {
+  background: var(--secondary-fill);
+  color: var(--positive);
+}
+
+@media (max-width: 1023px) {
+  .pl .pl-market__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 639px) {
+  .pl .pl-market__grid { grid-template-columns: minmax(0, 1fr); }
+  .pl .pl-check--page { gap: 32px; }
+  .pl .pl-join__link { padding: 24px; }
+}
+
 /* ---------- Logo strip under the hero ---------- */
 
 .pl-logos {
@@ -1134,6 +1338,13 @@
   flex-direction: column;
   gap: 8px;
   max-width: 720px;
+}
+
+.pl .pl-lg__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 
 .pl .pl-lg__join {

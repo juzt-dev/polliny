@@ -49,6 +49,7 @@ export async function buildPublicLedger(): Promise<PublicLedger> {
       title: campaign.title,
       objective: campaign.objective,
       status: campaign.status,
+      visibility: campaign.visibility,
       rewardUnits: campaign.rewardUnits,
       maxParticipants: campaign.maxParticipants,
       slotsLeft: Math.max(0, campaign.maxParticipants - slotsTaken(sessions, now)),

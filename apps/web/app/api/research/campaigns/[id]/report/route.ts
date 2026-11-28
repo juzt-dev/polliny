@@ -61,7 +61,10 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     const owned = await requireOwnedCampaign(request, (await params).id);
     if (owned instanceof Response) return owned;
     const { campaign } = owned;
-    if (!process.env.ANTHROPIC_API_KEY) return jsonError(503, "Claude is not configured (ANTHROPIC_API_KEY)");
+    if (!process.env.ANTHROPIC_API_KEY) {
+      console.warn("[research/report] ANTHROPIC_API_KEY is not set");
+      return jsonError(503, "findings are not configured");
+    }
 
     const completed = (await listCampaignSessions(campaign.id)).filter(
       (s) => s.status === "completed" && s.transcript && s.transcript.length > 0,

@@ -1,8 +1,7 @@
-import { toUnits } from "@polliny/chain";
 import { internalError, jsonError, readJsonObject } from "@/lib/http";
 import { proposeStudy } from "@/lib/research/ai";
+import { draftFields } from "@/lib/research/drafting";
 import { readFeeBps } from "@/lib/research/settlement";
-import { grossForPayout } from "@/lib/research/rewards";
 import { noStore } from "@/lib/research/routes";
 import { requireSponsorSession } from "@/lib/session";
 import { getSnapshot, insertCampaign, isUuid } from "@/lib/research/store";
@@ -22,32 +21,17 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const snapshot = await getSnapshot(snapshotId);
     if (!snapshot || snapshot.sponsorWallet !== auth.sponsor) return jsonError(404, "snapshot not found");
-    if (!process.env.ANTHROPIC_API_KEY) return jsonError(503, "Claude is not configured (ANTHROPIC_API_KEY)");
+    if (!process.env.ANTHROPIC_API_KEY) {
+      console.warn("[research/generate] ANTHROPIC_API_KEY is not set");
+      return jsonError(503, "study drafting is not configured");
+    }
 
     const [{ proposal, raw }, feeBps] = await Promise.all([proposeStudy(snapshot.metrics), readFeeBps()]);
-    const reward = toUnits(String(proposal.rewardUsd));
     const campaign = await insertCampaign({
       sponsor_wallet: auth.sponsor,
       snapshot_id: snapshot.id,
-      title: proposal.title,
-      objective: proposal.objective,
-      rationale: proposal.rationale,
-      eligibility: {
-        programIds: snapshot.metrics.programIds,
-        programLabel: snapshot.metrics.programLabel,
-        network: snapshot.metrics.network,
-        // Reachable only within the scan window (one interaction per scanned transaction).
-        minInteractions: Math.min(proposal.minInteractions, snapshot.metrics.scanLimitPerWallet),
-        minInactiveDays: proposal.minInactiveDays,
-        scanLimit: snapshot.metrics.scanLimitPerWallet,
-      },
-      interview_guide: proposal.interviewGuide,
-      completion: proposal.completion,
-      reward_units: reward.toString(),
-      max_participants: proposal.maxParticipants,
-      fee_bps: feeBps,
-      gross_units_per_reward: grossForPayout(reward, feeBps).toString(),
-      proposal_raw: raw,
+      visibility: "public",
+      ...draftFields(snapshot.metrics, proposal, raw, feeBps),
     });
     return Response.json(campaign, { headers: noStore });
   } catch (err) {

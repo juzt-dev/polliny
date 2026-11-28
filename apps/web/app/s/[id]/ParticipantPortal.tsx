@@ -342,7 +342,7 @@ function InterviewStep({ campaign, participant }: { campaign: PublicCampaign; pa
 
         {phase === "verifying" ? (
           <p className="pl-notice pl-notice--pending" role="status">
-            Verifying the completed conversation with ElevenLabs…
+            Verifying the completed conversation…
           </p>
         ) : null}
         <ErrorNote text={interview.error} />
@@ -486,7 +486,7 @@ function ResultCard({
         </ul>
       ) : null}
       <p className="t-caption muted">
-        Verified server-side from ElevenLabs; the browser&apos;s own &ldquo;finished&rdquo; signal is not trusted.
+        Verified by Polliny&apos;s server; the browser&apos;s own &ldquo;finished&rdquo; signal is not trusted.
       </p>
 
       {session.status === "completed" ? (

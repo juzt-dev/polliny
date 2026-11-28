@@ -87,15 +87,20 @@ function StudyBlock({ study }: { study: Study }) {
     { label: "Places left", value: `${study.slotsLeft} of ${study.maxParticipants}`, tone: "" },
   ];
   const open = study.status === "live" && study.slotsLeft > 0;
+  const isPrivate = study.visibility === "invite";
   return (
     <div className="pl-card pl-lg__study">
       <div className="pl-lg__study-head">
         <div>
           <span className="t-small muted">Featured study · {usdc(study.rewardUnits)} USDC per completed interview</span>
-          <h3 className="t-heading">{study.title}</h3>
+          <div className="pl-lg__title">
+            <h3 className="t-heading">{study.title}</h3>
+            {isPrivate && <span className="pl-tag pl-tag--neutral t-caption">Private</span>}
+          </div>
           <p className="t-body muted">{study.objective}</p>
+          {isPrivate && <p className="t-small muted">Private study. Join with the link from the project.</p>}
         </div>
-        {open && (
+        {open && !isPrivate && (
           <Link href={`/s/${study.id}`} className="pl-btn pl-btn--secondary pl-btn--sm pl-lg__join">
             Open the study <ArrowRight />
           </Link>

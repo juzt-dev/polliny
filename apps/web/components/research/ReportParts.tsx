@@ -116,7 +116,7 @@ export function InsightsView({ insights }: { insights: Insights }) {
     <section className="pl-card rs-card" aria-labelledby="rs-insights-title">
       <div className="rs-card__head">
         <div>
-          <p className="t-caption muted">Research findings · analyzed by Claude</p>
+          <p className="t-caption muted">Research findings · from completed interviews</p>
           <h2 id="rs-insights-title" className="t-heading">
             What participants told us
           </h2>

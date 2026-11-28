@@ -55,17 +55,6 @@ export function SponsorGate({
     );
   }
 
-  return (
-    <>
-      <div className="rs-account">
-        <span className="t-small muted">
-          Sponsor <span className="mono">{shortAddr(wallet.address ?? "")}</span>
-        </span>
-        <Button variant="secondary" size="xs" onClick={() => void s.signOut()}>
-          Sign out
-        </Button>
-      </div>
-      {children({ wallet, signOut: s.signOut })}
-    </>
-  );
+  // The console top bar shows the signed-in wallet and Sign out.
+  return <>{children({ wallet, signOut: s.signOut })}</>;
 }

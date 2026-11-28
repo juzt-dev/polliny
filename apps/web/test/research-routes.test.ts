@@ -60,6 +60,7 @@ const session = (over: Partial<SessionRow> = {}): SessionRow => ({
   campaign_id: CAMPAIGN_ID,
   participant_id: PARTICIPANT_ID,
   status: "in_progress",
+  reserved_at: new Date(Date.now() - 60_000).toISOString(),
   expires_at: new Date(Date.now() + 60_000).toISOString(),
   conversation_id: "conv_1",
   completion: null,

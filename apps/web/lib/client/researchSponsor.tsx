@@ -1,14 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { researchApi, signText } from "@/lib/client/research";
-import { useWallet } from "@/lib/client/wallet";
+import { useWallet, type WalletState } from "@/lib/client/wallet";
 import { sponsorLoginMessage } from "@/lib/research/login";
 
-/** Sponsor sign-in for the research console: a signed message buys a 12 h cookie (`/api/research/session`). */
-export function useSponsorSession() {
-  const wallet = useWallet();
+export type SponsorSession = {
   /** undefined while loading; the signed-in wallet or null. */
+  session: string | null | undefined;
+  /** Signed in with the wallet that is connected right now. */
+  ready: boolean;
+  error: string | null;
+  busy: boolean;
+  signIn(): Promise<void>;
+  signOut(): Promise<void>;
+  wallet: WalletState;
+};
+
+/** Sponsor sign-in for the research console: a signed message buys a 12 h cookie (`/api/research/session`). */
+function useSponsorSessionState(): SponsorSession {
+  const wallet = useWallet();
   const [session, setSession] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +57,19 @@ export function useSponsorSession() {
     setSession(null);
   }, []);
 
-  /** Signed in with the wallet that is connected right now. */
   const ready = Boolean(session) && session === wallet.address;
   return { session, ready, error, busy, signIn, signOut, wallet };
+}
+
+const SponsorSessionContext = createContext<SponsorSession | null>(null);
+
+/** One session for the whole console, so the top bar and the page agree on who is signed in. */
+export function SponsorSessionProvider({ children }: { children: ReactNode }) {
+  return <SponsorSessionContext.Provider value={useSponsorSessionState()}>{children}</SponsorSessionContext.Provider>;
+}
+
+export function useSponsorSession(): SponsorSession {
+  const value = useContext(SponsorSessionContext);
+  if (!value) throw new Error("useSponsorSession needs a SponsorSessionProvider");
+  return value;
 }

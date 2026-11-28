@@ -82,9 +82,13 @@ export type CompletionCriteria = {
 
 export type CampaignStatus = "draft" | "live" | "closed";
 
+/** Public studies are listed on the market; invite-only ones are reachable by link. */
+export type StudyVisibility = "public" | "invite";
+
 export type Campaign = {
   id: string;
   status: CampaignStatus;
+  visibility: StudyVisibility;
   title: string;
   objective: string;
   rationale: string;
@@ -106,6 +110,28 @@ export type Campaign = {
   grossBudgetUnits: string;
   createdAt: string;
   publishedAt: string | null;
+};
+
+/** Per-study numbers for the studies table. */
+export type StudyStats = {
+  /** Interviews that met the completion criteria. */
+  completed: number;
+  /** Reserved or in-progress interviews whose reservation has not expired. */
+  running: number;
+  paidCount: number;
+  paidUnits: string;
+  /** Gross units taken from the study budget by rewards (allocating, allocated or paid). */
+  spentGrossUnits: string;
+  /** Latest of: interview reserved or completed, reward created; null when nothing happened yet. */
+  lastActivityAt: string | null;
+};
+
+/** `GET /api/research/campaigns` (sponsor). */
+export type StudiesList = {
+  campaigns: Campaign[];
+  stats: Record<string, StudyStats>;
+  /** Free USDC units in the sponsor's vault; null when it could not be read or does not exist. */
+  vaultFreeUnits: string | null;
 };
 
 /** `GET /api/research/campaigns/:id/funding` (sponsor). */
@@ -139,6 +165,30 @@ export type PublicCampaign = {
   rewardsNetwork: "devnet";
   consentVersion: string;
   consentText: string[];
+};
+
+/** One card on the study market (public, live studies with slots left). */
+export type MarketStudy = {
+  id: string;
+  title: string;
+  programLabel: string;
+  rewardUnits: string;
+  /** The minimum call length, rounded up to whole minutes (at least 1). */
+  minutes: number;
+  /** The eligibility rule in plain words. */
+  rule: string;
+  /** True when both minimums are 0: any wallet qualifies without a scan. */
+  anyWallet: boolean;
+  slotsLeft: number;
+  maxParticipants: number;
+};
+
+/** One wallet scored against the market; a preview, `/s/<id>` re-checks before a call. */
+export type MarketMatch = {
+  /** Keyed by study id. */
+  results: Record<string, { eligible: boolean; reasons: string[] }>;
+  scannedTxs: number;
+  error?: string;
 };
 
 /** `POST /api/research/participants/challenge`. */
@@ -240,11 +290,84 @@ export type Report = {
   insights: Insights | null;
 };
 
+/** One line of an interview transcript, as the voice service recorded it. */
+export type InterviewTurn = { role: "user" | "agent"; message: string; timeInCallSecs: number | null };
+
+/** One interview of a study, for the sponsor's Interviews tab. */
+export type InterviewRecord = {
+  id: string;
+  wallet: string;
+  state: SessionState;
+  /** A call is bound to the session, so it holds its place until the call ends. */
+  callStarted: boolean;
+  startedAt: string | null;
+  completedAt: string | null;
+  expiresAt: string;
+  completion: CompletionCheck | null;
+  /** Verified on-chain activity the participant joined with. */
+  activity: { daysSinceLast: number | null; interactionCount: number } | null;
+  transcript: InterviewTurn[] | null;
+  reward: (RewardView & { createdAt: string }) | null;
+};
+
+/** `GET /api/research/campaigns/:id/interviews` (sponsor), newest first. */
+export type InterviewsList = {
+  interviews: InterviewRecord[];
+  /** Wallets that signed in with the invite link, and how many of them met the rules. */
+  people: { signedIn: number; qualified: number };
+};
+
+/** One movement of the sponsor's vault. `units` is the absolute amount. */
+export type VaultEvent = {
+  kind: "deposit" | "withdraw" | "payout" | "reserve";
+  units: string;
+  /** Platform fee inside a payout. */
+  feeUnits: string | null;
+  campaignId: string | null;
+  signature: string | null;
+  at: string | null;
+};
+
+/** One study's money, for the Funds page. */
+export type VaultStudy = {
+  id: string;
+  title: string;
+  status: CampaignStatus;
+  /** Gross budget reserved at publish; null for a draft. */
+  budgetUnits: string | null;
+  paidUnits: string;
+  /** Budget the study still holds on chain (not yet given to an interview); null when unknown. */
+  leftUnits: string | null;
+  /** True when the study account says closed while the row does not (or the reverse is pending). */
+  closedOnChain: boolean | null;
+  /** A draft's deposit still missing from the free balance to publish; null otherwise. */
+  needUnits: string | null;
+};
+
+/** `GET /api/research/vault` (sponsor). */
+export type VaultView = {
+  /** Null when the chain could not be read. */
+  vault: {
+    exists: boolean;
+    freeUnits: string;
+    /** Rewards given to an interview and waiting to be paid out. */
+    lockedUnits: string;
+    /** Budget open studies still hold. */
+    reservedUnits: string;
+  } | null;
+  /** The signed-in wallet's balances; null when they could not be read. */
+  wallet: { usdcUnits: string; lamports: number } | null;
+  paid: { units: string; feeUnits: string; count: number };
+  studies: VaultStudy[];
+  /** Newest first; null when the history could not be read. */
+  activity: VaultEvent[] | null;
+};
+
 /** The consent a participant accepts before signing in (versioned). */
-export const CONSENT_VERSION = "2026-11-28";
+export const CONSENT_VERSION = "2026-11-28.2";
 export const CONSENT_TEXT: string[] = [
   "Polliny reads the public on-chain history of the wallet you connect to check eligibility and to give the interviewer context (for example, when you last used the target protocol).",
-  "Your interview is a voice conversation processed by ElevenLabs. The transcript is stored by Polliny and analyzed by Anthropic's Claude to produce anonymized research findings for the study sponsor. Audio is not stored by Polliny.",
+  "Your interview is a voice conversation with Polliny’s AI interviewer. Polliny stores the transcript and analyzes it to produce anonymized research findings for the study sponsor. Audio is not stored.",
   "No audio, transcript or personal information is written on-chain. The reward transaction shows only your wallet and the amount.",
   "The reward depends only on the published completion criteria, never on what you say or whether your feedback is positive.",
   "Wallet activity is not proof of identity. One reward per wallet per study.",
@@ -272,6 +395,7 @@ export type PublicLedger = {
     title: string;
     objective: string;
     status: CampaignStatus;
+    visibility: StudyVisibility;
     rewardUnits: string;
     maxParticipants: number;
     slotsLeft: number;
@@ -291,6 +415,11 @@ export type PublicLedger = {
   totals: { liveStudies: number; paidCount: number; paidUnits: string };
   serverNow: string;
 };
+
+/** Wallets one cohort analysis reads (sequentially, so the public RPC keeps up). */
+export const MAX_COHORT = 25;
+/** Newest transactions read per wallet, at most. */
+export const MAX_SCAN_LIMIT = 100;
 
 export const DEFAULT_REWARD_USD = "5";
 export const MAX_REWARD_USD = 50;

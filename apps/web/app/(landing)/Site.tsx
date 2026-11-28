@@ -24,7 +24,7 @@ const FOOT_COLS: { title: string; links: FootItem[] }[] = [
     title: "Product",
     links: [
       { label: "Sponsor console", href: "/research" },
-      { label: "Take part", href: "/#join" },
+      { label: "Earn USDC", href: "/join" },
       { label: "Public ledger", href: "/ledger" },
       { label: "FAQ", href: "/#faq" },
     ],
@@ -104,6 +104,10 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="pl-nav__end">
+          {/* Two doors: participants (most visitors) earn, sponsors pay. Phones keep the earn door in the bar. */}
+          <Link href="/join" className="pl-btn pl-btn--secondary pl-btn--sm">
+            Earn USDC
+          </Link>
           <Link href="/research" className="pl-btn pl-btn--primary pl-btn--sm">
             Launch a study
           </Link>

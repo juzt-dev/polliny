@@ -21,7 +21,10 @@ export async function POST(request: Request): Promise<Response> {
     if (participant instanceof Response) return participant;
     if (!participant.eligible) return jsonError(403, "this wallet is not eligible for the study");
     const cfg = elevenLabsConfig();
-    if (!cfg) return jsonError(503, "voice interviews are not configured (ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID)");
+    if (!cfg) {
+      console.warn("[research/interviews] ELEVENLABS_API_KEY or ELEVENLABS_AGENT_ID is not set");
+      return jsonError(503, "voice interviews are not configured");
+    }
     const campaign = await getCampaign(participant.campaign_id);
     if (!campaign) return jsonError(404, "study not found");
     // The on-chain study is the budget: once it is closed (for example by
