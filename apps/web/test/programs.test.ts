@@ -4,7 +4,7 @@ import { KNOWN_PROGRAMS } from "@/lib/research/contract";
 import {
   MAX_PROGRAM_NAME,
   cleanProgramName,
-  linesAsList,
+  pasteAsList,
   presetLabel,
   programTarget,
   sharedProgramIds,
@@ -71,8 +71,16 @@ describe("program target", () => {
 
   it("turns pasted lines into a comma list the field can hold", () => {
     const pasted = `${JUP.id}\r\n  ${DRIFT}  \n\n`;
-    expect(linesAsList(pasted)).toBe(`${JUP.id}, ${DRIFT}`);
-    expect(whyNotProgramIds(linesAsList(pasted))).toBeNull();
+    expect(pasteAsList("", pasted, "")).toBe(`${JUP.id}, ${DRIFT}`);
+    expect(whyNotProgramIds(pasteAsList("", pasted, ""))).toBeNull();
+  });
+
+  it("keeps pasted lines apart from the ids already in the field", () => {
+    const RAY = KNOWN_PROGRAMS[1].id;
+    // The cursor sits right after an id, and the paste starts with a line break.
+    expect(pasteAsList(JUP.id, `\n${DRIFT}`, "")).toBe(`${JUP.id}, ${DRIFT}`);
+    expect(pasteAsList(`${JUP.id}, `, `${DRIFT}\n`, RAY)).toBe(`${JUP.id}, ${DRIFT}, ${RAY}`);
+    expect(whyNotProgramIds(pasteAsList(JUP.id, `\n${DRIFT}\n`, RAY))).toBeNull();
   });
 
   it("reads several ids from one field", () => {
