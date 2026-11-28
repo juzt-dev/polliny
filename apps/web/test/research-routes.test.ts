@@ -6,6 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Campaign } from "@/lib/research/contract";
 import type { ParticipantRow, SessionRow } from "@/lib/research/store";
 
+vi.mock("@/lib/chain", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chain")>()),
+  fetchStudy: vi.fn(),
+}));
+
 vi.mock("@/lib/research/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/research/store")>()),
   getCampaign: vi.fn(),
@@ -28,11 +33,14 @@ vi.mock("@/lib/research/store", async (importOriginal) => ({
   getInsights: vi.fn(async () => null),
   clearInsights: vi.fn(async () => {}),
   saveInsights: vi.fn(async () => {}),
+  getSnapshot: vi.fn(),
+  updateDraft: vi.fn(),
 }));
 
 vi.mock("@/lib/research/ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/research/ai")>()),
   checkRelevance: vi.fn(),
+  proposeStudy: vi.fn(),
 }));
 
 vi.mock("@/lib/research/routes", async (importOriginal) => ({
@@ -51,6 +59,7 @@ vi.mock("@/lib/research/service", async (importOriginal) => ({
 }));
 
 const store = await import("@/lib/research/store");
+const chain = await import("@/lib/chain");
 const settlement = await import("@/lib/research/settlement");
 const service = await import("@/lib/research/service");
 const ai = await import("@/lib/research/ai");
@@ -62,6 +71,7 @@ const challenge = await import("@/app/api/research/participants/challenge/route"
 const interviews = await import("@/app/api/research/interviews/route");
 const reviewRoute = await import("@/app/api/research/campaigns/[id]/sessions/[sessionId]/review/route");
 const reportRoute = await import("@/app/api/research/campaigns/[id]/report/route");
+const redraftRoute = await import("@/app/api/research/campaigns/[id]/redraft/route");
 const { CONSENT_VERSION } = await import("@/lib/research/contract");
 const { consentCoversReview } = await import("@/lib/research/review");
 
@@ -128,6 +138,58 @@ function webhookRequest(data: Record<string, unknown>, secret = SECRET) {
     body: raw,
   });
 }
+
+describe("POST /api/research/campaigns/:id/redraft", () => {
+  it("updates only study content when a reservation can land during proposal generation", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test");
+    try {
+      const draft: Campaign = { ...campaign, status: "draft", snapshotId: "snapshot", feeBps: 200 };
+      const metrics = {
+        ...campaign.eligibility,
+        rpcHost: "rpc.example",
+        inactivityDays: 30,
+        scanLimitPerWallet: 50,
+        cohortSize: 1,
+        walletsWithActivity: 1,
+        inactiveWallets: 1,
+        activeWallets: 0,
+        inactiveRate: 1,
+        medianDaysSinceLast: 45,
+        walletsWithErrors: 0,
+        computedAt: "2026-11-28T00:00:00Z",
+        definition: "Inactive for thirty days",
+      };
+      vi.mocked(routes.requireOwnedCampaign).mockResolvedValue({ sponsor: draft.sponsorWallet, campaign: draft });
+      vi.mocked(store.getSnapshot).mockResolvedValue({ id: "snapshot", sponsorWallet: draft.sponsorWallet, metrics, wallets: [] });
+      vi.mocked(chain.fetchStudy).mockResolvedValue(null);
+      vi.mocked(ai.proposeStudy).mockResolvedValue({
+        proposal: {
+          ...ai.normalizeProposal({}, metrics),
+          title: "Revised interview",
+          rewardUsd: 9,
+          maxParticipants: 4,
+        },
+        raw: {},
+      });
+      vi.mocked(store.updateDraft).mockResolvedValue({ ...draft, title: "Revised interview" });
+
+      const response = await redraftRoute.POST(
+        new Request("http://localhost/api/research/campaigns/redraft", { method: "POST" }),
+        { params: Promise.resolve({ id: draft.id }) },
+      );
+      expect(response.status).toBe(200);
+      expect(store.updateDraft).toHaveBeenCalledOnce();
+      const [id, patch] = vi.mocked(store.updateDraft).mock.calls[0];
+      expect(id).toBe(draft.id);
+      expect(patch).toMatchObject({ title: "Revised interview" });
+      for (const field of ["reward_units", "max_participants", "fee_bps", "gross_units_per_reward"]) {
+        expect(patch).not.toHaveProperty(field);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
 
 const doneConversation = {
   conversation_id: "conv_1",

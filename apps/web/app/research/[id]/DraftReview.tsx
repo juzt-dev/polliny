@@ -119,7 +119,7 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
   }
 
   async function redraft() {
-    if (!window.confirm("Redraft the study? Polliny writes a new draft from the same signal and replaces your edits.")) return;
+    if (!window.confirm("Redraft the study? Polliny replaces the study content but keeps the saved reward and participant count.")) return;
     seq.current += 1;
     setRedraftError(null);
     setRedrafting(true);
@@ -140,7 +140,7 @@ export function DraftReview({ campaign, onChange }: { campaign: Campaign; onChan
   }
 
   let status: { text: string; bad?: boolean };
-  if (redrafting) status = { text: "Redrafting. Your edits will be replaced." };
+  if (redrafting) status = { text: "Redrafting study content. Funding terms stay the same." };
   else if (!valid) status = { text: "Not saved. Fix the marked fields to save and continue.", bad: true };
   else if (save.kind === "error") status = { text: `Not saved. ${save.message}`, bad: true };
   else if (save.kind === "saving" || patch) status = { text: "Saving…" };

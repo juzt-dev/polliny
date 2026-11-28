@@ -1,17 +1,16 @@
 import { fetchStudy } from "@/lib/chain";
 import { internalError, jsonError } from "@/lib/http";
 import { proposeStudy } from "@/lib/research/ai";
-import { draftFields } from "@/lib/research/drafting";
+import { draftContentFields } from "@/lib/research/drafting";
 import { noStore, requireOwnedCampaign } from "@/lib/research/routes";
-import { readFeeBps } from "@/lib/research/settlement";
 import { getSnapshot, updateDraft } from "@/lib/research/store";
 
 type Params = { params: Promise<{ id: string }> };
 
 /**
  * `POST /api/research/campaigns/:id/redraft` → Campaign: a fresh proposal from the same
- * analysis replaces every field of the draft. Refused once the budget is reserved on chain,
- * because the reward and places are fixed from then on.
+ * analysis replaces the draft content without changing its funding terms, even if a
+ * reservation lands while the proposal is being generated.
  */
 export async function POST(request: Request, { params }: Params): Promise<Response> {
   try {
@@ -29,8 +28,8 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
       return jsonError(503, "study drafting is not configured");
     }
 
-    const [{ proposal, raw }, feeBps] = await Promise.all([proposeStudy(snapshot.metrics), readFeeBps()]);
-    const updated = await updateDraft(campaign.id, draftFields(snapshot.metrics, proposal, raw, feeBps));
+    const { proposal, raw } = await proposeStudy(snapshot.metrics);
+    const updated = await updateDraft(campaign.id, draftContentFields(snapshot.metrics, proposal, raw));
     if (!updated) return jsonError(409, "only drafts can be redrafted");
     return Response.json(updated, { headers: noStore });
   } catch (err) {
