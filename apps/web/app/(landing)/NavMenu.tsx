@@ -9,7 +9,7 @@ export type NavLink = { href: string; label: string };
  * The landing's compact navigation below 1024px: a "Menu" disclosure that opens a panel with the
  * section links (and, on phones, the sponsor console). Closes on a link, Escape or a click outside.
  */
-export function NavMenu({ links }: { links: readonly NavLink[] }) {
+export function NavMenu({ links, current }: { links: readonly NavLink[]; current?: string }) {
   const ref = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -42,11 +42,23 @@ export function NavMenu({ links }: { links: readonly NavLink[] }) {
         {links.map((link) =>
           // App routes go through Link; in-page anchors (#how) stay plain links.
           link.href.startsWith("/") ? (
-            <Link key={link.label} href={link.href} className="t-nav" onClick={close}>
+            <Link
+              key={link.label}
+              href={link.href}
+              className="t-nav"
+              aria-current={link.href === current ? "page" : undefined}
+              onClick={close}
+            >
               {link.label}
             </Link>
           ) : (
-            <a key={link.label} href={link.href} className="t-nav" onClick={close}>
+            <a
+              key={link.label}
+              href={link.href}
+              className="t-nav"
+              aria-current={link.href === current ? "page" : undefined}
+              onClick={close}
+            >
               {link.label}
             </a>
           ),

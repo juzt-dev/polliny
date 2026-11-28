@@ -123,7 +123,7 @@ export function SiteHeader({ current }: { current?: string } = {}) {
           <Link href="/research" className="pl-btn pl-btn--primary pl-btn--sm">
             Launch a study
           </Link>
-          <NavMenu links={NAV_LINKS} />
+          <NavMenu links={NAV_LINKS} current={current} />
         </div>
       </header>
     </>
