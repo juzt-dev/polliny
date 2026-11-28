@@ -15,6 +15,13 @@ import type { CohortMetrics, WalletActivity } from "@/lib/research/contract";
 
 const DAY_MS = 86_400_000;
 
+/**
+ * Newest transaction version the scan asks the RPC for. Without it the RPC refuses a newer transaction
+ * ("Transaction version (1) is not supported by the requesting client") and the whole wallet becomes
+ * unreadable. A v1 message keeps every key static, so `txCalledPrograms` reads it like a v0 one.
+ */
+export const MAX_TX_VERSION = 1;
+
 /** Minimal RPC surface (a web3.js Connection satisfies it); lets tests inject fixtures. */
 export type ActivityRpc = {
   getSignaturesForAddress(
@@ -35,7 +42,7 @@ export type TxLike = {
     message: {
       staticAccountKeys?: { toBase58(): string }[];
       accountKeys?: { toBase58(): string }[];
-      /** v0 and legacy messages (web3.js exposes both shapes on legacy ones). */
+      /** v1, v0 and legacy messages (web3.js exposes both shapes on legacy ones). */
       compiledInstructions?: { programIdIndex: number }[];
       instructions?: { programIdIndex: number }[];
     };
@@ -99,7 +106,7 @@ async function readWindow(
   }));
   const ok = page.flatMap((s, idx) => (sigs[idx].failed ? [] : [{ signature: s.signature, idx }]));
   const txs = await mapLimit(ok, opts.concurrency ?? 4, (s) =>
-    rpc.getTransaction(s.signature, { maxSupportedTransactionVersion: 0 }),
+    rpc.getTransaction(s.signature, { maxSupportedTransactionVersion: MAX_TX_VERSION }),
   );
   const hits: ScanWindow["hits"] = [];
   txs.forEach((tx, i) => {

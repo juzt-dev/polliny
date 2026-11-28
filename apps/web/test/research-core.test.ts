@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import { Keypair, MessageV1, PublicKey } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import {
   type ActivityRpc,
@@ -30,15 +30,36 @@ function tx(blockTime: number, programs: string[], err: unknown = null): TxLike 
   return { blockTime, meta: { err }, transaction: { message } };
 }
 
-function fakeRpc(entries: { sig: string; tx: TxLike | null; err?: unknown }[]): ActivityRpc {
+type Entry = { sig: string; tx: TxLike | null; err?: unknown; version?: number };
+
+/** Like mainnet RPC, refuses a transaction newer than the version the client asked for. */
+function fakeRpc(entries: Entry[]): ActivityRpc {
   return {
     async getSignaturesForAddress(_a, opts) {
       return entries.slice(0, opts?.limit ?? 1000).map((e) => ({ signature: e.sig, blockTime: e.tx?.blockTime ?? null, err: e.err ?? null }));
     },
-    async getTransaction(sig) {
-      return entries.find((e) => e.sig === sig)?.tx ?? null;
+    async getTransaction(sig, { maxSupportedTransactionVersion }) {
+      const entry = entries.find((e) => e.sig === sig);
+      const version = entry?.version ?? 0;
+      if (version > maxSupportedTransactionVersion) {
+        throw new Error(
+          `failed to get transaction: Transaction version (${version}) is not supported by the requesting client.`,
+        );
+      }
+      return entry?.tx ?? null;
     },
   };
+}
+
+/** A real web3.js v1 message calling each of `programs` in a top-level instruction. */
+function v1Tx(blockTime: number, programs: string[]): TxLike {
+  const message = new MessageV1({
+    header: { numRequiredSignatures: 1, numReadonlySignedAccounts: 0, numReadonlyUnsignedAccounts: programs.length },
+    staticAccountKeys: [Keypair.generate().publicKey, ...programs.map(key)],
+    recentBlockhash: Keypair.generate().publicKey.toBase58(),
+    compiledInstructions: programs.map((_, i) => ({ programIdIndex: i + 1, accountKeyIndexes: [0], data: new Uint8Array() })),
+  });
+  return { blockTime, meta: { err: null }, transaction: { message } };
 }
 
 describe("analytics", () => {
@@ -77,6 +98,23 @@ describe("analytics", () => {
       transaction: { message: { accountKeys: [key(OTHER), key(RAY)], instructions: [{ programIdIndex: 1 }] } },
     };
     expect([...txCalledPrograms(legacy)]).toEqual([RAY]);
+  });
+
+  it("reads the program of a version 1 message's instructions", () => {
+    expect([...txCalledPrograms(v1Tx(NOW, [JUP, RAY]))]).toEqual([JUP, RAY]);
+  });
+
+  it("scans a wallet whose window mixes version 1, v0 and legacy transactions", async () => {
+    const rpc = fakeRpc([
+      { sig: "v1-new", tx: v1Tx(NOW - 40 * DAY, [JUP]), version: 1 },
+      { sig: "v0", tx: tx(NOW - 45 * DAY, [JUP]) },
+      { sig: "v1-other", tx: v1Tx(NOW - 50 * DAY, [OTHER]), version: 1 },
+    ]);
+    const a = await scanWallet(rpc, wallet, { programIds: [JUP], scanLimit: 10, now: NOW * 1000 });
+    expect(a.error).toBeUndefined();
+    expect(a.scannedTxs).toBe(3);
+    expect(a.interactionCount).toBe(2);
+    expect(a.daysSinceLast).toBe(40);
   });
 
   it("reports an RPC failure as an error, never as inactivity", async () => {
