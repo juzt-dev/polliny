@@ -105,7 +105,8 @@ function Flow({
   // study, without a microphone or a fresh wallet check. On a live study a
   // rejected or expired interview holds no place, so it is not restored: the
   // wallet may start another one while places remain. With no place left the
-  // result is shown, since a new call could not start.
+  // result is shown, since a new call could not start. Such a result is not
+  // kept in the tab, so a reload asks again once a place may have opened.
   useEffect(() => {
     if (resumed.current || !participant) return;
     resumed.current = true;
@@ -119,9 +120,9 @@ function Flow({
           "GET",
           "/api/research/interviews",
         ).catch(() => null);
-        const retryable = !closed && !full && (found?.status === "rejected" || found?.status === "expired");
-        sessionId = retryable ? null : (found?.sessionId ?? null);
-        if (sessionId) saveSessionId(token, sessionId);
+        const placeless = found?.status === "rejected" || found?.status === "expired";
+        sessionId = placeless && !closed && !full ? null : (found?.sessionId ?? null);
+        if (sessionId && !placeless) saveSessionId(token, sessionId);
       }
       if (sessionId) await verify(sessionId);
     };
