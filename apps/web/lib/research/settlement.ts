@@ -9,7 +9,7 @@ import {
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import { type Polliny, configPda, fromUnits } from "@polliny/chain";
-import type { Program } from "@anchor-lang/core";
+import { type Program, utils } from "@anchor-lang/core";
 import { classifyChainError, parseSecretKey } from "@/lib/verifier";
 import { fetchRewardVault, fetchStudy, fetchWalletBalances, getChain } from "@/lib/chain";
 import {
@@ -24,12 +24,13 @@ import {
 import type { Campaign, FundingStatus, RewardView } from "@/lib/research/contract";
 import { rewardRef, toHex } from "@/lib/research/rewards";
 import {
+  type DripRow,
   type RewardRow,
   claimRegistrationDrip,
+  getRegistrationDrip,
   getReward,
   insertReward,
   recordRegistrationDripTx,
-  releaseRegistrationDrip,
   toRewardView,
   updateReward,
 } from "@/lib/research/store";
@@ -233,10 +234,27 @@ export async function claimReward(campaign: Campaign, wallet: string, sessionId:
 const REGISTRATION_LAMPORTS = 3_000_000;
 const MAX_DRIP_LAMPORTS = 5_000_000;
 
+/** A claim still unsigned this long after it was taken was interrupted before anything was sent. */
+const STALE_UNSIGNED_CLAIM_MS = 2 * 60 * 1000;
+
+/**
+ * Whether an earlier claim may be replaced: nothing was signed, the signed
+ * transfer failed, or its blockhash expired before it landed. A transfer
+ * that landed, or may still land, keeps the claim.
+ */
+async function dripRetryable(ctx: Ctx, row: DripRow): Promise<boolean> {
+  if (row.tx === null) return Date.now() - new Date(row.created_at).getTime() > STALE_UNSIGNED_CLAIM_MS;
+  const { value } = await ctx.connection.getSignatureStatus(row.tx, { searchTransactionHistory: true });
+  if (value) return value.err !== null;
+  if (row.last_valid_block_height === null) return false;
+  return (await ctx.connection.getBlockHeight("confirmed")) > row.last_valid_block_height;
+}
+
 /**
  * Devnet only: tops up an eligible participant so it can sign its
  * registration (which the wallet itself must pay for). Capped per transfer
- * and limited to one top-up per wallet, recorded before the transfer is sent.
+ * and one landed top-up per wallet: the signed transfer's signature is
+ * recorded before it is sent, so a retry checks the chain, not the balance.
  */
 export async function prepareRegistration(wallet: string): Promise<{ registered: boolean; dripTx: string | null }> {
   const ctx = await context();
@@ -245,20 +263,29 @@ export async function prepareRegistration(wallet: string): Promise<{ registered:
   const balance = await ctx.connection.getBalance(owner);
   if (balance >= REGISTRATION_LAMPORTS) return { registered: false, dripTx: null };
   const lamports = Math.min(MAX_DRIP_LAMPORTS, REGISTRATION_LAMPORTS - balance + 100_000);
-  if (!(await claimRegistrationDrip(wallet, lamports))) {
+
+  const previous = await getRegistrationDrip(wallet);
+  const claimed =
+    (previous === null || (await dripRetryable(ctx, previous))) &&
+    (await claimRegistrationDrip(wallet, lamports, previous));
+  if (!claimed) {
     throw new ClaimError(
-      "This wallet already received its registration top-up (or one is in progress; try again in two minutes). Otherwise add devnet SOL to it and register.",
+      "This wallet already received its registration top-up, or one is still landing. Add devnet SOL to it to register.",
       409,
       "top_up_used",
     );
   }
-  let dripTx: string;
-  try {
-    dripTx = await send(ctx, SystemProgram.transfer({ fromPubkey: ctx.verifier.publicKey, toPubkey: owner, lamports }));
-  } catch (err) {
-    await releaseRegistrationDrip(wallet);
-    throw err;
-  }
-  await recordRegistrationDripTx(wallet, dripTx);
-  return { registered: false, dripTx };
+
+  const { blockhash, lastValidBlockHeight } = await ctx.connection.getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: ctx.verifier.publicKey, blockhash, lastValidBlockHeight }).add(
+    SystemProgram.transfer({ fromPubkey: ctx.verifier.publicKey, toPubkey: owner, lamports }),
+  );
+  tx.sign(ctx.verifier);
+  if (!tx.signature) throw new Error("top-up transfer was not signed");
+  const signature = utils.bytes.bs58.encode(tx.signature);
+  await recordRegistrationDripTx(wallet, signature, lastValidBlockHeight);
+  await ctx.connection.sendRawTransaction(tx.serialize());
+  const { value } = await ctx.connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+  if (value.err) throw new Error(`top-up transfer failed: ${JSON.stringify(value.err)}`);
+  return { registered: false, dripTx: signature };
 }

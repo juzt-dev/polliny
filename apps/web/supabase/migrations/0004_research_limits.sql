@@ -63,16 +63,36 @@ $$;
 -- The old function may already have expired bound sessions. Reopen them, oldest
 -- first, while their study still has room, so a call that passes can still
 -- complete; the rest stay expired because the study's funded slots are taken.
+-- Lapsed unbound reservations free their slots first, as the function would.
+update public.research_sessions s
+  set status = 'expired'
+  where s.status = 'reserved'
+    and s.conversation_id is null
+    and s.expires_at < now();
+
+-- One session per participant: skip participants who already hold a slot (a
+-- retry after the expiry) and reopen only a participant's latest bound call.
 with taken as (
   select s.campaign_id, count(*) as n
     from public.research_sessions s
     where s.status in ('reserved', 'in_progress', 'completed')
     group by s.campaign_id
-), candidates as (
-  select s.id, s.campaign_id,
-         row_number() over (partition by s.campaign_id order by s.reserved_at) as rn
+), latest as (
+  select s.id, s.campaign_id, s.reserved_at,
+         row_number() over (partition by s.participant_id order by s.reserved_at desc) as per_participant
     from public.research_sessions s
-    where s.status = 'expired' and s.conversation_id is not null
+    where s.status = 'expired'
+      and s.conversation_id is not null
+      and not exists (
+        select 1 from public.research_sessions o
+          where o.participant_id = s.participant_id
+            and o.status in ('reserved', 'in_progress', 'completed')
+      )
+), candidates as (
+  select l.id, l.campaign_id,
+         row_number() over (partition by l.campaign_id order by l.reserved_at) as rn
+    from latest l
+    where l.per_participant = 1
 )
 update public.research_sessions s
   set status = 'in_progress'
@@ -83,11 +103,14 @@ update public.research_sessions s
     and c.rn <= k.max_participants - coalesce(t.n, 0);
 
 -- One devnet SOL top-up per wallet, ever. Registration creates one account
--- per wallet, so a second top-up is never needed.
+-- per wallet, so a second top-up is never needed. The signed transfer's
+-- signature and blockhash expiry are recorded before it is sent, so a retry
+-- can tell a landed transfer from one that never will.
 create table public.research_registration_drips (
   wallet text primary key,
   lamports bigint not null check (lamports > 0),
   tx text,
+  last_valid_block_height bigint,
   created_at timestamptz not null default now()
 );
 

@@ -411,37 +411,50 @@ export async function listCampaignSessions(campaignId: string): Promise<SessionR
 
 // ---------------------------------------------------------------- registration top-ups
 
-/** A claim with no transfer recorded after this long was interrupted and may be taken again. */
-const STALE_DRIP_CLAIM_MS = 2 * 60 * 1000;
+export type DripRow = {
+  wallet: string;
+  lamports: number;
+  tx: string | null;
+  last_valid_block_height: number | null;
+  created_at: string;
+};
+
+export async function getRegistrationDrip(wallet: string): Promise<DripRow | null> {
+  const { data, error } = await db().from("research_registration_drips").select("*").eq("wallet", wallet).maybeSingle();
+  if (error) throw new Error(`load drip: ${error.message}`);
+  return data;
+}
 
 /**
- * True when the wallet may receive its one registration top-up: the first
- * claim, or a retry of a claim whose transfer was never recorded.
+ * Takes the wallet's top-up claim: a first claim, or a retry that replaces
+ * `previous` exactly as it was read, so two concurrent retries cannot both win.
  */
-export async function claimRegistrationDrip(wallet: string, lamports: number): Promise<boolean> {
-  const { error } = await db().from("research_registration_drips").insert({ wallet, lamports });
-  if (!error) return true;
-  if (!/duplicate key/.test(error.message)) throw new Error(`claim drip: ${error.message}`);
-  const { data, error: retakeError } = await db()
+export async function claimRegistrationDrip(wallet: string, lamports: number, previous: DripRow | null): Promise<boolean> {
+  if (!previous) {
+    const { error } = await db().from("research_registration_drips").insert({ wallet, lamports });
+    if (!error) return true;
+    if (/duplicate key/.test(error.message)) return false;
+    throw new Error(`claim drip: ${error.message}`);
+  }
+  let retake = db()
     .from("research_registration_drips")
-    .update({ lamports, created_at: new Date().toISOString() })
+    .update({ lamports, tx: null, last_valid_block_height: null, created_at: new Date().toISOString() })
     .eq("wallet", wallet)
-    .is("tx", null)
-    .lt("created_at", new Date(Date.now() - STALE_DRIP_CLAIM_MS).toISOString())
-    .select("wallet")
-    .maybeSingle();
-  if (retakeError) throw new Error(`claim drip: ${retakeError.message}`);
+    .eq("created_at", previous.created_at);
+  retake = previous.tx === null ? retake.is("tx", null) : retake.eq("tx", previous.tx);
+  const { data, error } = await retake.select("wallet").maybeSingle();
+  if (error) throw new Error(`claim drip: ${error.message}`);
   return data !== null;
 }
 
-export async function recordRegistrationDripTx(wallet: string, tx: string): Promise<void> {
-  const { error } = await db().from("research_registration_drips").update({ tx }).eq("wallet", wallet);
+/** Records the signed transfer before it is sent. */
+export async function recordRegistrationDripTx(wallet: string, tx: string, lastValidBlockHeight: number): Promise<void> {
+  const { error } = await db()
+    .from("research_registration_drips")
+    .update({ tx, last_valid_block_height: lastValidBlockHeight })
+    .eq("wallet", wallet)
+    .is("tx", null);
   if (error) throw new Error(`record drip: ${error.message}`);
-}
-
-/** Gives the claim back when the transfer was never sent. */
-export async function releaseRegistrationDrip(wallet: string): Promise<void> {
-  await db().from("research_registration_drips").delete().eq("wallet", wallet).is("tx", null);
 }
 
 // ---------------------------------------------------------------- webhooks
