@@ -249,7 +249,7 @@ export function ResultStage({
                 <p className="ps-p muted">
                   {mode === "wallet"
                     ? "Nothing moves until you approve it in your wallet."
-                    : "This usually takes a few seconds. The reward still arrives if you leave this page."}
+                    : "This usually takes a few seconds. You can retry if the payout is interrupted."}
                 </p>
               </>
             ) : null}
@@ -257,15 +257,17 @@ export function ResultStage({
             {mode === "sending" && !busy ? (
               <>
                 <p className="ps-p" role="status">Your payout has not finished yet.</p>
-                <button type="button" className="pl-btn pl-btn--primary ps-cta" onClick={() => void claim()}>
-                  Retry payout
-                </button>
+                <div className="ps-act__row">
+                  <button type="button" className="pl-btn pl-btn--primary ps-cta" onClick={() => void claim()}>
+                    Retry payout
+                  </button>
+                </div>
                 {reward?.lockTx ? (
                   <p className="ps-p">
                     <TxLink signature={reward.lockTx}>View the allocation</TxLink>
                   </p>
                 ) : null}
-                <ErrorNote text={reward?.error} />
+                {reward?.error ? <ErrorNote text={reward.error} /> : null}
               </>
             ) : null}
 
