@@ -16,6 +16,7 @@ adding a page. You should not need to read `landing.css`.
 | 3 | `styles/components.css` | Shared component classes (below). |
 | route | `app/(landing)/landing.css` | Landing-only blocks (hero, logo strip, product shots and floating panel, sponsors and participants, live ledger, step band, illustrations, comparison table, developers, why on chain, FAQ, closing, footer links). Imported by `app/(landing)/page.tsx`. |
 | route | `app/research/research.css` | Research-only layout, all `rs-` classes (`rs-app` frame, page stack, cards, `rs-stats`, tables, forms, funding steps, share link, insights, the participant's live call). Imported by `app/research/layout.tsx` and `app/s/layout.tsx`. |
+| route | `app/s/participant.css` | Participant-only, all `ps-` classes: the page head and step strip, the reading-page rail, and the stage (pollen orb, time dial, typed captions, call dock, claim route, chips) whose `data-mode` drives the motion. Imported by `app/s/layout.tsx` after `research.css`. |
 
 `test/design-system.test.ts` reads these five CSS files and fails when markup in `app/` or
 `components/` uses a `pl-*` or `t-*` class that none of them defines.
