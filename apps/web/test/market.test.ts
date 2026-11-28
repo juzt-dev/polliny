@@ -470,15 +470,11 @@ describe("market routes", () => {
     expect((await check(addr(), "192.0.2.2")).status).toBe(200);
   });
 
-  it("limits checks per wallet across IPs", async () => {
+  it("does not let another requester spend a wallet owner's allowance", async () => {
     const wallet = addr();
     for (let i = 0; i < 5; i++) expect((await check(wallet, `192.0.2.${10 + i}`)).status).toBe(200);
-    const res = await check(wallet, "192.0.2.99");
-    expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({ error: TOO_MANY });
-    // The refused call spent nothing on its IP: that IP still has all five checks.
-    for (let i = 0; i < 5; i++) expect((await check(addr(), "192.0.2.99")).status).toBe(200);
-    expect((await check(addr(), "192.0.2.99")).status).toBe(429);
+    for (let i = 0; i < 5; i++) expect((await check(wallet, "192.0.2.99")).status).toBe(200);
+    expect((await check(wallet, "192.0.2.99")).status).toBe(429);
   });
 
   it("answers 500 without details when the store fails", async () => {

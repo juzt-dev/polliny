@@ -148,7 +148,7 @@ it distributes it wider.
   in `lib/research/analytics.ts` returning per-program counts and last times, and a helper that
   folds a subset of programs into a `WalletActivity`. `scanWallet` stays as is for the `/s/<id>`
   flow.
-- Rate limit: per IP and per wallet, e.g. 5 checks per 10 minutes, in memory in the route module
+- Rate limit: 5 checks per requester IP per 10 minutes, in memory. The unsigned wallet input is not a quota key.
   (single instance today). Over the limit → 429 "Too many checks. Try again in a few minutes."
 - Nothing is stored. The result lives in the page's state only.
 - UI after a check:

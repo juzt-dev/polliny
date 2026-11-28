@@ -4,7 +4,7 @@ import { scanWalletPrograms } from "@/lib/research/analytics";
 import type { MarketMatch } from "@/lib/research/contract";
 import { scanPlan, scoreMarket } from "@/lib/research/market";
 import { loadDemoForMatch, loadMarket } from "@/lib/research/marketData";
-import { allowAll } from "@/lib/research/rateLimit";
+import { allow } from "@/lib/research/rateLimit";
 import { noStore } from "@/lib/research/routes";
 import { analyticsSource } from "@/lib/research/service";
 
@@ -20,16 +20,17 @@ function parseWallet(value: unknown): PublicKey | null {
 /**
  * `POST /api/research/market/match` `{ wallet }` → MarketMatch: one history scan
  * scored against every market study (plus the demo study). Public, so limited to
- * 5 checks per IP and per wallet every 10 minutes; a refused or invalid call spends none.
+ * 5 checks per requester IP every 10 minutes; the submitted wallet is not authenticated.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
     const wallet = parseWallet((await readJsonObject(request))?.wallet);
     if (!wallet) return jsonError(400, "invalid wallet");
 
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const forwarded = process.env.VERCEL === "1" ? "x-vercel-forwarded-for" : "x-forwarded-for";
+    const ip = request.headers.get(forwarded)?.split(",")[0]?.trim() || "unknown";
     const now = Date.now();
-    if (!allowAll([`ip:${ip}`, `wallet:${wallet.toBase58()}`], now)) {
+    if (!allow(`ip:${ip}`, now)) {
       return jsonError(429, "Too many checks. Try again in a few minutes.");
     }
 

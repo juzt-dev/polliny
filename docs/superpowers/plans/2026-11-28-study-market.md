@@ -25,7 +25,7 @@ All paths below are relative to `apps/web/` unless they start with `docs/`.
 - `npx eslint .`, `npx tsc --noEmit` (ignore errors inside `.next/`), `npx vitest run` all clean; warning count must not grow.
 - Invite-only studies never appear on `/join` or in either market API response.
 - The wallet check signs nothing, writes nothing, stores nothing.
-- Rate limit: 5 checks per 10 minutes per IP and per wallet → 429 `"Too many checks. Try again in a few minutes."`
+- Rate limit: 5 checks per 10 minutes per requester IP → 429 `"Too many checks. Try again in a few minutes."`
 - Market capped at 50 studies, newest `published_at` first.
 
 ## Review Focus
@@ -238,7 +238,7 @@ it("match skips studies that left the market", ...)            // listMarketCamp
 it("skips the scan when every study is open to any wallet", ...) // scanWalletPrograms not called
 it("rejects an invalid wallet without spending a check", ...)   // 400, then 5 valid calls still allowed
 it("limits checks per IP", ...)                                 // 6th call from same IP → 429 "Too many checks. Try again in a few minutes."
-it("limits checks per wallet across IPs", ...)
+it("does not let another requester spend a wallet owner's allowance", ...)
 ```
 Call `resetRateLimits()` in `beforeEach`.
 
