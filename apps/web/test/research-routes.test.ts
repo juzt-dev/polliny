@@ -547,18 +547,18 @@ describe("POST /api/research/participants/verify", () => {
       expect(store.rotateParticipantToken).not.toHaveBeenCalled();
     });
 
-    it("issues a challenge only to a wallet that took part", async () => {
+    it("issues closed-study challenges without looking up wallet participation", async () => {
       const challengeRequest = () =>
         new Request("http://localhost/api/research/participants/challenge", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ campaignId: CAMPAIGN_ID, wallet: participantWallet.publicKey.toBase58() }),
         });
-      expect((await challenge.POST(challengeRequest())).status).toBe(403);
-      expect(store.insertChallenge).not.toHaveBeenCalled();
+      expect((await challenge.POST(challengeRequest())).status).toBe(200);
       vi.mocked(store.findParticipant).mockResolvedValue(stored);
       expect((await challenge.POST(challengeRequest())).status).toBe(200);
-      expect(store.insertChallenge).toHaveBeenCalledOnce();
+      expect(store.findParticipant).not.toHaveBeenCalled();
+      expect(store.insertChallenge).toHaveBeenCalledTimes(2);
     });
   });
 });
