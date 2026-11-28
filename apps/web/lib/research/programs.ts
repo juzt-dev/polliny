@@ -45,6 +45,15 @@ export function splitProgramIds(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 }
 
+/** Pasted lines as one comma list ("a\nb\n" → "a, b"), for a one-line field. */
+export function linesAsList(text: string): string {
+  return text
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** Why the typed ids cannot be the target, or null when they can. */
 export function whyNotProgramIds(text: string): string | null {
   const ids = splitProgramIds(text);

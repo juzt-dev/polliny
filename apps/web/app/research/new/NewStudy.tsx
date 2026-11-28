@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ErrorNote, LoadError, Note, PageHead, Skel } from "@/components/console/parts";
 import {
   OffButton,
@@ -30,6 +30,7 @@ import {
   MAX_PROGRAM_NAME,
   MAX_TARGET_PROGRAMS,
   cleanProgramName,
+  linesAsList,
   presetLabel,
   splitProgramIds,
   whyNotProgramIds,
@@ -301,6 +302,7 @@ function Cohort({
                   error={otherId ? idWhy : null}
                   hint={`Up to ${MAX_TARGET_PROGRAMS}, separated by commas.`}
                   mono
+                  list
                   onChange={(v) => set("otherId", v)}
                 />
                 <TextField
@@ -452,6 +454,7 @@ function TextField({
   hint,
   error,
   mono,
+  list,
 }: {
   id: string;
   label: string;
@@ -460,8 +463,19 @@ function TextField({
   hint?: string;
   error?: string | null;
   mono?: boolean;
+  /** Pasted lines become a comma list: a one-line input would otherwise glue them together. */
+  list?: boolean;
 }) {
   const note = error ?? hint;
+  function onPaste(e: ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text");
+    if (!list || !/[\r\n]/.test(text)) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    onChange(el.value.slice(0, start) + linesAsList(text) + el.value.slice(end));
+  }
   return (
     <div className="cv-field">
       <label className="cv-label" htmlFor={id}>
@@ -476,6 +490,7 @@ function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={note ? `${id}-h` : undefined}
         onChange={(e) => onChange(e.target.value)}
+        onPaste={onPaste}
       />
       {note ? (
         <p className={error ? "cv-hint cv-bad" : "cv-hint"} id={`${id}-h`}>

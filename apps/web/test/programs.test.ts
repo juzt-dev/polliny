@@ -4,6 +4,7 @@ import { KNOWN_PROGRAMS } from "@/lib/research/contract";
 import {
   MAX_PROGRAM_NAME,
   cleanProgramName,
+  linesAsList,
   presetLabel,
   programTarget,
   sharedProgramIds,
@@ -66,6 +67,12 @@ describe("program target", () => {
     expect(programTarget(all, undefined)).toEqual({ programIds: all, programLabel: label });
     expect(presetLabel([JUP.id, DRIFT])).toBeNull();
     expect(presetLabel([])).toBeNull();
+  });
+
+  it("turns pasted lines into a comma list the field can hold", () => {
+    const pasted = `${JUP.id}\r\n  ${DRIFT}  \n\n`;
+    expect(linesAsList(pasted)).toBe(`${JUP.id}, ${DRIFT}`);
+    expect(whyNotProgramIds(linesAsList(pasted))).toBeNull();
   });
 
   it("reads several ids from one field", () => {
