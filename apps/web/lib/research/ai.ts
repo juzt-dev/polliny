@@ -126,7 +126,7 @@ const PROPOSAL_SYSTEM = [
   "You receive deterministic cohort metrics computed from public on-chain data. They are the only facts you have.",
   "Never invent numbers, transaction facts, user counts or causes that are not in the metrics. Causes are hypotheses to explore, not findings.",
   "Design a study that explains the observed behavior: objective, eligibility thresholds, a neutral interview guide, objective completion criteria, reward and sample size.",
-  "Interview guide rules: open-ended, non-leading questions; no question may suggest an answer; 3 to 6 questions; the opening question may reference the participant's verified wallet context with the placeholder {{days_since_last}} (days since their last interaction) and {{protocol_name}}.",
+  "Interview guide rules: open-ended, non-leading questions; no question may suggest an answer; 3 to 6 questions; the opening question may reference the participant's verified wallet context with the placeholder {{days_since_last}} (days since their last interaction) and {{protocol_name}}. Use placeholders only in the opening question; everywhere else write the program name from the metrics.",
   "Completion criteria must be objective (call duration in seconds, number of participant turns) and must never depend on sentiment or opinions.",
   "Keep the whole interview under 6 minutes. Reward between 1 and 50 USD; sample size between 3 and 50.",
 ].join("\n");
@@ -149,11 +149,15 @@ const cleanList = (v: unknown, maxItems: number, maxLen: number) =>
 /** Validates and clamps the model output; server-side limits always win. */
 export function normalizeProposal(raw: unknown, metrics: CohortMetrics): StudyProposal {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
-  const questions = cleanList(r.questions, 6, 400);
+  // The program name is known now; the model sometimes leaves its placeholder
+  // outside the opening question, where nothing would fill it later.
+  const named = (s: string) => s.replaceAll("{{protocol_name}}", metrics.programLabel);
+  const questions = cleanList(r.questions, 6, 400).map(named);
   return {
-    title: clean(r.title, 120) || `Why ${metrics.programLabel} users went quiet`,
-    objective: clean(r.objective, 600) || `Understand why previously active ${metrics.programLabel} wallets stopped interacting.`,
-    rationale: clean(r.rationale, 1200),
+    title: named(clean(r.title, 120)) || `Why ${metrics.programLabel} users went quiet`,
+    objective:
+      named(clean(r.objective, 600)) || `Understand why previously active ${metrics.programLabel} wallets stopped interacting.`,
+    rationale: named(clean(r.rationale, 1200)),
     minInactiveDays: clampInt(r.min_inactive_days, 0, 365, metrics.inactivityDays),
     minInteractions: clampInt(r.min_interactions, 1, 100, 1),
     interviewGuide: {
@@ -161,8 +165,8 @@ export function normalizeProposal(raw: unknown, metrics: CohortMetrics): StudyPr
         clean(r.opening_question, 400) ||
         "I see this wallet last used {{protocol_name}} about {{days_since_last}} days ago. Can you tell me about your last experience?",
       questions: questions.length ? questions : ["What were you trying to do the last time you used it?"],
-      followUpRules: cleanList(r.follow_up_rules, 8, 300),
-      avoid: cleanList(r.avoid, 8, 300),
+      followUpRules: cleanList(r.follow_up_rules, 8, 300).map(named),
+      avoid: cleanList(r.avoid, 8, 300).map(named),
     },
     completion: {
       minDurationSecs: clampInt(r.min_duration_secs, 30, 900, 90),

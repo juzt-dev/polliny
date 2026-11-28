@@ -211,6 +211,20 @@ describe("Claude output guards", () => {
     expect(p.title).toMatch(/Jupiter/);
   });
 
+  it("names the program wherever the model left its placeholder, except the opening question", () => {
+    const p = normalizeProposal(
+      {
+        objective: "Understand what prompts use of {{protocol_name}}.",
+        opening_question: "You last used {{protocol_name}} {{days_since_last}} days ago.",
+        questions: ["What would make {{protocol_name}} easier?"],
+      },
+      metrics,
+    );
+    expect(p.objective).toBe("Understand what prompts use of Jupiter.");
+    expect(p.interviewGuide.questions).toEqual(["What would make Jupiter easier?"]);
+    expect(p.interviewGuide.openingQuestion).toBe("You last used {{protocol_name}} {{days_since_last}} days ago.");
+  });
+
   it("verifies quotes against the cited participant turns only", () => {
     const transcripts = [
       {

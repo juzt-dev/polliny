@@ -67,16 +67,19 @@ export function interviewVariables(
   sessionId: string,
 ): Record<string, string | number> {
   const g = campaign.interviewGuide;
+  // ElevenLabs does not expand placeholders inside a variable's value, so fill them here.
+  const fill = (s: string) =>
+    s
+      .replaceAll("{{protocol_name}}", campaign.eligibility.programLabel)
+      .replaceAll("{{days_since_last}}", String(activity.daysSinceLast ?? "some"));
   return {
     session_id: sessionId,
     protocol_name: campaign.eligibility.programLabel,
     days_since_last: activity.daysSinceLast ?? "unknown",
     interaction_count: activity.interactionCount,
-    study_objective: campaign.objective,
-    opening_question: g.openingQuestion
-      .replaceAll("{{protocol_name}}", campaign.eligibility.programLabel)
-      .replaceAll("{{days_since_last}}", String(activity.daysSinceLast ?? "some")),
-    questions: g.questions.map((q, i) => `${i + 1}. ${q}`).join("\n"),
+    study_objective: fill(campaign.objective),
+    opening_question: fill(g.openingQuestion),
+    questions: g.questions.map((q, i) => `${i + 1}. ${fill(q)}`).join("\n"),
     follow_up_rules: g.followUpRules.join("\n"),
     avoid: g.avoid.join("\n"),
   };
