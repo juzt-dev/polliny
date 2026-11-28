@@ -162,6 +162,13 @@ describe("flowView", () => {
     expect(flowView({ ...closed, participant: null, restoring: true })).toEqual({ kind: "closed", signedIn: false });
   });
 
+  it("looks for an earlier interview on a live study before offering a call or refusing", () => {
+    expect(flowView({ ...base, restoring: true })).toEqual({ kind: "checking" });
+    expect(flowView({ ...base, participant: { eligible: false }, restoring: true })).toEqual({ kind: "checking" });
+    expect(flowView({ ...base, session: passed, restoring: true }).kind).toBe("result");
+    expect(flowView({ ...base, participant: null, restoring: true })).toEqual({ kind: "consent" });
+  });
+
   it("never offers a new interview on a closed study", () => {
     for (const phase of ["idle", "error", "starting"] as const) {
       const view = flowView({ ...base, campaignStatus: "closed", phase });

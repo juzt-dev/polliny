@@ -99,9 +99,10 @@ function Flow({
   // did the interview signs in to claim, and a held place comes back if its call does not finish.
   const full = campaign.slotsLeft === 0;
 
-  // A reload after the call picks the stored session up again. On a closed
-  // study a participant who signed in again (no stored session in this tab)
-  // asks the server for their interview, so a passed one can still be claimed.
+  // A reload after the call picks the stored session up again. A participant
+  // who signed in again (no stored session in this tab) asks the server for
+  // their interview, so a passed one can still be claimed on a full or closed
+  // study, without a microphone or a fresh wallet check.
   useEffect(() => {
     if (resumed.current || !participant) return;
     resumed.current = true;
@@ -109,7 +110,7 @@ function Flow({
     const stored = loadSessionId(token);
     const restore = async () => {
       let sessionId = stored;
-      if (!sessionId && closed) {
+      if (!sessionId) {
         const found = await participantApi<{ sessionId: string | null }>(token, "GET", "/api/research/interviews").catch(
           () => null,
         );
@@ -119,7 +120,7 @@ function Flow({
       if (sessionId) await verify(sessionId);
     };
     void restore().finally(() => setRestored(true));
-  }, [participant, verify, closed]);
+  }, [participant, verify]);
 
   const view = flowView({
     campaignStatus: campaign.status,

@@ -258,21 +258,29 @@ function DraftAttention({
   // "still" only when part of the budget is already reserved.
   const reserves = held > 0n ? "still reserves" : "reserves";
   let detail: string;
-  // The heading says "ready" only when the vault can cover the budget (or its balance is still loading).
-  let short = false;
-  if (free === null) detail = `The study reserves ${usdc2(gross)} USDC from your vault when you publish it.`;
+  // The heading says "ready" only when the budget is known to be covered.
+  let state: "ready" | "short" | "unknown" = "ready";
+  if (free === null) {
+    // The vault could not be read: say what publishing takes, not whether it is enough.
+    state = rest === 0n ? "ready" : "unknown";
+    detail =
+      rest === 0n
+        ? `Its ${usdc2(gross)} USDC budget is reserved. Publish it to open it to participants.`
+        : `The study ${reserves} ${usdc2(rest)} USDC from your vault when you publish it. Your vault balance could not be read just now.`;
+  }
   else if (rest === 0n) detail = `Its ${usdc2(gross)} USDC budget is reserved. Publish it to open it to participants.`;
   else if (free >= rest)
     detail = `Your vault has ${usdc2(free, "down")} USDC available, enough for the ${usdc2(rest)} it ${reserves}.`;
   else {
-    short = true;
+    state = "short";
     detail = `It needs ${usdc2(rest - free, "up")} USDC more. Your vault has ${usdc2(free, "down")} available and the study ${reserves} ${usdc2(rest)}.`;
   }
   return (
     <section className="cv-attn" aria-labelledby="cv-attn-title">
       <div className="cv-attn__text">
         <h2 id="cv-attn-title" className="cv-h3">
-          “{c.title}” {short ? "needs funds to go live" : "is ready to publish"}
+          “{c.title}”{" "}
+          {state === "short" ? "needs funds to go live" : state === "unknown" ? "is waiting to be published" : "is ready to publish"}
         </h2>
         <p className="cv-p muted">{detail}</p>
       </div>
