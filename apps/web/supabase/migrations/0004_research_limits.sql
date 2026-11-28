@@ -60,6 +60,28 @@ begin
 end;
 $$;
 
+-- The old function may already have expired bound sessions. Reopen them, oldest
+-- first, while their study still has room, so a call that passes can still
+-- complete; the rest stay expired because the study's funded slots are taken.
+with taken as (
+  select s.campaign_id, count(*) as n
+    from public.research_sessions s
+    where s.status in ('reserved', 'in_progress', 'completed')
+    group by s.campaign_id
+), candidates as (
+  select s.id, s.campaign_id,
+         row_number() over (partition by s.campaign_id order by s.reserved_at) as rn
+    from public.research_sessions s
+    where s.status = 'expired' and s.conversation_id is not null
+)
+update public.research_sessions s
+  set status = 'in_progress'
+  from candidates c
+  join public.research_campaigns k on k.id = c.campaign_id
+  left join taken t on t.campaign_id = c.campaign_id
+  where s.id = c.id
+    and c.rn <= k.max_participants - coalesce(t.n, 0);
+
 -- One devnet SOL top-up per wallet, ever. Registration creates one account
 -- per wallet, so a second top-up is never needed.
 create table public.research_registration_drips (

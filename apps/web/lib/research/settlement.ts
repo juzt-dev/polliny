@@ -247,7 +247,7 @@ export async function prepareRegistration(wallet: string): Promise<{ registered:
   const lamports = Math.min(MAX_DRIP_LAMPORTS, REGISTRATION_LAMPORTS - balance + 100_000);
   if (!(await claimRegistrationDrip(wallet, lamports))) {
     throw new ClaimError(
-      "This wallet already received its registration top-up. Add devnet SOL to it and register.",
+      "This wallet already received its registration top-up (or one is in progress; try again in two minutes). Otherwise add devnet SOL to it and register.",
       409,
       "top_up_used",
     );

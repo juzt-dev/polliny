@@ -411,12 +411,27 @@ export async function listCampaignSessions(campaignId: string): Promise<SessionR
 
 // ---------------------------------------------------------------- registration top-ups
 
-/** True the first time a wallet claims its one registration top-up. */
+/** A claim with no transfer recorded after this long was interrupted and may be taken again. */
+const STALE_DRIP_CLAIM_MS = 2 * 60 * 1000;
+
+/**
+ * True when the wallet may receive its one registration top-up: the first
+ * claim, or a retry of a claim whose transfer was never recorded.
+ */
 export async function claimRegistrationDrip(wallet: string, lamports: number): Promise<boolean> {
   const { error } = await db().from("research_registration_drips").insert({ wallet, lamports });
   if (!error) return true;
-  if (/duplicate key/.test(error.message)) return false;
-  throw new Error(`claim drip: ${error.message}`);
+  if (!/duplicate key/.test(error.message)) throw new Error(`claim drip: ${error.message}`);
+  const { data, error: retakeError } = await db()
+    .from("research_registration_drips")
+    .update({ lamports, created_at: new Date().toISOString() })
+    .eq("wallet", wallet)
+    .is("tx", null)
+    .lt("created_at", new Date(Date.now() - STALE_DRIP_CLAIM_MS).toISOString())
+    .select("wallet")
+    .maybeSingle();
+  if (retakeError) throw new Error(`claim drip: ${retakeError.message}`);
+  return data !== null;
 }
 
 export async function recordRegistrationDripTx(wallet: string, tx: string): Promise<void> {
