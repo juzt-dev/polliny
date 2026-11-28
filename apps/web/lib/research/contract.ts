@@ -82,9 +82,13 @@ export type CompletionCriteria = {
 
 export type CampaignStatus = "draft" | "live" | "closed";
 
+/** Public studies are listed on the market; invite-only ones are reachable by link. */
+export type StudyVisibility = "public" | "invite";
+
 export type Campaign = {
   id: string;
   status: CampaignStatus;
+  visibility: StudyVisibility;
   title: string;
   objective: string;
   rationale: string;
@@ -106,6 +110,33 @@ export type Campaign = {
   grossBudgetUnits: string;
   createdAt: string;
   publishedAt: string | null;
+};
+
+/** Per-study numbers for the studies table. */
+export type StudyStats = {
+  /** Interviews that met the completion criteria. */
+  completed: number;
+  /** Reserved or in-progress interviews whose reservation has not expired. */
+  running: number;
+  paidCount: number;
+  paidUnits: string;
+  /** Gross units taken from the study budget by rewards (allocating, allocated or paid). */
+  spentGrossUnits: string;
+  /** Latest of: interview reserved or completed, reward created; null when nothing happened yet. */
+  lastActivityAt: string | null;
+};
+
+/** `GET /api/research/campaigns` (sponsor). */
+export type StudiesList = {
+  campaigns: Campaign[];
+  stats: Record<string, StudyStats>;
+  /** Free USDC units in the sponsor's vault; null when it could not be read or does not exist. */
+  vaultFreeUnits: string | null;
+  /**
+   * Units each draft's open study account already holds (the funding wizard reserves the
+   * budget before Publish), by campaign id. Drafts without one are left out.
+   */
+  draftHeldUnits: Record<string, string>;
 };
 
 /** `GET /api/research/campaigns/:id/funding` (sponsor). */
@@ -141,6 +172,30 @@ export type PublicCampaign = {
   consentText: string[];
 };
 
+/** One card on the study market (public, live studies with slots left). */
+export type MarketStudy = {
+  id: string;
+  title: string;
+  programLabel: string;
+  rewardUnits: string;
+  /** The minimum call length, rounded up to whole minutes (at least 1). */
+  minutes: number;
+  /** The eligibility rule in plain words. */
+  rule: string;
+  /** True when both minimums are 0: any wallet qualifies without a scan. */
+  anyWallet: boolean;
+  slotsLeft: number;
+  maxParticipants: number;
+};
+
+/** One wallet scored against the market; a preview, `/s/<id>` re-checks before a call. */
+export type MarketMatch = {
+  /** Keyed by study id. */
+  results: Record<string, { eligible: boolean; reasons: string[] }>;
+  scannedTxs: number;
+  error?: string;
+};
+
 /** `POST /api/research/participants/challenge`. */
 export type Challenge = { nonce: string; message: string; expiresAt: string };
 
@@ -172,6 +227,22 @@ export type CompletionCheck = {
   reasons: string[];
 };
 
+/**
+ * Relevance review, set when the participant first claims. Claude only judges
+ * whether the answers address the study (never their sentiment): `clear` pays,
+ * `flagged` waits for a person at the sponsor, who sets `approved` or
+ * `rejected`. A failed check is flagged, never refused.
+ */
+export type ReviewStatus = "clear" | "flagged" | "approved" | "rejected";
+
+export type RelevanceReview = {
+  status: ReviewStatus;
+  reason: string;
+  model: string | null;
+  checkedAt: string;
+  reviewedAt: string | null;
+};
+
 export type RewardStatus = "allocating" | "allocated" | "paid" | "failed";
 
 export type RewardView = {
@@ -190,13 +261,25 @@ export type SessionView = {
   status: SessionState;
   conversationId: string | null;
   completion: CompletionCheck | null;
+  review: RelevanceReview | null;
   reward: RewardView | null;
 };
 
-/** 409 bodies of `POST /api/research/rewards/claim`. */
+/** 409 bodies of `POST /api/research/rewards/claim` (403 for `review_rejected`). */
 export type ClaimConflict =
   | { error: string; code: "needs_registration" }
+  | { error: string; code: "under_review"; review: RelevanceReview }
+  | { error: string; code: "review_rejected"; review: RelevanceReview }
   | { error: string; code: "already_claimed"; reward: RewardView };
+
+/** A completed interview the relevance check flagged, with the sponsor's decision if any. */
+export type ReviewItem = {
+  sessionId: string;
+  review: RelevanceReview;
+  completedAt: string | null;
+  /** Participant turns only, for the sponsor's decision. */
+  answers: string[];
+};
 
 export type Evidence = { sessionId: string; quote: string; verified: boolean };
 
@@ -221,32 +304,120 @@ export type Insights = {
   transcriptCount: number;
 };
 
-export type LedgerRow = RewardView & { sessionId: string | null; createdAt: string };
-
-/** `GET|POST /api/research/campaigns/:id/report` (sponsor). */
+/**
+ * `GET|POST /api/research/campaigns/:id/report` (sponsor). The ledger carries totals only: per-reward
+ * rows (wallet, session, txs) would pair a findings quote's session with the participant's wallet.
+ */
 export type Report = {
   campaign: Campaign;
-  snapshot: Snapshot | null;
+  /** The signal's numbers only; the per-wallet list stays in `/api/research/snapshots/:id`. */
+  snapshot: Omit<Snapshot, "wallets"> | null;
   ledger: {
     vaultFreeUnits: string | null;
     vaultLockedUnits: string | null;
     reservedSlots: number;
     completedSessions: number;
+    /** Completed interviews that can feed findings: not flagged, with a transcript. */
+    evidenceSessions: number;
     paidCount: number;
     paidUnits: string;
     feeUnits: string;
-    rows: LedgerRow[];
   };
+  /** Flagged interviews, pending first; decided ones stay listed. */
+  reviews: ReviewItem[];
   insights: Insights | null;
 };
 
+/** One line of an interview transcript, as the voice service recorded it. */
+export type InterviewTurn = { role: "user" | "agent"; message: string; timeInCallSecs: number | null };
+
+/**
+ * One interview of a study, for the sponsor's Interviews tab. No wallet: consent promises
+ * sponsors anonymized findings, so a transcript is never paired with the participant's address.
+ */
+export type InterviewRecord = {
+  id: string;
+  /** "P-1", "P-2"…: the participant's order by first reservation in this study. */
+  label: string;
+  state: SessionState;
+  /** A call is bound to the session, so it holds its place until the call ends. */
+  callStarted: boolean;
+  startedAt: string | null;
+  completedAt: string | null;
+  expiresAt: string;
+  completion: CompletionCheck | null;
+  /** Verified on-chain activity the participant joined with. */
+  activity: { daysSinceLast: number | null; interactionCount: number } | null;
+  transcript: InterviewTurn[] | null;
+  /**
+   * No lock or release tx and no reward time either: a signature leads to the wallet on any
+   * explorer, and the exact time sits next to the short wallet on the public ledger. `locked`
+   * says the reward's lock went through on chain (it still pays out if the study closes).
+   */
+  reward: (Omit<RewardView, "wallet" | "lockTx" | "releaseTx"> & { locked: boolean }) | null;
+};
+
+/** `GET /api/research/campaigns/:id/interviews` (sponsor), newest first. */
+export type InterviewsList = {
+  interviews: InterviewRecord[];
+  /** Wallets that signed in with the invite link, and how many of them met the rules. */
+  people: { signedIn: number; qualified: number };
+};
+
+/** One movement of the sponsor's vault. `units` is the absolute amount. */
+export type VaultEvent = {
+  kind: "deposit" | "withdraw" | "payout" | "reserve";
+  units: string;
+  /** Platform fee inside a payout. */
+  feeUnits: string | null;
+  campaignId: string | null;
+  signature: string | null;
+  at: string | null;
+};
+
+/** One study's money, for the Funds page. */
+export type VaultStudy = {
+  id: string;
+  title: string;
+  status: CampaignStatus;
+  /** Gross budget reserved at publish; null for a draft. */
+  budgetUnits: string | null;
+  paidUnits: string;
+  /** Budget the study still holds on chain (not yet given to an interview); null when unknown. */
+  leftUnits: string | null;
+  /** True when the study account says closed while the row does not (or the reverse is pending). */
+  closedOnChain: boolean | null;
+  /** A draft's deposit still missing from the free balance to publish; null otherwise. */
+  needUnits: string | null;
+};
+
+/** `GET /api/research/vault` (sponsor). */
+export type VaultView = {
+  /** Null when the chain could not be read. */
+  vault: {
+    exists: boolean;
+    freeUnits: string;
+    /** Rewards given to an interview and waiting to be paid out. */
+    lockedUnits: string;
+    /** Budget open studies still hold. */
+    reservedUnits: string;
+  } | null;
+  /** The signed-in wallet's balances; null when they could not be read. */
+  wallet: { usdcUnits: string; lamports: number } | null;
+  paid: { units: string; feeUnits: string; count: number };
+  studies: VaultStudy[];
+  /** Newest first; null when the history could not be read. */
+  activity: VaultEvent[] | null;
+};
+
 /** The consent a participant accepts before signing in (versioned). */
-export const CONSENT_VERSION = "2026-11-28";
+export const CONSENT_VERSION = "2026-11-28.2";
 export const CONSENT_TEXT: string[] = [
   "Polliny reads the public on-chain history of the wallet you connect to check eligibility and to give the interviewer context (for example, when you last used the target protocol).",
-  "Your interview is a voice conversation processed by ElevenLabs. The transcript is stored by Polliny and analyzed by Anthropic's Claude to produce anonymized research findings for the study sponsor. Audio is not stored by Polliny.",
+  "Your interview is a voice conversation with Polliny’s AI interviewer. Polliny stores the transcript and analyzes it to produce anonymized research findings for the study sponsor. Audio is not stored.",
   "No audio, transcript or personal information is written on-chain. The reward transaction shows only your wallet and the amount.",
-  "The reward depends only on the published completion criteria, never on what you say or whether your feedback is positive.",
+  "The reward depends on the published completion criteria and on your answers addressing the study's questions. It never depends on whether your feedback is positive or negative.",
+  "Before paying, Claude checks only whether your answers are about the study. If they appear off-topic, a person at the study sponsor reviews the interview and decides; Claude never refuses a reward on its own.",
   "Wallet activity is not proof of identity. One reward per wallet per study.",
 ];
 
@@ -272,6 +443,7 @@ export type PublicLedger = {
     title: string;
     objective: string;
     status: CampaignStatus;
+    visibility: StudyVisibility;
     rewardUnits: string;
     maxParticipants: number;
     slotsLeft: number;
@@ -291,6 +463,11 @@ export type PublicLedger = {
   totals: { liveStudies: number; paidCount: number; paidUnits: string };
   serverNow: string;
 };
+
+/** Wallets one cohort analysis reads (sequentially, so the public RPC keeps up). */
+export const MAX_COHORT = 25;
+/** Newest transactions read per wallet, at most. */
+export const MAX_SCAN_LIMIT = 100;
 
 export const DEFAULT_REWARD_USD = "5";
 export const MAX_REWARD_USD = 50;

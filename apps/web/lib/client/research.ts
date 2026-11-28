@@ -23,22 +23,47 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Reads and edits give up after this long, so a hung request cannot hold up what waits on it
+ * (the draft's save queue). POST actions (wallet scans, drafting, findings, chain transactions)
+ * can take longer and are not cut off: a client-side timeout there would report a failure for
+ * work the server may still finish.
+ */
+const REQUEST_TIMEOUT_MS = 20_000;
+
+/** The deadline's abort (headers or body), as text the pages can show as is. */
+function readable(err: unknown): unknown {
+  return err instanceof DOMException && err.name === "TimeoutError"
+    ? new Error("The server did not answer in time. Try again.")
+    : err;
+}
+
 async function request<T>(
   method: string,
   path: string,
   body: unknown,
   headers: Record<string, string> = {},
 ): Promise<T> {
-  const res = await fetch(path, {
-    method,
-    headers: {
-      ...headers,
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: "no-store",
-  });
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: {
+        ...headers,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+      signal: method.toUpperCase() === "POST" ? undefined : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw readable(err);
+  }
+  const data = (await res.json().catch((err: unknown) => {
+    // A body cut off by the deadline is a failed request, not an empty answer.
+    if (readable(err) !== err) throw readable(err);
+    return {};
+  })) as Record<string, unknown>;
   if (!res.ok) {
     const message = typeof data.error === "string" ? data.error : `Request failed (${res.status})`;
     throw new ApiError(message, res.status, data);

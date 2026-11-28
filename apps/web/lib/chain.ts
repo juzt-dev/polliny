@@ -3,7 +3,7 @@ import { Program } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
-import { type RewardVault, type StudyBudget, readStudy, readVault } from "@/lib/escrow";
+import { type RewardVault, type StudyBudget, readStudy, readVault, vaultTokenAddress } from "@/lib/escrow";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
@@ -66,6 +66,39 @@ export async function fetchRewardVault(sponsor: string): Promise<RewardVault | n
 export async function fetchStudy(sponsor: string, campaignId: string): Promise<StudyBudget | null> {
   const { program } = await getChain();
   return readStudy(program, toPubkey(sponsor, "sponsor wallet"), campaignId);
+}
+
+/**
+ * The latest changes of a sponsor's vault token account, newest first: one
+ * entry per successful transaction that touched it, with the signed change in
+ * USDC base units (0 when the balance did not move).
+ */
+export async function fetchVaultMoves(
+  sponsor: string,
+  limit: number,
+): Promise<{ signature: string; at: string | null; delta: bigint }[]> {
+  const { connection } = await getChain();
+  const token = vaultTokenAddress(toPubkey(sponsor, "sponsor wallet"));
+  const sigs = (await connection.getSignaturesForAddress(token, { limit })).filter((s) => !s.err);
+  if (sigs.length === 0) return [];
+  const txs = await connection.getParsedTransactions(
+    sigs.map((s) => s.signature),
+    { maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+  );
+  return sigs.flatMap((s, i) => {
+    const tx = txs[i];
+    if (!tx?.meta) return [];
+    const index = tx.transaction.message.accountKeys.findIndex((k) => k.pubkey.equals(token));
+    const amount = (list: typeof tx.meta.preTokenBalances) =>
+      BigInt(list?.find((b) => b.accountIndex === index)?.uiTokenAmount.amount ?? "0");
+    return [
+      {
+        signature: s.signature,
+        at: s.blockTime ? new Date(s.blockTime * 1000).toISOString() : null,
+        delta: index < 0 ? 0n : amount(tx.meta.postTokenBalances) - amount(tx.meta.preTokenBalances),
+      },
+    ];
+  });
 }
 
 /** A wallet's SOL (lamports) and devnet USDC (base units; 0 when it has no USDC account). */

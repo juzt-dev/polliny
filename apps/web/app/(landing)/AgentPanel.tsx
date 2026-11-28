@@ -48,7 +48,7 @@ function highlightJson(text: string): ReactNode[] {
 /** The five main calls of the research loop, in order; also listed on the home page banner. */
 export const API_CALLS = [
   { name: "analyze", desc: "Scan a wallet cohort’s mainnet history into a sourced snapshot." },
-  { name: "campaigns/generate", desc: "Claude drafts the study from the snapshot." },
+  { name: "campaigns/generate", desc: "Drafts the study from the snapshot." },
   { name: "publish", desc: "Goes live only when the vault covers every slot." },
   { name: "interviews", desc: "Reserves a slot and opens the voice interview." },
   { name: "rewards/claim", desc: "Locks and releases the exact reward on devnet." },

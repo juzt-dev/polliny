@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!wallet) return jsonError(400, "invalid wallet");
   try {
     const campaign = await getCampaign(campaignId);
-    if (!campaign || campaign.status !== "live") return jsonError(404, "study not found or not open");
+    if (!campaign || campaign.status === "draft") return jsonError(404, "study not found or not open");
     const nonce = newNonce();
     const expiresAt = new Date(Date.now() + CHALLENGE_TTL_MS).toISOString();
     const message = challengeMessage({ domain: appDomain(request), campaignId, wallet, nonce, expiresAt });

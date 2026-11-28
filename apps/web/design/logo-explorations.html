@@ -1,0 +1,103 @@
+<title>Polliny Logo Directions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&display=swap">
+<style>
+/* Layout: one row per direction — mark large, lockups on dark and light, small-size tests. Solid marks built from hex cells joined by bars. */
+:root{
+  --pollen:#f5b83d; --pollen-soft:#f2d27c;
+  --bg:#f4f4f2; --surface:#ffffff; --ink:#0d0d0d; --muted:#6b6b66; --line:#e2e2de;
+  --dark:#000000; --dark-ink:#f5f5f5;
+  --font:"PP Neue Montreal","Inter Tight",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b0b0b;--surface:#151515;--ink:#f5f5f5;--muted:#9a9a94;--line:#262626;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b0b0b;--surface:#151515;--ink:#f5f5f5;--muted:#9a9a94;--line:#262626;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:56px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:40px}
+h1{font-size:40px;line-height:1.1;font-weight:500;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.lede{color:var(--muted);max-width:64ch;margin:12px 0 0}
+.dir{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px}
+.dir h2{font-size:20px;font-weight:500;margin:0 0 6px}
+.dir p{margin:0;color:var(--muted);font-size:14px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;min-width:0}
+.tile{border-radius:10px;min-height:160px;display:flex;align-items:center;justify-content:center;gap:12px;padding:20px}
+.t-dark{background:var(--dark);color:var(--pollen-soft)}
+.t-light{background:#fafaf8;color:#0d0d0d;border:1px solid #e6e6e2}
+.t-pollen{background:var(--pollen);color:#0d0d0d}
+.word{font-size:30px;font-weight:400;letter-spacing:-.02em;line-height:1}
+.t-dark .word{color:var(--dark-ink)}
+.sizes{display:flex;align-items:flex-end;gap:16px}
+.app{width:56px;height:56px;border-radius:14px;background:var(--pollen);color:#0d0d0d;display:flex;align-items:center;justify-content:center}
+svg{display:block}
+.mark-big{width:120px;height:120px}
+@media (max-width:760px){.dir{grid-template-columns:minmax(0,1fr)}h1{font-size:30px}}
+</style>
+
+<svg id="defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
+
+<div class="wrap">
+  <header>
+    <h1>Polliny logo directions</h1>
+    <p class="lede">Built the way the reference is: solid hexagon cells joined by bars as wide as a cell's edge, one flat colour, no outlines. Each mark is a shape only Polliny would make. The mark takes the text colour: pale pollen on black, ink on light and on pollen.</p>
+  </header>
+  <div id="dirs" style="display:contents"></div>
+</div>
+
+<script>
+// Pointy-top hexagon cells joined by bars; every mark is drawn from the same r and bar width.
+const R = 15, BAR = R * 1.05;
+const hex = (cx, cy, r = R) =>
+  `<polygon points="${[...Array(6)].map((_, i) => {
+    const a = (Math.PI / 180) * (60 * i - 90);
+    return (cx + r * Math.cos(a)).toFixed(2) + "," + (cy + r * Math.sin(a)).toFixed(2);
+  }).join(" ")}"/>`;
+const bar = ([x1, y1], [x2, y2]) =>
+  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="${BAR}"/>`;
+const mark = (cells, bars) => cells.map(c => hex(...c)).join("") + bars.map(b => bar(...b)).join("");
+
+const DIRS = [
+  {
+    id: "cross", name: "Cross", tag: "Direction A",
+    text: "Four cells meeting in the middle: shops and agents crossing at one vault. Cross-pollination, drawn as an X. Closest to the reference.",
+    body: (() => { const c = [[27, 27], [73, 27], [27, 73], [73, 73]]; return mark(c, [[c[0], c[3]], [c[1], c[2]]]); })(),
+  },
+  {
+    id: "p", name: "P", tag: "Direction B",
+    text: "The P of Polliny built from four cells: a stem of two and a bowl that loops back. Works alone as the app icon and carries the name.",
+    body: (() => { const a = [32, 20], b = [32, 80], c = [70, 30], d = [40, 54]; return mark([a, b, c, d], [[a, b], [a, c], [c, d]]); })(),
+  },
+  {
+    id: "tri", name: "Three", tag: "Direction C",
+    text: "Three cells joined at a centre: the shop, the agent and the buyer, held together by one on-chain rule. Calm and balanced; reads at 16 px.",
+    body: (() => { const m = [50, 54], c = [[50, 18], [19, 72], [81, 72]]; return mark(c, c.map(p => [p, m])); })(),
+  },
+  {
+    id: "flight", name: "Flight", tag: "Direction D",
+    text: "A small cell travelling up into a larger one: a sale carried from the agent into the shop's vault, then paid out.",
+    body: hex(66, 38, 26) + hex(26, 76, 11) + bar([26, 76], [52, 52]),
+  },
+];
+
+const defs = document.querySelector("#defs defs");
+defs.innerHTML = DIRS.map(d => `<symbol id="m-${d.id}" viewBox="0 0 100 100" fill="currentColor">${d.body}</symbol>`).join("");
+
+const use = (id, s, cls = "") => `<svg ${cls ? `class="${cls}"` : `width="${s}" height="${s}"`}><use href="#m-${id}"/></svg>`;
+document.getElementById("dirs").innerHTML = DIRS.map(d => `
+  <section class="dir">
+    <div><span class="tag">${d.tag}</span><h2>${d.name}</h2><p>${d.text}</p></div>
+    <div class="board">
+      <div class="tile t-dark">${use(d.id, 0, "mark-big")}</div>
+      <div class="tile t-dark">${use(d.id, 32)}<span class="word">Polliny</span></div>
+      <div class="tile t-light">${use(d.id, 32)}<span class="word">Polliny</span></div>
+      <div class="tile t-dark sizes">${use(d.id, 16)}${use(d.id, 24)}${use(d.id, 32)}<span class="app">${use(d.id, 34)}</span></div>
+    </div>
+  </section>`).join("") + `
+  <section class="dir">
+    <div><span class="tag">Wordmark</span><h2>Type</h2><p>Title case, regular weight, slight negative tracking. On pollen the whole lockup drops to ink.</p></div>
+    <div class="board">
+      <div class="tile t-pollen">${use("cross", 32)}<span class="word">Polliny</span></div>
+      <div class="tile t-pollen">${use("p", 32)}<span class="word">Polliny</span></div>
+      <div class="tile t-dark"><span class="word" style="font-size:44px">Polliny</span></div>
+    </div>
+  </section>`;
+</script>

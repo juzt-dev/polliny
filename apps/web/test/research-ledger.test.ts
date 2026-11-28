@@ -44,6 +44,24 @@ describe("slotsTaken", () => {
 });
 
 describe("buildPublicLedger", () => {
+  it("carries the featured study's visibility", async () => {
+    store.featuredCampaign.mockResolvedValue({
+      id: "4f6c1a52-9d1e-4b7a-8c3e-2a5b6d7e8f90",
+      title: "Why wallets went quiet",
+      objective: "Learn why",
+      status: "live",
+      visibility: "invite",
+      rewardUnits: "5000000",
+      maxParticipants: 3,
+      sponsorWallet: SPONSOR,
+    });
+    store.listCampaignSessions.mockResolvedValue([]);
+    store.listRewards.mockResolvedValue([]);
+    chain.fetchRewardVault.mockResolvedValue(null);
+    chain.fetchStudy.mockResolvedValue(null);
+    expect((await buildPublicLedger()).study?.visibility).toBe("invite");
+  });
+
   it("shows a labeled empty state when no study is published", async () => {
     store.featuredCampaign.mockResolvedValue(null);
     const ledger = await buildPublicLedger();

@@ -5,13 +5,20 @@ import { CHALLENGE_PURPOSE, formatToken, issueToken } from "@/lib/research/auth"
 import { CONSENT_VERSION, type VerifyResult } from "@/lib/research/contract";
 import { noStore } from "@/lib/research/routes";
 import { checkWalletEligibility } from "@/lib/research/service";
-import { consumeChallenge, getCampaign, upsertParticipant } from "@/lib/research/store";
+import {
+  consumeChallenge,
+  findParticipant,
+  getCampaign,
+  rotateParticipantToken,
+  upsertParticipant,
+} from "@/lib/research/store";
 
 /**
  * `POST /api/research/participants/verify { campaignId, wallet, nonce, signature, consent }`
  * → VerifyResult. Consumes the challenge (single use), checks the ed25519
  * signature over its exact message, records consent, then runs the study's
- * on-chain eligibility rules against the wallet's public history.
+ * on-chain eligibility rules against the wallet's public history. On a
+ * closed study only a wallet that already took part is let back in.
  */
 export async function POST(request: Request): Promise<Response> {
   const body = await readJsonObject(request);
@@ -25,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const campaign = await getCampaign(campaignId);
-    if (!campaign || campaign.status !== "live") return jsonError(404, "study not found or not open");
+    if (!campaign || campaign.status === "draft") return jsonError(404, "study not found or not open");
     const message = await consumeChallenge({
       nonce,
       campaignId,
@@ -35,8 +42,25 @@ export async function POST(request: Request): Promise<Response> {
     if (!message) return jsonError(401, "challenge expired or already used; request a new one");
     if (!verifyWalletSignature(wallet, message, body.signature)) return jsonError(401, "invalid signature");
 
-    const { activity, eligible, reasons } = await checkWalletEligibility(wallet, campaign.eligibility);
     const token = issueToken();
+    if (campaign.status === "closed") {
+      // Only a wallet that already took part comes back in, with the
+      // eligibility it was checked against; it gets a new token to read its
+      // session and claim, never a new interview (that route refuses a closed study).
+      const existing = await findParticipant(campaignId, wallet.toBase58());
+      if (!existing) return jsonError(403, "this study is closed to new participants");
+      const back = await rotateParticipantToken(existing.id, token.hash);
+      const out: VerifyResult = {
+        token: formatToken(back.id, token.secret),
+        participantId: back.id,
+        eligible: back.eligible,
+        reasons: back.eligibility.reasons,
+        activity: back.eligibility.activity,
+      };
+      return Response.json(out, { headers: noStore });
+    }
+
+    const { activity, eligible, reasons } = await checkWalletEligibility(wallet, campaign.eligibility);
     const participant = await upsertParticipant({
       campaign_id: campaignId,
       wallet: wallet.toBase58(),

@@ -5,10 +5,33 @@ import type { InterviewStart } from "@/lib/research/contract";
 import { elevenLabsConfig, getSignedUrl } from "@/lib/research/elevenlabs";
 import { noStore } from "@/lib/research/routes";
 import { interviewVariables } from "@/lib/research/service";
-import { SlotError, getCampaign, getSession, reserveSlot } from "@/lib/research/store";
+import {
+  SlotError,
+  getCampaign,
+  getSession,
+  listParticipantSessions,
+  pickRestorableSession,
+  reserveSlot,
+} from "@/lib/research/store";
 
 /** A reservation not started within this window frees its slot. */
 const RESERVATION_TTL_SECONDS = 15 * 60;
+
+/**
+ * `GET /api/research/interviews` (Bearer) → `{ sessionId }`: the participant's
+ * own interview to restore after signing in again (null when there is none).
+ * Works on a closed study, so a passed interview can still be claimed.
+ */
+export async function GET(request: Request): Promise<Response> {
+  try {
+    const participant = await requireParticipant(request);
+    if (participant instanceof Response) return participant;
+    const session = pickRestorableSession(await listParticipantSessions(participant.id));
+    return Response.json({ sessionId: session?.id ?? null }, { headers: noStore });
+  } catch (err) {
+    return internalError("research/interviews", err);
+  }
+}
 
 /**
  * `POST /api/research/interviews` (Bearer) → InterviewStart. Reserves a
@@ -21,7 +44,10 @@ export async function POST(request: Request): Promise<Response> {
     if (participant instanceof Response) return participant;
     if (!participant.eligible) return jsonError(403, "this wallet is not eligible for the study");
     const cfg = elevenLabsConfig();
-    if (!cfg) return jsonError(503, "voice interviews are not configured (ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID)");
+    if (!cfg) {
+      console.warn("[research/interviews] ELEVENLABS_API_KEY or ELEVENLABS_AGENT_ID is not set");
+      return jsonError(503, "voice interviews are not configured");
+    }
     const campaign = await getCampaign(participant.campaign_id);
     if (!campaign) return jsonError(404, "study not found");
     // The on-chain study is the budget: once it is closed (for example by

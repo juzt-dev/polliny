@@ -437,7 +437,7 @@
 .pl-nav__end {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 12px;
   /* Keeps the group on the right once the links collapse into the menu. */
   margin-left: auto;
 }

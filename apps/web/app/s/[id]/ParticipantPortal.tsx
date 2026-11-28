@@ -1,16 +1,11 @@
 "use client";
 
-import { PublicKey } from "@solana/web3.js";
-import { registerParticipantIx } from "@/lib/escrow";
 import { useEffect, useRef, useState } from "react";
-import { TxLink } from "@/components/Addr";
-import { ErrorNote, RewardLine, SourceChip, StatusPill } from "@/components/research/bits";
+import { ErrorNote } from "@/components/research/bits";
 import { Button } from "@/components/ui";
-import { describeTxError, sendInstructions } from "@/lib/client/chain";
+import { describeTxError } from "@/lib/client/chain";
 import {
-  ApiError,
   daysAgo,
-  isRewardView,
   loadParticipant,
   participantApi,
   researchApi,
@@ -19,17 +14,15 @@ import {
   type StoredParticipant,
   useHydrated,
 } from "@/lib/client/research";
-import { loadSessionId, useInterview } from "@/lib/client/researchInterview";
+import { loadSessionId, saveSessionId, useInterview } from "@/lib/client/researchInterview";
 import { useWallet } from "@/lib/client/wallet";
-import type {
-  Challenge,
-  ClaimConflict,
-  PublicCampaign,
-  RewardView,
-  SessionView,
-  VerifyResult,
-} from "@/lib/research/contract";
-import { shortAddr, usdc } from "@/lib/format";
+import type { Challenge, PublicCampaign, VerifyResult } from "@/lib/research/contract";
+import { shortAddr } from "@/lib/format";
+import { CallStage } from "./CallStage";
+import { ReadyStage } from "./ReadyStage";
+import { CheckingStage, ResultStage } from "./ResultStage";
+import { Steps } from "./Stage";
+import { flowView, formatDuration, stepStates, usdcFixed } from "./stageLogic";
 
 export function ParticipantPortal({ id }: { id: string }) {
   const [campaign, setCampaign] = useState<PublicCampaign | null>(null);
@@ -52,99 +45,239 @@ export function ParticipantPortal({ id }: { id: string }) {
 
   if (!campaign) {
     return (
-      <div className="pl-wrap rs-page rs-narrow">
+      <div className="pl-wrap">
         {loadError ? <ErrorNote text={loadError} /> : <p className="t-body muted">Loading study…</p>}
       </div>
     );
   }
 
   return (
-    <div className="pl-wrap rs-page rs-narrow">
-      <StudyCard campaign={campaign} />
-      {campaign.status !== "live" ? (
-        <p className="pl-notice pl-notice--error" role="alert">
-          This study is not accepting participants right now.
-        </p>
-      ) : !participant ? (
-        <JoinStep campaign={campaign} onVerified={setParticipant} />
-      ) : (
-        <>
-          <VerifiedCard participant={participant} onReset={() => setParticipant(null)} />
-          {participant.verify.eligible ? (
-            <InterviewStep key={participant.token} campaign={campaign} participant={participant} />
-          ) : null}
-        </>
-      )}
+    <Flow key={participant?.token ?? "visitor"} campaign={campaign} participant={participant} onParticipant={setParticipant} />
+  );
+}
+
+/** One participant's way through the study; the interview hook lives here so the step strip can follow it. */
+function Flow({
+  campaign,
+  participant,
+  onParticipant,
+}: {
+  campaign: PublicCampaign;
+  participant: StoredParticipant | null;
+  onParticipant: (p: StoredParticipant | null) => void;
+}) {
+  const interview = useInterview(participant?.token ?? null);
+  const resumed = useRef(false);
+  const [restored, setRestored] = useState(false);
+  const { verify, phase, session } = interview;
+  const closed = campaign.status === "closed";
+
+  // A reload after the call picks the stored session up again. On a closed
+  // study a participant who signed in again (no stored session in this tab)
+  // asks the server for their interview, so a passed one can still be claimed.
+  useEffect(() => {
+    if (resumed.current || !participant) return;
+    resumed.current = true;
+    const token = participant.token;
+    const stored = loadSessionId(token);
+    const restore = async () => {
+      let sessionId = stored;
+      if (!sessionId && closed) {
+        const found = await participantApi<{ sessionId: string | null }>(token, "GET", "/api/research/interviews").catch(
+          () => null,
+        );
+        sessionId = found?.sessionId ?? null;
+        if (sessionId) saveSessionId(token, sessionId);
+      }
+      if (sessionId) await verify(sessionId);
+    };
+    void restore().finally(() => setRestored(true));
+  }, [participant, verify, closed]);
+
+  const view = flowView({
+    campaignStatus: campaign.status,
+    participant: participant ? { eligible: participant.verify.eligible } : null,
+    session,
+    phase,
+    restoring: !restored,
+  });
+  const reading = view.kind === "closed" || view.kind === "consent" || view.kind === "not_eligible";
+
+  return (
+    <div className="pl-wrap">
+      <div className="ps-page">
+        <div className="ps-head">
+          <div className="ps-head__text">
+            <h1 className="t-title">{campaign.title}</h1>
+            <div className="ps-meta">
+              {campaign.status === "live" ? (
+                <span className="ps-st ps-st--ok">Open</span>
+              ) : (
+                <span className="ps-st">Closed</span>
+              )}
+              <span>Paid voice interview</span>
+              <span className="num">
+                {campaign.slotsLeft} of {campaign.maxParticipants} places left
+              </span>
+            </div>
+            {reading ? <p className="t-body muted">{campaign.objective}</p> : null}
+          </div>
+          <Steps states={stepStates(view)} />
+        </div>
+
+        {view.kind === "closed" ? (
+          <div className="ps-split">
+            <div className="ps-rail">
+              {view.signedIn ? (
+                <>
+                  <p className="pl-notice pl-notice--error" role="alert">
+                    This study closed before an interview from this wallet was recorded, so there is no reward to
+                    claim.
+                  </p>
+                  <p>
+                    <button type="button" className="ps-quiet" onClick={() => onParticipant(null)}>
+                      Use a different wallet
+                    </button>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="pl-notice pl-notice--error" role="alert">
+                    This study is not accepting new participants.
+                  </p>
+                  {closed ? <JoinStep campaign={campaign} onVerified={onParticipant} returning /> : null}
+                </>
+              )}
+            </div>
+            <StudyRail campaign={campaign} />
+          </div>
+        ) : null}
+
+        {view.kind === "consent" ? (
+          <div className="ps-split">
+            <div>
+              <JoinStep campaign={campaign} onVerified={onParticipant} />
+            </div>
+            <StudyRail campaign={campaign} />
+          </div>
+        ) : null}
+
+        {view.kind === "not_eligible" && participant ? (
+          <div className="ps-split">
+            <div>
+              <VerifiedCard participant={participant} onReset={() => onParticipant(null)} />
+            </div>
+            <StudyRail campaign={campaign} />
+          </div>
+        ) : null}
+
+        {view.kind === "ready" && participant ? (
+          <>
+            <ReadyStage
+              campaign={campaign}
+              participant={participant}
+              error={interview.error}
+              onStart={() => void interview.begin()}
+            />
+            <p className="ps-center">
+              <button type="button" className="ps-quiet" onClick={() => onParticipant(null)}>
+                Use a different wallet
+              </button>
+            </p>
+          </>
+        ) : null}
+
+        {view.kind === "call" ? <CallStage campaign={campaign} interview={interview} /> : null}
+
+        {view.kind === "checking" ? <CheckingStage error={interview.error} /> : null}
+
+        {view.kind === "result" && participant && session ? (
+          <ResultStage
+            campaign={campaign}
+            participant={participant}
+            session={session}
+            lines={interview.lines}
+            onSession={interview.setSession}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
 
-function StudyCard({ campaign }: { campaign: PublicCampaign }) {
+/** The study at a glance, beside the reading pages (consent, not eligible, closed). */
+function StudyRail({ campaign }: { campaign: PublicCampaign }) {
   const e = campaign.eligibility;
   return (
-    <section className="pl-card rs-card" aria-labelledby="rs-study-title">
-      <div className="rs-card__head">
+    <aside className="ps-rail" aria-label="About this study">
+      <section className="ps-card ps-pad" aria-labelledby="ps-rail-reward">
         <div>
-          <p className="t-caption muted">Research study · paid interview</p>
-          <h1 id="rs-study-title" className="t-title">
-            {campaign.title}
-          </h1>
+          <h2 id="ps-rail-reward" className="ps-p muted">
+            Reward
+          </h2>
+          <p className="ps-big">
+            {usdcFixed(campaign.rewardUnits)}
+            <small>USDC</small>
+          </p>
+          <p className="ps-p muted">Test USDC on Solana devnet. No real value.</p>
         </div>
-        <StatusPill status={campaign.status} />
-      </div>
-      <p className="t-lead muted">{campaign.objective}</p>
-      <dl className="rs-facts t-small">
-        <div>
-          <dt className="muted">Reward</dt>
-          <dd>
-            <div className="rs-tags">
-              <strong className="t-small-strong num">{usdc(campaign.rewardUnits)} USDC</strong>
-              <SourceChip kind="rewards" network="devnet" />
-            </div>
-            <span className="muted">Devnet test token, no real value.</span>
-          </dd>
-        </div>
-        <div>
-          <dt className="muted">Who can join</dt>
-          <dd>
-            Wallets with at least {e.minInteractions} interaction{e.minInteractions === 1 ? "" : "s"} with{" "}
-            {e.programLabel} on {e.network}, the last one {e.minInactiveDays}+ days ago (checked from the
-            wallet&apos;s {e.scanLimit} most recent transactions).
-          </dd>
-        </div>
-        <div>
-          <dt className="muted">What counts as complete</dt>
-          <dd>
-            A voice conversation of at least {campaign.completion.minDurationSecs} seconds in which you answer
-            at least {campaign.completion.minUserTurns} questions. Your opinions never affect the reward.
-          </dd>
-        </div>
-        <div>
-          <dt className="muted">Places left</dt>
-          <dd>
-            <span className="num">
+        <dl className="ps-rows">
+          <div>
+            <dt>Places left</dt>
+            <dd>
               {campaign.slotsLeft} of {campaign.maxParticipants}
-            </span>{" "}
-            · one reward per wallet
-          </dd>
-        </div>
-      </dl>
-    </section>
+            </dd>
+          </div>
+          <div>
+            <dt>Interview length</dt>
+            <dd>{formatDuration(campaign.completion.minDurationSecs)} or more</dd>
+          </div>
+          <div>
+            <dt>Answers</dt>
+            <dd>{campaign.completion.minUserTurns} or more</dd>
+          </div>
+          <div>
+            <dt>Rewards per wallet</dt>
+            <dd>One</dd>
+          </div>
+        </dl>
+      </section>
+      <section className="ps-card ps-pad" aria-labelledby="ps-rail-who">
+        <h2 id="ps-rail-who" className="ps-p muted">
+          Who can join
+        </h2>
+        <p className="ps-p">
+          Wallets with at least {e.minInteractions} interaction{e.minInteractions === 1 ? "" : "s"} with{" "}
+          {e.programLabel} on {e.network}, the last one {e.minInactiveDays} or more days ago. Polliny checks the
+          wallet’s {e.scanLimit} most recent transactions.
+        </p>
+        <p className="ps-p muted">
+          Your opinions never affect the reward. Answers that appear off-topic are reviewed by the sponsor before payment.
+        </p>
+      </section>
+    </aside>
   );
 }
 
+/**
+ * Consent and wallet signature. `returning` is the closed-study version: no new
+ * consent, just a signature so a wallet that already took part can read its
+ * result and claim (the server lets only such a wallet in).
+ */
 function JoinStep({
   campaign,
   onVerified,
+  returning = false,
 }: {
   campaign: PublicCampaign;
   onVerified: (p: StoredParticipant) => void;
+  returning?: boolean;
 }) {
   const wallet = useWallet();
   const [agreed, setAgreed] = useState<boolean[]>(() => campaign.consentText.map(() => false));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const allAgreed = agreed.every(Boolean);
+  const allAgreed = returning || agreed.every(Boolean);
 
   async function verify() {
     setError(null);
@@ -170,6 +303,42 @@ function JoinStep({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (returning) {
+    return (
+      <section className="pl-card rs-card" aria-labelledby="rs-join">
+        <div className="rs-card__head">
+          <div>
+            <h2 id="rs-join" className="t-heading">
+              Took part already?
+            </h2>
+          </div>
+        </div>
+        <p className="t-small muted">
+          Sign with the wallet you used to see your result and claim a reward you earned. It is a free message
+          signature, not a transaction.
+        </p>
+        {!wallet.walletName ? (
+          <p className="pl-notice pl-notice--error" role="alert">
+            Install Phantom (or another Solana wallet) to sign in.
+          </p>
+        ) : (
+          <div className="pl-btns">
+            {!wallet.address ? (
+              <Button onClick={() => void wallet.connect()} disabled={wallet.connecting}>
+                {wallet.connecting ? "Connecting…" : `Connect ${wallet.walletName}`}
+              </Button>
+            ) : (
+              <Button onClick={verify} disabled={busy}>
+                {busy ? "Signing in…" : `Sign in with ${shortAddr(wallet.address)}`}
+              </Button>
+            )}
+          </div>
+        )}
+        <ErrorNote text={error} />
+      </section>
+    );
   }
 
   return (
@@ -232,7 +401,7 @@ function VerifiedCard({ participant, onReset }: { participant: StoredParticipant
     <section className={`pl-card rs-card ${v.eligible ? "rs-card--ok" : "rs-card--off"}`} aria-labelledby="rs-verified">
       <div className="rs-card__head">
         <div>
-          <p className="t-caption muted">Step 1 · Wallet verified</p>
+          <p className="t-caption muted">Step 2 · Wallet check</p>
           <h2 id="rs-verified" className="t-heading">
             {v.eligible ? "You are eligible" : "This wallet is not eligible"}
           </h2>
@@ -258,271 +427,6 @@ function VerifiedCard({ participant, onReset }: { participant: StoredParticipant
           Use a different wallet
         </Button>
       </div>
-    </section>
-  );
-}
-
-function InterviewStep({ campaign, participant }: { campaign: PublicCampaign; participant: StoredParticipant }) {
-  const interview = useInterview(participant.token);
-  const resumed = useRef(false);
-  const { verify, phase } = interview;
-
-  // A reload after the call: pick the stored session up again.
-  useEffect(() => {
-    if (resumed.current) return;
-    resumed.current = true;
-    const sessionId = loadSessionId(participant.token);
-    if (sessionId) void verify(sessionId);
-  }, [participant.token, verify]);
-
-  const session = interview.session;
-  const finished = session && (session.status === "completed" || session.status === "rejected" || session.status === "expired");
-
-  return (
-    <>
-      <section className="pl-card rs-card" aria-labelledby="rs-call-title">
-        <div className="rs-card__head">
-          <div>
-            <p className="t-caption muted">Step 2 · Voice interview</p>
-            <h2 id="rs-call-title" className="t-heading">
-              A short conversation about your experience
-            </h2>
-          </div>
-        </div>
-        <p className="t-small muted">
-          The interviewer knows only your verified on-chain context. Speak freely; there are no right
-          answers. Aim for at least {campaign.completion.minDurationSecs} seconds.
-        </p>
-
-        {phase === "idle" || phase === "error" ? (
-          finished ? null : (
-            <div className="pl-btns">
-              <Button onClick={() => void interview.begin()}>Start interview (uses your microphone)</Button>
-            </div>
-          )
-        ) : null}
-
-        {phase === "starting" ? (
-          <p className="pl-notice pl-notice--pending" role="status">
-            Reserving your place and connecting…
-          </p>
-        ) : null}
-
-        {phase === "live" || phase === "ending" ? (
-          <div className="rs-live">
-            <div
-              className={`rs-orb ${interview.mode === "speaking" ? "rs-orb--speaking" : "rs-orb--listening"}`}
-              aria-hidden
-            />
-            <p role="status" className="t-small-strong">
-              {interview.mode === "speaking" ? "Interviewer is speaking…" : "Listening — your turn"}
-            </p>
-            <Button onClick={() => void interview.end()} disabled={phase === "ending"}>
-              {phase === "ending" ? "Ending…" : "End interview"}
-            </Button>
-          </div>
-        ) : null}
-
-        {interview.start && (phase === "live" || phase === "starting") ? (
-          <p className="t-caption muted">
-            Your reward slot is reserved until {new Date(interview.start.reservationExpiresAt).toLocaleTimeString()}.
-          </p>
-        ) : null}
-
-        {interview.lines.length > 0 ? (
-          <ol className="rs-transcript t-small" aria-label="Live transcript">
-            {interview.lines.map((l) => (
-              <li key={`${l.role}-${l.id}`} className={l.role === "user" ? "rs-line--user" : undefined}>
-                <span className="rs-line__role t-caption">{l.role === "agent" ? "Interviewer" : "You"}</span>
-                <span>{l.text}</span>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-
-        {phase === "verifying" ? (
-          <p className="pl-notice pl-notice--pending" role="status">
-            Verifying the completed conversation with ElevenLabs…
-          </p>
-        ) : null}
-        <ErrorNote text={interview.error} />
-      </section>
-
-      {session && finished ? (
-        <ResultCard
-          campaign={campaign}
-          participant={participant}
-          session={session}
-          onSession={interview.setSession}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function ResultCard({
-  campaign,
-  participant,
-  session,
-  onSession,
-}: {
-  campaign: PublicCampaign;
-  participant: StoredParticipant;
-  session: SessionView;
-  onSession: (s: SessionView) => void;
-}) {
-  const wallet = useWallet();
-  const [reward, setReward] = useState<RewardView | null>(session.reward);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [duplicate, setDuplicate] = useState<string | null>(null);
-  const [registerTx, setRegisterTx] = useState<string | null>(null);
-  const check = session.completion;
-
-  async function claimOnce(): Promise<"ok" | "needs_registration"> {
-    try {
-      const r = await participantApi<RewardView>(participant.token, "POST", "/api/research/rewards/claim", {
-        sessionId: session.sessionId,
-      });
-      setReward(r);
-      onSession({ ...session, reward: r });
-      return "ok";
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        const body = err.body as ClaimConflict;
-        if (body.code === "needs_registration") return "needs_registration";
-        if (body.code === "already_claimed" && isRewardView(body.reward)) {
-          setReward(body.reward);
-          setDuplicate(body.error);
-          return "ok";
-        }
-      }
-      throw err;
-    }
-  }
-
-  async function claim() {
-    setError(null);
-    setDuplicate(null);
-    setBusy("Allocating and paying your reward on devnet…");
-    try {
-      if ((await claimOnce()) === "needs_registration") {
-        if (!wallet.address || wallet.address !== participant.wallet) {
-          throw new Error(`Connect the verified wallet ${shortAddr(participant.wallet)} to finish the claim`);
-        }
-        setBusy("Preparing your wallet (a small devnet SOL top-up if needed)…");
-        await participantApi<{ dripTx: string | null }>(
-          participant.token,
-          "POST",
-          "/api/research/rewards/prepare-registration",
-        );
-        setBusy("Approve the one-time registration in your wallet…");
-        const sig = await sendInstructions(wallet, [await registerParticipantIx(new PublicKey(participant.wallet))]);
-        setRegisterTx(sig);
-        setBusy("Allocating and paying your reward on devnet…");
-        if ((await claimOnce()) === "needs_registration") {
-          throw new Error("Registration is not visible on chain yet. Try again in a few seconds.");
-        }
-      }
-    } catch (err) {
-      setError(describeTxError(err));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function claimAgain() {
-    setError(null);
-    setDuplicate(null);
-    setBusy("Submitting a second claim…");
-    try {
-      const r = await participantApi<RewardView>(participant.token, "POST", "/api/research/rewards/claim", {
-        sessionId: session.sessionId,
-      });
-      // Should not happen: the server must refuse a second claim.
-      setReward(r);
-      setError("Unexpected: the second claim was accepted.");
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409 && (err.body as ClaimConflict).code === "already_claimed") {
-        setDuplicate((err.body as ClaimConflict).error);
-      } else {
-        setError(describeTxError(err));
-      }
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <section
-      className={`pl-card rs-card ${session.status === "completed" ? "rs-card--ok" : "rs-card--off"}`}
-      aria-labelledby="rs-result"
-    >
-      <div className="rs-card__head">
-        <div>
-          <p className="t-caption muted">Step 3 · Verified completion and reward</p>
-          <h2 id="rs-result" className="t-heading">
-            {session.status === "completed"
-              ? "Interview complete"
-              : session.status === "expired"
-                ? "Reservation expired"
-                : "The interview did not meet the published criteria"}
-          </h2>
-        </div>
-      </div>
-      {check ? (
-        <ul className="rs-criteria t-small">
-          <li className={check.durationSecs >= campaign.completion.minDurationSecs ? "rs-pass" : "rs-fail"}>
-            Call length {check.durationSecs}s (needs {campaign.completion.minDurationSecs}s)
-          </li>
-          <li className={check.userTurns >= campaign.completion.minUserTurns ? "rs-pass" : "rs-fail"}>
-            {check.userTurns} answers (needs {campaign.completion.minUserTurns})
-          </li>
-          {check.reasons.map((r) => (
-            <li key={r} className="rs-fail">
-              {r}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <p className="t-caption muted">
-        Verified server-side from ElevenLabs; the browser&apos;s own &ldquo;finished&rdquo; signal is not trusted.
-      </p>
-
-      {session.status === "completed" ? (
-        <>
-          {reward ? <RewardLine reward={reward} /> : null}
-          {registerTx ? (
-            <p className="rs-reward t-small">
-              <span className="muted">Registration</span>
-              <TxLink signature={registerTx}>devnet tx ↗</TxLink>
-            </p>
-          ) : null}
-          {busy ? (
-            <p className="pl-notice pl-notice--pending" role="status">
-              {busy}
-            </p>
-          ) : null}
-          {duplicate ? (
-            <p className="pl-notice pl-notice--ok" role="status">
-              Duplicate claim rejected: {duplicate}
-            </p>
-          ) : null}
-          <ErrorNote text={error} />
-          <div className="pl-btns">
-            {!reward || reward.status === "failed" ? (
-              <Button onClick={claim} disabled={Boolean(busy)}>
-                Claim {usdc(campaign.rewardUnits)} USDC
-              </Button>
-            ) : null}
-            {reward && reward.status !== "failed" ? (
-              <Button variant="secondary" onClick={claimAgain} disabled={Boolean(busy)}>
-                Try claiming again
-              </Button>
-            ) : null}
-          </div>
-        </>
-      ) : null}
     </section>
   );
 }
