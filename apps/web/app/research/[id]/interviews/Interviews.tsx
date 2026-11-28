@@ -86,21 +86,23 @@ function ReviewQueue({
             {review.status === "flagged" ? "Waiting" : review.status === "approved" ? "Approved" : "Rejected"}
             {completedAt ? ` · ${stamp(completedAt)}` : ""}
           </summary>
-          <p className="cv-p"><span className="muted">Check: </span>{review.reason}</p>
-          {answers.length > 0 ? (
-            <ol className="cv-p">
-              {answers.map((answer, index) => <li key={index}>{answer}</li>)}
-            </ol>
-          ) : <p className="cv-p muted">No answers recorded.</p>}
           {review.status === "flagged" ? (
-            <div className="cv-actions">
-              <Button size="sm" disabled={busy} onClick={() => void decide(sessionId, "approve")}>
-                Approve and allow payout
-              </Button>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void decide(sessionId, "reject")}>
-                Reject
-              </Button>
-            </div>
+            <>
+              {review.reason ? <p className="cv-p"><span className="muted">Check: </span>{review.reason}</p> : null}
+              {answers.length > 0 ? (
+                <ol className="cv-p">
+                  {answers.map((answer, index) => <li key={index}>{answer}</li>)}
+                </ol>
+              ) : <p className="cv-p muted">No answers available for review.</p>}
+              <div className="cv-actions">
+                <Button size="sm" disabled={busy} onClick={() => void decide(sessionId, "approve")}>
+                  Approve and allow payout
+                </Button>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void decide(sessionId, "reject")}>
+                  Reject
+                </Button>
+              </div>
+            </>
           ) : null}
         </details>
       ))}

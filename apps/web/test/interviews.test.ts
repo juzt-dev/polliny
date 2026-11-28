@@ -19,6 +19,7 @@ vi.mock("@/lib/research/store", async (importOriginal) => ({
   listCampaignParticipants: vi.fn(),
   listRewards: vi.fn(),
   getInsights: vi.fn(),
+  getParticipant: vi.fn(),
   getSnapshot: vi.fn(),
 }));
 vi.mock("@/lib/chain", async (importOriginal) => ({
@@ -295,6 +296,14 @@ describe("GET /api/research/campaigns/:id/interviews", () => {
 });
 
 describe("GET /api/research/campaigns/:id/report", () => {
+  const getReport = () =>
+    reportRoute.GET(
+      new Request(`http://test/api/research/campaigns/${ID}/report`, {
+        headers: { cookie: `${SESSION_COOKIE}=${signSession(SPONSOR, Math.floor(Date.now() / 1000) + 600)}` },
+      }),
+      { params: Promise.resolve({ id: ID }) },
+    );
+
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.SESSION_SECRET = "x".repeat(32);
@@ -323,12 +332,7 @@ describe("GET /api/research/campaigns/:id/report", () => {
   });
 
   it("never pairs a quote's session with the participant's wallet or payout txs", async () => {
-    const res = await reportRoute.GET(
-      new Request(`http://test/api/research/campaigns/${ID}/report`, {
-        headers: { cookie: `${SESSION_COOKIE}=${signSession(SPONSOR, Math.floor(Date.now() / 1000) + 600)}` },
-      }),
-      { params: Promise.resolve({ id: ID }) },
-    );
+    const res = await getReport();
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.insights.themes[0].evidence[0].sessionId).toBe("a");
@@ -339,6 +343,45 @@ describe("GET /api/research/campaigns/:id/report", () => {
     expect(text).not.toContain('"release"');
   });
 
+  it("returns answers only for pending reviews with consent", async () => {
+    const reviewSession = (id: string, status: "flagged" | "approved" | "rejected") =>
+      session(id, {
+        transcript: [{ role: "user", message: `Private answer from ${id}`, timeInCallSecs: 5 }],
+        review: { status, reason: `Review reason for ${id}`, model: "test", checkedAt: iso(1), reviewedAt: null },
+      });
+    vi.mocked(store.listCampaignSessions).mockResolvedValue([
+      reviewSession("pending", "flagged"),
+      reviewSession("approved", "approved"),
+      reviewSession("rejected", "rejected"),
+      reviewSession("legacy", "flagged"),
+      reviewSession("missing", "flagged"),
+    ]);
+    vi.mocked(store.getParticipant).mockImplementation(async (id) => {
+      if (id === "p-pending") return participant("pending");
+      if (id === "p-legacy") return { ...participant("legacy"), consent_version: "2026-11-28" };
+      return null;
+    });
+
+    const res = await getReport();
+    expect(res.status).toBe(200);
+    const { reviews } = await res.json();
+    expect(reviews).toHaveLength(5);
+    expect(reviews).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        sessionId: "pending",
+        answers: ["Private answer from pending"],
+        review: expect.objectContaining({ status: "flagged", reason: "Review reason for pending" }),
+      }),
+      ...([["approved", "approved"], ["rejected", "rejected"], ["legacy", "flagged"], ["missing", "flagged"]].map(
+        ([sessionId, status]) => expect.objectContaining({
+          sessionId,
+          answers: [],
+          review: expect.objectContaining({ status, reason: "" }),
+        }),
+      )),
+    ]));
+  });
+
   it("returns the signal's numbers without the per-wallet list", async () => {
     vi.mocked(store.getCampaign).mockResolvedValue({ ...campaign, snapshotId: "snap" } as Campaign);
     vi.mocked(store.getSnapshot).mockResolvedValue({
@@ -346,12 +389,7 @@ describe("GET /api/research/campaigns/:id/report", () => {
       metrics: { inactiveWallets: 1 },
       wallets: [{ wallet: "wallet-a", daysSinceLast: 41, interactionCount: 12 }],
     } as never);
-    const res = await reportRoute.GET(
-      new Request(`http://test/api/research/campaigns/${ID}/report`, {
-        headers: { cookie: `${SESSION_COOKIE}=${signSession(SPONSOR, Math.floor(Date.now() / 1000) + 600)}` },
-      }),
-      { params: Promise.resolve({ id: ID }) },
-    );
+    const res = await getReport();
     const body = await res.json();
     expect(body.snapshot).toEqual({ id: "snap", metrics: { inactiveWallets: 1 } });
     expect(JSON.stringify(body)).not.toContain("wallet-a");

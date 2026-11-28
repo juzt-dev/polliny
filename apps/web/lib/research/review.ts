@@ -35,6 +35,9 @@ export function consentCoversReview(consentVersion: string | null | undefined): 
   return given[0] > floor[0] || (given[0] === floor[0] && given[1] >= floor[1]);
 }
 
+export const canShareReviewAnswers = (session: SessionRow, consentVersion: string | null | undefined): boolean =>
+  session.review?.status === "flagged" && consentCoversReview(consentVersion);
+
 /**
  * The session's review, running the check once when it has none yet. A participant whose consent
  * predates the review is never flagged (that would show their answers to the sponsor); the
@@ -98,14 +101,17 @@ export const evidenceCandidates = (sessions: SessionRow[]) =>
   );
 
 /** Flagged interviews for the sponsor, pending ones first. */
-export function reviewItems(sessions: SessionRow[]): ReviewItem[] {
+export function reviewItems(sessions: SessionRow[], consentByParticipant: ReadonlyMap<string, string | undefined>): ReviewItem[] {
   return sessions
     .filter((s): s is SessionRow & { review: RelevanceReview } => Boolean(s.review && s.review.status !== "clear"))
-    .map((s) => ({
-      sessionId: s.id,
-      review: s.review,
-      completedAt: s.completed_at,
-      answers: (s.transcript ?? []).filter((t) => t.role === "user").map((t) => t.message),
-    }))
+    .map((s) => {
+      const share = canShareReviewAnswers(s, consentByParticipant.get(s.participant_id));
+      return {
+        sessionId: s.id,
+        review: share ? s.review : { ...s.review, reason: "" },
+        completedAt: s.completed_at,
+        answers: share ? (s.transcript ?? []).filter((t) => t.role === "user").map((t) => t.message) : [],
+      };
+    })
     .sort((a, b) => Number(b.review.status === "flagged") - Number(a.review.status === "flagged"));
 }

@@ -63,7 +63,7 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
         await clearInsights(owned.campaign.id);
       }
     }
-    return Response.json(updated.review, { headers: noStore });
+    return Response.json({ ...updated.review, reason: "" }, { headers: noStore });
   } catch (err) {
     return internalError("research/review", err);
   }
