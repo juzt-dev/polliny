@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { participantApi } from "@/lib/client/research";
+import { ApiError, participantApi } from "@/lib/client/research";
 import type { InterviewStart, SessionView } from "@/lib/research/contract";
 
 /**
@@ -89,6 +89,14 @@ export function useInterview(token: string | null) {
     try {
       reserved = await participantApi<InterviewStart>(token, "POST", "/api/research/interviews");
     } catch (err) {
+      const existing = err instanceof ApiError && err.status === 409 ? err.body.sessionId : undefined;
+      if (typeof existing === "string") {
+        // Started or finished before (another tab or device): show that session.
+        saveSessionId(token, existing);
+        setPhase("idle");
+        void verify(existing);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Could not reserve an interview slot");
       setPhase("error");
       return;

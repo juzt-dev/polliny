@@ -124,7 +124,7 @@ describe("POST /api/webhooks/elevenlabs", () => {
     expect(store.finishSession).not.toHaveBeenCalled();
   });
 
-  it("ignores another agent's conversation and a mismatched session id", async () => {
+  it("ignores another agent's conversation and a missing or mismatched session id", async () => {
     vi.mocked(store.getSessionByConversation).mockResolvedValue(session());
     let res = await webhook.POST(webhookRequest({ ...doneConversation, agent_id: "agent_other" }));
     expect(await res.json()).toMatchObject({ applied: false, reason: "agent_mismatch" });
@@ -133,6 +133,10 @@ describe("POST /api/webhooks/elevenlabs", () => {
         ...doneConversation,
         conversation_initiation_client_data: { dynamic_variables: { session_id: "someone-else" } },
       }),
+    );
+    expect(await res.json()).toMatchObject({ applied: false, reason: "session_mismatch" });
+    res = await webhook.POST(
+      webhookRequest({ ...doneConversation, conversation_initiation_client_data: { dynamic_variables: {} } }),
     );
     expect(await res.json()).toMatchObject({ applied: false, reason: "session_mismatch" });
     expect(store.finishSession).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { fetchStudy } from "@/lib/chain";
 import { internalError, jsonError } from "@/lib/http";
 import { requireParticipant } from "@/lib/research/auth";
 import type { InterviewStart } from "@/lib/research/contract";
@@ -23,6 +24,10 @@ export async function POST(request: Request): Promise<Response> {
     if (!cfg) return jsonError(503, "voice interviews are not configured (ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID)");
     const campaign = await getCampaign(participant.campaign_id);
     if (!campaign) return jsonError(404, "study not found");
+    // The on-chain study is the budget: once it is closed (for example by
+    // scripts/close-study.ts) no new reward can be allocated, so take no interviews.
+    const study = await fetchStudy(campaign.sponsorWallet, campaign.id);
+    if (!study || study.closed) return jsonError(409, "this study is closed to new interviews");
 
     let slot: Awaited<ReturnType<typeof reserveSlot>>;
     try {

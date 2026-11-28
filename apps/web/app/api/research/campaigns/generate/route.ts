@@ -36,7 +36,8 @@ export async function POST(request: Request): Promise<Response> {
         programIds: snapshot.metrics.programIds,
         programLabel: snapshot.metrics.programLabel,
         network: snapshot.metrics.network,
-        minInteractions: proposal.minInteractions,
+        // Reachable only within the scan window (one interaction per scanned transaction).
+        minInteractions: Math.min(proposal.minInteractions, snapshot.metrics.scanLimitPerWallet),
         minInactiveDays: proposal.minInactiveDays,
         scanLimit: snapshot.metrics.scanLimitPerWallet,
       },

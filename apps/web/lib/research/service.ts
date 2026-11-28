@@ -91,8 +91,9 @@ export type ApplyResult =
 
 /**
  * Applies an authenticated conversation (webhook or our own API fetch) to the
- * session it was bound to. The agent must be ours, and a session_id dynamic
- * variable, when present, must match the bound session.
+ * session it was bound to. The agent must be ours, and the conversation must
+ * carry this session's id as its session_id dynamic variable (set when the
+ * call starts), so a participant cannot bind someone else's conversation.
  */
 export async function applyConversation(
   session: SessionRow,
@@ -100,8 +101,7 @@ export async function applyConversation(
   expectedAgentId: string,
 ): Promise<ApplyResult> {
   if (conv.agentId !== expectedAgentId) return { applied: false, reason: "agent_mismatch" };
-  const claimed = conv.dynamicVariables.session_id;
-  if (claimed !== undefined && claimed !== session.id) return { applied: false, reason: "session_mismatch" };
+  if (conv.dynamicVariables.session_id !== session.id) return { applied: false, reason: "session_mismatch" };
   if (!isFinal(conv.status)) return { applied: false, reason: "not_final" };
   const campaign = await getCampaign(session.campaign_id);
   if (!campaign) throw new Error(`campaign ${session.campaign_id} missing`);

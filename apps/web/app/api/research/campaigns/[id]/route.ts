@@ -81,9 +81,13 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
     if (body.eligibility !== undefined) {
       const e = (body.eligibility ?? {}) as Record<string, unknown>;
       const minInactiveDays = e.minInactiveDays === undefined ? campaign.eligibility.minInactiveDays : int(e.minInactiveDays, 0, 365);
-      const minInteractions = e.minInteractions === undefined ? campaign.eligibility.minInteractions : int(e.minInteractions, 0, 100);
-      if (minInactiveDays === null || minInteractions === null) {
-        return jsonError(400, "eligibility: minInactiveDays 0..365, minInteractions 0..100");
+      // A scan counts at most one interaction per transaction, so a minimum
+      // above the scan window would reject every wallet.
+      const maxInteractions = campaign.eligibility.scanLimit;
+      const minInteractions =
+        e.minInteractions === undefined ? campaign.eligibility.minInteractions : int(e.minInteractions, 0, maxInteractions);
+      if (minInactiveDays === null || minInteractions === null || minInteractions > maxInteractions) {
+        return jsonError(400, `eligibility: minInactiveDays 0..365, minInteractions 0..${maxInteractions} (the scan window)`);
       }
       patch.eligibility = { ...campaign.eligibility, minInactiveDays, minInteractions };
     }
