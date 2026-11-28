@@ -11,26 +11,27 @@ export function configPda(): PublicKey {
   return find([utf8("config")]);
 }
 
-export function shopPda(authority: PublicKey): PublicKey {
+// Keep the deployed seed bytes so the account addresses do not change.
+export function rewardVaultPda(authority: PublicKey): PublicKey {
   return find([utf8("shop"), authority.toBytes()]);
 }
 
-export function vaultPda(shop: PublicKey): PublicKey {
-  return find([utf8("vault"), shop.toBytes()]);
+export function vaultTokenPda(rewardVault: PublicKey): PublicKey {
+  return find([utf8("vault"), rewardVault.toBytes()]);
 }
 
-export function agentPda(wallet: PublicKey): PublicKey {
+export function participantPda(wallet: PublicKey): PublicKey {
   return find([utf8("agent"), wallet.toBytes()]);
 }
 
-export function commissionPda(shop: PublicKey, orderRef: Uint8Array): PublicKey {
-  if (orderRef.length !== 32) throw new Error("orderRef must be 32 bytes");
-  return find([utf8("commission"), shop.toBytes(), orderRef]);
+export function rewardPda(rewardVault: PublicKey, reference: Uint8Array): PublicKey {
+  if (reference.length !== 32) throw new Error("reference must be 32 bytes");
+  return find([utf8("commission"), rewardVault.toBytes(), reference]);
 }
 
-export function studyPda(shop: PublicKey, studyId: Uint8Array): PublicKey {
+export function studyPda(rewardVault: PublicKey, studyId: Uint8Array): PublicKey {
   if (studyId.length !== 16) throw new Error("studyId must be 16 bytes");
-  return find([utf8("study"), shop.toBytes(), studyId]);
+  return find([utf8("study"), rewardVault.toBytes(), studyId]);
 }
 
 /** The program's ProgramData account (holds the upgrade authority); needed by init_config. */

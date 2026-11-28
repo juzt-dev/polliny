@@ -4,9 +4,8 @@ import { Keypair } from "@solana/web3.js";
 
 /** Program errors (errors.rs) that make a retry pointless. */
 const PERMANENT_PROGRAM_ERRORS: { name: string; code: number }[] = [
-  { name: "NotLocked", code: 6004 },
-  { name: "InvalidRefund", code: 6006 },
-  { name: "AgentNotRegistered", code: 6007 },
+  { name: "NotAllocated", code: 6004 },
+  { name: "ParticipantNotRegistered", code: 6007 },
 ];
 
 export type ChainErrorKind =

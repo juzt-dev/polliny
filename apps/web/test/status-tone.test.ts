@@ -10,17 +10,15 @@ describe("statusTone", () => {
     expect(statusTone("paid")).toBe("");
   });
 
-  it("mutes cancelled and unfunded rewards", () => {
-    expect(statusTone("cancelled")).toBe("muted");
-    expect(statusTone("unfunded")).toBe("muted");
+  it("mutes unavailable rewards", () => {
+    expect(statusTone("unavailable")).toBe("muted");
   });
 
   it("maps every state to a tone", () => {
     expect(STATUS_TONE).toEqual({
       allocated: "pollen-text",
       paid: "ink",
-      cancelled: "muted",
-      unfunded: "muted",
+      unavailable: "muted",
     });
   });
 });

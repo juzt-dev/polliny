@@ -1,11 +1,11 @@
-pub mod agent;
-pub mod commission;
 pub mod config;
-pub mod shop;
+pub mod participant;
+pub mod reward;
 pub mod study;
+pub mod vault;
 
-pub use agent::*;
-pub use commission::*;
 pub use config::*;
-pub use shop::*;
+pub use participant::*;
+pub use reward::*;
 pub use study::*;
+pub use vault::*;

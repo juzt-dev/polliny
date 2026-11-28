@@ -44,7 +44,7 @@
           }
         },
         {
-          "name": "shop",
+          "name": "reward_vault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -59,8 +59,8 @@
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
+                "path": "reward_vault.authority",
+                "account": "RewardVault"
               }
             ]
           },
@@ -85,7 +85,7 @@
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "reward_vault"
               },
               {
                 "kind": "account",
@@ -96,10 +96,10 @@
           }
         },
         {
-          "name": "agent_wallet"
+          "name": "participant_wallet"
         },
         {
-          "name": "agent",
+          "name": "participant",
           "writable": true,
           "pda": {
             "seeds": [
@@ -115,13 +115,13 @@
               },
               {
                 "kind": "account",
-                "path": "agent_wallet"
+                "path": "participant_wallet"
               }
             ]
           }
         },
         {
-          "name": "commission",
+          "name": "reward",
           "writable": true,
           "pda": {
             "seeds": [
@@ -142,7 +142,7 @@
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "reward_vault"
               },
               {
                 "kind": "arg",
@@ -169,106 +169,6 @@
       ]
     },
     {
-      "name": "cancel_commission",
-      "discriminator": [
-        212,
-        246,
-        181,
-        124,
-        1,
-        92,
-        94,
-        23
-      ],
-      "accounts": [
-        {
-          "name": "attestor",
-          "signer": true
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
-              }
-            ]
-          },
-          "relations": [
-            "commission"
-          ]
-        },
-        {
-          "name": "commission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  109,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              },
-              {
-                "kind": "account",
-                "path": "commission.order_ref",
-                "account": "Commission"
-              }
-            ]
-          }
-        }
-      ],
-      "args": [
-        {
-          "name": "refund_amount",
-          "type": "u64"
-        }
-      ]
-    },
-    {
       "name": "close_study",
       "discriminator": [
         220,
@@ -285,11 +185,11 @@
           "name": "authority",
           "signer": true,
           "relations": [
-            "shop"
+            "reward_vault"
           ]
         },
         {
-          "name": "shop",
+          "name": "reward_vault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -304,8 +204,8 @@
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
+                "path": "reward_vault.authority",
+                "account": "RewardVault"
               }
             ]
           },
@@ -330,7 +230,7 @@
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "reward_vault"
               },
               {
                 "kind": "account",
@@ -342,108 +242,6 @@
         }
       ],
       "args": []
-    },
-    {
-      "name": "create_shop",
-      "discriminator": [
-        83,
-        215,
-        157,
-        151,
-        185,
-        162,
-        84,
-        154
-      ],
-      "accounts": [
-        {
-          "name": "authority",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "authority"
-              }
-            ]
-          }
-        },
-        {
-          "name": "usdc_mint"
-        },
-        {
-          "name": "vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "commission_bps",
-          "type": "u16"
-        },
-        {
-          "name": "hold_seconds",
-          "type": "i64"
-        }
-      ]
     },
     {
       "name": "create_study",
@@ -463,7 +261,7 @@
           "writable": true,
           "signer": true,
           "relations": [
-            "shop"
+            "reward_vault"
           ]
         },
         {
@@ -485,7 +283,7 @@
           }
         },
         {
-          "name": "shop",
+          "name": "reward_vault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -500,8 +298,8 @@
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
+                "path": "reward_vault.authority",
+                "account": "RewardVault"
               }
             ]
           }
@@ -523,7 +321,7 @@
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "reward_vault"
               },
               {
                 "kind": "arg",
@@ -574,7 +372,7 @@
           "name": "authority",
           "signer": true,
           "relations": [
-            "shop"
+            "reward_vault"
           ]
         },
         {
@@ -596,7 +394,7 @@
           }
         },
         {
-          "name": "shop",
+          "name": "reward_vault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -611,8 +409,8 @@
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
+                "path": "reward_vault.authority",
+                "account": "RewardVault"
               }
             ]
           }
@@ -641,7 +439,7 @@
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "reward_vault"
               }
             ]
           }
@@ -725,213 +523,20 @@
       ]
     },
     {
-      "name": "lock_commission",
+      "name": "open_reward_vault",
       "discriminator": [
-        99,
-        228,
-        146,
-        227,
-        219,
-        125,
-        73,
-        168
-      ],
-      "accounts": [
-        {
-          "name": "attestor",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
-              }
-            ]
-          }
-        },
-        {
-          "name": "agent_wallet"
-        },
-        {
-          "name": "agent",
-          "docs": [
-            "anything else fails as `AgentNotRegistered` (an `Account<Agent>` would",
-            "fail with Anchor's generic AccountNotInitialized instead)."
-          ],
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  103,
-                  101,
-                  110,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "agent_wallet"
-              }
-            ]
-          }
-        },
-        {
-          "name": "commission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  109,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              },
-              {
-                "kind": "arg",
-                "path": "order_ref"
-              }
-            ]
-          }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "order_ref",
-          "type": {
-            "array": [
-              "u8",
-              32
-            ]
-          }
-        },
-        {
-          "name": "order_subtotal",
-          "type": "u64"
-        },
-        {
-          "name": "amount",
-          "type": "u64"
-        }
-      ]
-    },
-    {
-      "name": "register_agent",
-      "discriminator": [
-        135,
+        83,
+        215,
         157,
-        66,
-        195,
-        2,
-        113,
-        175,
-        30
+        151,
+        185,
+        162,
+        84,
+        154
       ],
       "accounts": [
         {
-          "name": "wallet",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "agent",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  103,
-                  101,
-                  110,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "wallet"
-              }
-            ]
-          }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "release",
-      "discriminator": [
-        253,
-        249,
-        15,
-        206,
-        28,
-        127,
-        193,
-        241
-      ],
-      "accounts": [
-        {
-          "name": "payer",
-          "docs": [
-            "Pays rent for the agent's token account if it does not exist yet."
-          ],
+          "name": "authority",
           "writable": true,
           "signer": true
         },
@@ -954,7 +559,7 @@
           }
         },
         {
-          "name": "shop",
+          "name": "reward_vault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -969,68 +574,7 @@
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
-              }
-            ]
-          },
-          "relations": [
-            "commission"
-          ]
-        },
-        {
-          "name": "commission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  109,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              },
-              {
-                "kind": "account",
-                "path": "commission.order_ref",
-                "account": "Commission"
-              }
-            ]
-          }
-        },
-        {
-          "name": "agent_wallet"
-        },
-        {
-          "name": "agent",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  103,
-                  101,
-                  110,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "agent_wallet"
+                "path": "authority"
               }
             ]
           }
@@ -1055,19 +599,186 @@
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "reward_vault"
               }
             ]
           }
         },
         {
-          "name": "agent_token",
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "_reserved",
+          "type": {
+            "array": [
+              "u8",
+              10
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "pay_reward",
+      "discriminator": [
+        253,
+        249,
+        15,
+        206,
+        28,
+        127,
+        193,
+        241
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Pays rent for the participant's token account if it does not exist yet."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "reward_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "reward_vault.authority",
+                "account": "RewardVault"
+              }
+            ]
+          },
+          "relations": [
+            "reward"
+          ]
+        },
+        {
+          "name": "reward",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  109,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "reward_vault"
+              },
+              {
+                "kind": "account",
+                "path": "reward.reference",
+                "account": "Reward"
+              }
+            ]
+          }
+        },
+        {
+          "name": "participant_wallet"
+        },
+        {
+          "name": "participant",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  103,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "participant_wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "reward_vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "participant_token",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "account",
-                "path": "agent_wallet"
+                "path": "participant_wallet"
               },
               {
                 "kind": "const",
@@ -1170,6 +881,53 @@
       "args": []
     },
     {
+      "name": "register_participant",
+      "discriminator": [
+        135,
+        157,
+        66,
+        195,
+        2,
+        113,
+        175,
+        30
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "participant",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  103,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "update_config",
       "discriminator": [
         29,
@@ -1221,60 +979,6 @@
       ]
     },
     {
-      "name": "update_shop",
-      "discriminator": [
-        198,
-        28,
-        146,
-        6,
-        97,
-        168,
-        11,
-        87
-      ],
-      "accounts": [
-        {
-          "name": "authority",
-          "signer": true,
-          "relations": [
-            "shop"
-          ]
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
-              }
-            ]
-          }
-        }
-      ],
-      "args": [
-        {
-          "name": "commission_bps",
-          "type": "u16"
-        },
-        {
-          "name": "hold_seconds",
-          "type": "i64"
-        }
-      ]
-    },
-    {
       "name": "withdraw",
       "discriminator": [
         183,
@@ -1291,7 +995,7 @@
           "name": "authority",
           "signer": true,
           "relations": [
-            "shop"
+            "reward_vault"
           ]
         },
         {
@@ -1313,7 +1017,7 @@
           }
         },
         {
-          "name": "shop",
+          "name": "reward_vault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -1328,8 +1032,8 @@
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "Shop"
+                "path": "reward_vault.authority",
+                "account": "RewardVault"
               }
             ]
           }
@@ -1354,7 +1058,7 @@
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "reward_vault"
               }
             ]
           }
@@ -1378,32 +1082,6 @@
   ],
   "accounts": [
     {
-      "name": "Agent",
-      "discriminator": [
-        47,
-        166,
-        112,
-        147,
-        155,
-        197,
-        86,
-        7
-      ]
-    },
-    {
-      "name": "Commission",
-      "discriminator": [
-        152,
-        254,
-        124,
-        223,
-        255,
-        105,
-        124,
-        133
-      ]
-    },
-    {
       "name": "Config",
       "discriminator": [
         155,
@@ -1417,7 +1095,33 @@
       ]
     },
     {
-      "name": "Shop",
+      "name": "Participant",
+      "discriminator": [
+        47,
+        166,
+        112,
+        147,
+        155,
+        197,
+        86,
+        7
+      ]
+    },
+    {
+      "name": "Reward",
+      "discriminator": [
+        152,
+        254,
+        124,
+        223,
+        255,
+        105,
+        124,
+        133
+      ]
+    },
+    {
+      "name": "RewardVault",
       "discriminator": [
         57,
         31,
@@ -1455,44 +1159,29 @@
       "msg": "Basis points must be at most 10000"
     },
     {
-      "code": 6002,
-      "name": "InvalidHold",
-      "msg": "Hold period must not be negative"
-    },
-    {
       "code": 6003,
       "name": "InsufficientFreeBalance",
-      "msg": "Shop free balance is too low"
+      "msg": "Reward vault's free balance is too low"
     },
     {
       "code": 6004,
-      "name": "NotLocked",
-      "msg": "Commission is not locked"
+      "name": "NotAllocated",
+      "msg": "Reward is not allocated"
     },
     {
       "code": 6005,
-      "name": "StillHeld",
-      "msg": "Commission is still in its hold period"
-    },
-    {
-      "code": 6006,
-      "name": "InvalidRefund",
-      "msg": "Refund amount is invalid"
+      "name": "NotPayableYet",
+      "msg": "Reward is not payable yet"
     },
     {
       "code": 6007,
-      "name": "AgentNotRegistered",
-      "msg": "Agent is not registered"
+      "name": "ParticipantNotRegistered",
+      "msg": "Participant is not registered"
     },
     {
       "code": 6008,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow"
-    },
-    {
-      "code": 6009,
-      "name": "HoldWindowPassed",
-      "msg": "Hold period has ended; the commission can no longer be cancelled"
     },
     {
       "code": 6010,
@@ -1517,127 +1206,6 @@
   ],
   "types": [
     {
-      "name": "Agent",
-      "docs": [
-        "A registered agent wallet and its earnings counters."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "wallet",
-            "type": "pubkey"
-          },
-          {
-            "name": "created_at",
-            "type": "i64"
-          },
-          {
-            "name": "orders",
-            "docs": [
-              "Orders locked for this agent (unfunded orders excluded)."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "amount_earned",
-            "type": "u64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "Commission",
-      "docs": [
-        "One attested order's commission, keyed by shop and order reference."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "shop",
-            "type": "pubkey"
-          },
-          {
-            "name": "agent",
-            "docs": [
-              "Agent wallet that earns the commission."
-            ],
-            "type": "pubkey"
-          },
-          {
-            "name": "order_ref",
-            "type": {
-              "array": [
-                "u8",
-                32
-              ]
-            }
-          },
-          {
-            "name": "order_subtotal",
-            "type": "u64"
-          },
-          {
-            "name": "amount",
-            "type": "u64"
-          },
-          {
-            "name": "fee_bps",
-            "docs": [
-              "Platform fee snapshotted from `Config` at lock time, so later config",
-              "changes cannot touch commissions that are already locked."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "status",
-            "type": {
-              "defined": {
-                "name": "CommissionStatus"
-              }
-            }
-          },
-          {
-            "name": "locked_at",
-            "type": "i64"
-          },
-          {
-            "name": "unlock_ts",
-            "type": "i64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "CommissionStatus",
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Locked"
-          },
-          {
-            "name": "Cancelled"
-          },
-          {
-            "name": "Released"
-          },
-          {
-            "name": "Unfunded"
-          }
-        ]
-      }
-    },
-    {
       "name": "Config",
       "docs": [
         "Global program settings, one per deployment."
@@ -1652,14 +1220,14 @@
           {
             "name": "attestor",
             "docs": [
-              "Backend signer allowed to lock and cancel commissions."
+              "Backend signer allowed to allocate study rewards."
             ],
             "type": "pubkey"
           },
           {
             "name": "fee_bps",
             "docs": [
-              "Platform fee taken from each released commission."
+              "Platform fee taken from each paid reward."
             ],
             "type": "u16"
           },
@@ -1682,9 +1250,132 @@
       }
     },
     {
-      "name": "Shop",
+      "name": "Participant",
       "docs": [
-        "A merchant's commission budget and reputation counters."
+        "A registered participant wallet and its reward totals."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "rewards_allocated",
+            "docs": [
+              "Rewards allocated to this wallet."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "amount_earned",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reward",
+      "docs": [
+        "One allocation, keyed by the sponsor's reward vault and reward reference."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "reward_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "participant",
+            "docs": [
+              "Participant wallet that receives the reward."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "reference",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "reward_units",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "fee_bps",
+            "docs": [
+              "Snapshotted fee so later config changes cannot affect an existing allocation."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "RewardStatus"
+              }
+            }
+          },
+          {
+            "name": "allocated_at",
+            "type": "i64"
+          },
+          {
+            "name": "payable_at",
+            "docs": [
+              "Earliest payout time stored on the allocation."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RewardStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Allocated"
+          },
+          {
+            "name": "Reserved1"
+          },
+          {
+            "name": "Paid"
+          },
+          {
+            "name": "Reserved3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RewardVault",
+      "docs": [
+        "A sponsor's USDC budget. Keep the discriminator and layout of deployed accounts."
       ],
       "type": {
         "kind": "struct",
@@ -1694,41 +1385,43 @@
             "type": "pubkey"
           },
           {
-            "name": "commission_bps",
-            "type": "u16"
-          },
-          {
-            "name": "hold_seconds",
+            "name": "reserved_terms",
             "docs": [
-              "Seconds a locked commission waits before it can be released."
+              "Reserved bytes in the deployed layout."
             ],
-            "type": "i64"
+            "type": {
+              "array": [
+                "u8",
+                10
+              ]
+            }
           },
           {
             "name": "free_balance",
             "docs": [
-              "Vault tokens the shop may withdraw or lock for new commissions."
+              "Vault tokens the sponsor may withdraw or reserve for studies."
             ],
             "type": "u64"
           },
           {
             "name": "locked_balance",
             "docs": [
-              "Vault tokens reserved for commissions not yet released or cancelled."
+              "Vault tokens allocated to participants but not yet paid."
             ],
             "type": "u64"
           },
           {
-            "name": "orders_locked",
+            "name": "rewards_allocated",
             "type": "u64"
           },
           {
-            "name": "orders_cancelled",
-            "type": "u64"
-          },
-          {
-            "name": "orders_unfunded",
-            "type": "u64"
+            "name": "reserved_counters",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
           },
           {
             "name": "amount_released",
@@ -1748,15 +1441,13 @@
     {
       "name": "Study",
       "docs": [
-        "A research study's reward budget, reserved out of the sponsor's shop vault.",
-        "Rewards of a study are Commission accounts with a fixed amount, so the",
-        "existing `release` pays them out."
+        "A research study's reward budget, reserved out of the sponsor's vault."
       ],
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "shop",
+            "name": "reward_vault",
             "type": "pubkey"
           },
           {

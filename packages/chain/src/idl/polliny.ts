@@ -50,7 +50,7 @@ export type Polliny = {
           }
         },
         {
-          "name": "shop",
+          "name": "rewardVault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -65,8 +65,8 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
+                "path": "rewardVault.authority",
+                "account": "rewardVault"
               }
             ]
           },
@@ -91,7 +91,7 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "rewardVault"
               },
               {
                 "kind": "account",
@@ -102,10 +102,10 @@ export type Polliny = {
           }
         },
         {
-          "name": "agentWallet"
+          "name": "participantWallet"
         },
         {
-          "name": "agent",
+          "name": "participant",
           "writable": true,
           "pda": {
             "seeds": [
@@ -121,13 +121,13 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "agentWallet"
+                "path": "participantWallet"
               }
             ]
           }
         },
         {
-          "name": "commission",
+          "name": "reward",
           "writable": true,
           "pda": {
             "seeds": [
@@ -148,7 +148,7 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "rewardVault"
               },
               {
                 "kind": "arg",
@@ -175,106 +175,6 @@ export type Polliny = {
       ]
     },
     {
-      "name": "cancelCommission",
-      "discriminator": [
-        212,
-        246,
-        181,
-        124,
-        1,
-        92,
-        94,
-        23
-      ],
-      "accounts": [
-        {
-          "name": "attestor",
-          "signer": true
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
-              }
-            ]
-          },
-          "relations": [
-            "commission"
-          ]
-        },
-        {
-          "name": "commission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  109,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              },
-              {
-                "kind": "account",
-                "path": "commission.orderRef",
-                "account": "commission"
-              }
-            ]
-          }
-        }
-      ],
-      "args": [
-        {
-          "name": "refundAmount",
-          "type": "u64"
-        }
-      ]
-    },
-    {
       "name": "closeStudy",
       "discriminator": [
         220,
@@ -291,11 +191,11 @@ export type Polliny = {
           "name": "authority",
           "signer": true,
           "relations": [
-            "shop"
+            "rewardVault"
           ]
         },
         {
-          "name": "shop",
+          "name": "rewardVault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -310,8 +210,8 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
+                "path": "rewardVault.authority",
+                "account": "rewardVault"
               }
             ]
           },
@@ -336,7 +236,7 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "rewardVault"
               },
               {
                 "kind": "account",
@@ -348,108 +248,6 @@ export type Polliny = {
         }
       ],
       "args": []
-    },
-    {
-      "name": "createShop",
-      "discriminator": [
-        83,
-        215,
-        157,
-        151,
-        185,
-        162,
-        84,
-        154
-      ],
-      "accounts": [
-        {
-          "name": "authority",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "authority"
-              }
-            ]
-          }
-        },
-        {
-          "name": "usdcMint"
-        },
-        {
-          "name": "vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              }
-            ]
-          }
-        },
-        {
-          "name": "tokenProgram",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "systemProgram",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "commissionBps",
-          "type": "u16"
-        },
-        {
-          "name": "holdSeconds",
-          "type": "i64"
-        }
-      ]
     },
     {
       "name": "createStudy",
@@ -469,7 +267,7 @@ export type Polliny = {
           "writable": true,
           "signer": true,
           "relations": [
-            "shop"
+            "rewardVault"
           ]
         },
         {
@@ -491,7 +289,7 @@ export type Polliny = {
           }
         },
         {
-          "name": "shop",
+          "name": "rewardVault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -506,8 +304,8 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
+                "path": "rewardVault.authority",
+                "account": "rewardVault"
               }
             ]
           }
@@ -529,7 +327,7 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "rewardVault"
               },
               {
                 "kind": "arg",
@@ -580,7 +378,7 @@ export type Polliny = {
           "name": "authority",
           "signer": true,
           "relations": [
-            "shop"
+            "rewardVault"
           ]
         },
         {
@@ -602,7 +400,7 @@ export type Polliny = {
           }
         },
         {
-          "name": "shop",
+          "name": "rewardVault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -617,8 +415,8 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
+                "path": "rewardVault.authority",
+                "account": "rewardVault"
               }
             ]
           }
@@ -647,7 +445,7 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "rewardVault"
               }
             ]
           }
@@ -731,213 +529,20 @@ export type Polliny = {
       ]
     },
     {
-      "name": "lockCommission",
+      "name": "openRewardVault",
       "discriminator": [
-        99,
-        228,
-        146,
-        227,
-        219,
-        125,
-        73,
-        168
-      ],
-      "accounts": [
-        {
-          "name": "attestor",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
-              }
-            ]
-          }
-        },
-        {
-          "name": "agentWallet"
-        },
-        {
-          "name": "agent",
-          "docs": [
-            "anything else fails as `AgentNotRegistered` (an `Account<Agent>` would",
-            "fail with Anchor's generic AccountNotInitialized instead)."
-          ],
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  103,
-                  101,
-                  110,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "agentWallet"
-              }
-            ]
-          }
-        },
-        {
-          "name": "commission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  109,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              },
-              {
-                "kind": "arg",
-                "path": "orderRef"
-              }
-            ]
-          }
-        },
-        {
-          "name": "systemProgram",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "orderRef",
-          "type": {
-            "array": [
-              "u8",
-              32
-            ]
-          }
-        },
-        {
-          "name": "orderSubtotal",
-          "type": "u64"
-        },
-        {
-          "name": "amount",
-          "type": "u64"
-        }
-      ]
-    },
-    {
-      "name": "registerAgent",
-      "discriminator": [
-        135,
+        83,
+        215,
         157,
-        66,
-        195,
-        2,
-        113,
-        175,
-        30
+        151,
+        185,
+        162,
+        84,
+        154
       ],
       "accounts": [
         {
-          "name": "wallet",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "agent",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  103,
-                  101,
-                  110,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "wallet"
-              }
-            ]
-          }
-        },
-        {
-          "name": "systemProgram",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "release",
-      "discriminator": [
-        253,
-        249,
-        15,
-        206,
-        28,
-        127,
-        193,
-        241
-      ],
-      "accounts": [
-        {
-          "name": "payer",
-          "docs": [
-            "Pays rent for the agent's token account if it does not exist yet."
-          ],
+          "name": "authority",
           "writable": true,
           "signer": true
         },
@@ -960,7 +565,7 @@ export type Polliny = {
           }
         },
         {
-          "name": "shop",
+          "name": "rewardVault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -975,68 +580,7 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
-              }
-            ]
-          },
-          "relations": [
-            "commission"
-          ]
-        },
-        {
-          "name": "commission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  109,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop"
-              },
-              {
-                "kind": "account",
-                "path": "commission.orderRef",
-                "account": "commission"
-              }
-            ]
-          }
-        },
-        {
-          "name": "agentWallet"
-        },
-        {
-          "name": "agent",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  103,
-                  101,
-                  110,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "agentWallet"
+                "path": "authority"
               }
             ]
           }
@@ -1061,19 +605,186 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "rewardVault"
               }
             ]
           }
         },
         {
-          "name": "agentToken",
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "reserved",
+          "type": {
+            "array": [
+              "u8",
+              10
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "payReward",
+      "discriminator": [
+        253,
+        249,
+        15,
+        206,
+        28,
+        127,
+        193,
+        241
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Pays rent for the participant's token account if it does not exist yet."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "rewardVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rewardVault.authority",
+                "account": "rewardVault"
+              }
+            ]
+          },
+          "relations": [
+            "reward"
+          ]
+        },
+        {
+          "name": "reward",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  109,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rewardVault"
+              },
+              {
+                "kind": "account",
+                "path": "reward.reference",
+                "account": "reward"
+              }
+            ]
+          }
+        },
+        {
+          "name": "participantWallet"
+        },
+        {
+          "name": "participant",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  103,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "participantWallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdcMint"
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rewardVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "participantToken",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "account",
-                "path": "agentWallet"
+                "path": "participantWallet"
               },
               {
                 "kind": "const",
@@ -1176,6 +887,53 @@ export type Polliny = {
       "args": []
     },
     {
+      "name": "registerParticipant",
+      "discriminator": [
+        135,
+        157,
+        66,
+        195,
+        2,
+        113,
+        175,
+        30
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "participant",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  103,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "updateConfig",
       "discriminator": [
         29,
@@ -1227,60 +985,6 @@ export type Polliny = {
       ]
     },
     {
-      "name": "updateShop",
-      "discriminator": [
-        198,
-        28,
-        146,
-        6,
-        97,
-        168,
-        11,
-        87
-      ],
-      "accounts": [
-        {
-          "name": "authority",
-          "signer": true,
-          "relations": [
-            "shop"
-          ]
-        },
-        {
-          "name": "shop",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  104,
-                  111,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
-              }
-            ]
-          }
-        }
-      ],
-      "args": [
-        {
-          "name": "commissionBps",
-          "type": "u16"
-        },
-        {
-          "name": "holdSeconds",
-          "type": "i64"
-        }
-      ]
-    },
-    {
       "name": "withdraw",
       "discriminator": [
         183,
@@ -1297,7 +1001,7 @@ export type Polliny = {
           "name": "authority",
           "signer": true,
           "relations": [
-            "shop"
+            "rewardVault"
           ]
         },
         {
@@ -1319,7 +1023,7 @@ export type Polliny = {
           }
         },
         {
-          "name": "shop",
+          "name": "rewardVault",
           "writable": true,
           "pda": {
             "seeds": [
@@ -1334,8 +1038,8 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop.authority",
-                "account": "shop"
+                "path": "rewardVault.authority",
+                "account": "rewardVault"
               }
             ]
           }
@@ -1360,7 +1064,7 @@ export type Polliny = {
               },
               {
                 "kind": "account",
-                "path": "shop"
+                "path": "rewardVault"
               }
             ]
           }
@@ -1384,32 +1088,6 @@ export type Polliny = {
   ],
   "accounts": [
     {
-      "name": "agent",
-      "discriminator": [
-        47,
-        166,
-        112,
-        147,
-        155,
-        197,
-        86,
-        7
-      ]
-    },
-    {
-      "name": "commission",
-      "discriminator": [
-        152,
-        254,
-        124,
-        223,
-        255,
-        105,
-        124,
-        133
-      ]
-    },
-    {
       "name": "config",
       "discriminator": [
         155,
@@ -1423,7 +1101,33 @@ export type Polliny = {
       ]
     },
     {
-      "name": "shop",
+      "name": "participant",
+      "discriminator": [
+        47,
+        166,
+        112,
+        147,
+        155,
+        197,
+        86,
+        7
+      ]
+    },
+    {
+      "name": "reward",
+      "discriminator": [
+        152,
+        254,
+        124,
+        223,
+        255,
+        105,
+        124,
+        133
+      ]
+    },
+    {
+      "name": "rewardVault",
       "discriminator": [
         57,
         31,
@@ -1461,44 +1165,29 @@ export type Polliny = {
       "msg": "Basis points must be at most 10000"
     },
     {
-      "code": 6002,
-      "name": "invalidHold",
-      "msg": "Hold period must not be negative"
-    },
-    {
       "code": 6003,
       "name": "insufficientFreeBalance",
-      "msg": "Shop free balance is too low"
+      "msg": "Reward vault's free balance is too low"
     },
     {
       "code": 6004,
-      "name": "notLocked",
-      "msg": "Commission is not locked"
+      "name": "notAllocated",
+      "msg": "Reward is not allocated"
     },
     {
       "code": 6005,
-      "name": "stillHeld",
-      "msg": "Commission is still in its hold period"
-    },
-    {
-      "code": 6006,
-      "name": "invalidRefund",
-      "msg": "Refund amount is invalid"
+      "name": "notPayableYet",
+      "msg": "Reward is not payable yet"
     },
     {
       "code": 6007,
-      "name": "agentNotRegistered",
-      "msg": "Agent is not registered"
+      "name": "participantNotRegistered",
+      "msg": "Participant is not registered"
     },
     {
       "code": 6008,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow"
-    },
-    {
-      "code": 6009,
-      "name": "holdWindowPassed",
-      "msg": "Hold period has ended; the commission can no longer be cancelled"
     },
     {
       "code": 6010,
@@ -1523,127 +1212,6 @@ export type Polliny = {
   ],
   "types": [
     {
-      "name": "agent",
-      "docs": [
-        "A registered agent wallet and its earnings counters."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "wallet",
-            "type": "pubkey"
-          },
-          {
-            "name": "createdAt",
-            "type": "i64"
-          },
-          {
-            "name": "orders",
-            "docs": [
-              "Orders locked for this agent (unfunded orders excluded)."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "amountEarned",
-            "type": "u64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "commission",
-      "docs": [
-        "One attested order's commission, keyed by shop and order reference."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "shop",
-            "type": "pubkey"
-          },
-          {
-            "name": "agent",
-            "docs": [
-              "Agent wallet that earns the commission."
-            ],
-            "type": "pubkey"
-          },
-          {
-            "name": "orderRef",
-            "type": {
-              "array": [
-                "u8",
-                32
-              ]
-            }
-          },
-          {
-            "name": "orderSubtotal",
-            "type": "u64"
-          },
-          {
-            "name": "amount",
-            "type": "u64"
-          },
-          {
-            "name": "feeBps",
-            "docs": [
-              "Platform fee snapshotted from `Config` at lock time, so later config",
-              "changes cannot touch commissions that are already locked."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "status",
-            "type": {
-              "defined": {
-                "name": "commissionStatus"
-              }
-            }
-          },
-          {
-            "name": "lockedAt",
-            "type": "i64"
-          },
-          {
-            "name": "unlockTs",
-            "type": "i64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "commissionStatus",
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "locked"
-          },
-          {
-            "name": "cancelled"
-          },
-          {
-            "name": "released"
-          },
-          {
-            "name": "unfunded"
-          }
-        ]
-      }
-    },
-    {
       "name": "config",
       "docs": [
         "Global program settings, one per deployment."
@@ -1658,14 +1226,14 @@ export type Polliny = {
           {
             "name": "attestor",
             "docs": [
-              "Backend signer allowed to lock and cancel commissions."
+              "Backend signer allowed to allocate study rewards."
             ],
             "type": "pubkey"
           },
           {
             "name": "feeBps",
             "docs": [
-              "Platform fee taken from each released commission."
+              "Platform fee taken from each paid reward."
             ],
             "type": "u16"
           },
@@ -1688,9 +1256,132 @@ export type Polliny = {
       }
     },
     {
-      "name": "shop",
+      "name": "participant",
       "docs": [
-        "A merchant's commission budget and reputation counters."
+        "A registered participant wallet and its reward totals."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "createdAt",
+            "type": "i64"
+          },
+          {
+            "name": "rewardsAllocated",
+            "docs": [
+              "Rewards allocated to this wallet."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "amountEarned",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reward",
+      "docs": [
+        "One allocation, keyed by the sponsor's reward vault and reward reference."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "rewardVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "participant",
+            "docs": [
+              "Participant wallet that receives the reward."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "reference",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "rewardUnits",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "feeBps",
+            "docs": [
+              "Snapshotted fee so later config changes cannot affect an existing allocation."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "rewardStatus"
+              }
+            }
+          },
+          {
+            "name": "allocatedAt",
+            "type": "i64"
+          },
+          {
+            "name": "payableAt",
+            "docs": [
+              "Earliest payout time stored on the allocation."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rewardStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "allocated"
+          },
+          {
+            "name": "reserved1"
+          },
+          {
+            "name": "paid"
+          },
+          {
+            "name": "reserved3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rewardVault",
+      "docs": [
+        "A sponsor's USDC budget. Keep the discriminator and layout of deployed accounts."
       ],
       "type": {
         "kind": "struct",
@@ -1700,41 +1391,43 @@ export type Polliny = {
             "type": "pubkey"
           },
           {
-            "name": "commissionBps",
-            "type": "u16"
-          },
-          {
-            "name": "holdSeconds",
+            "name": "reservedTerms",
             "docs": [
-              "Seconds a locked commission waits before it can be released."
+              "Reserved bytes in the deployed layout."
             ],
-            "type": "i64"
+            "type": {
+              "array": [
+                "u8",
+                10
+              ]
+            }
           },
           {
             "name": "freeBalance",
             "docs": [
-              "Vault tokens the shop may withdraw or lock for new commissions."
+              "Vault tokens the sponsor may withdraw or reserve for studies."
             ],
             "type": "u64"
           },
           {
             "name": "lockedBalance",
             "docs": [
-              "Vault tokens reserved for commissions not yet released or cancelled."
+              "Vault tokens allocated to participants but not yet paid."
             ],
             "type": "u64"
           },
           {
-            "name": "ordersLocked",
+            "name": "rewardsAllocated",
             "type": "u64"
           },
           {
-            "name": "ordersCancelled",
-            "type": "u64"
-          },
-          {
-            "name": "ordersUnfunded",
-            "type": "u64"
+            "name": "reservedCounters",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
           },
           {
             "name": "amountReleased",
@@ -1754,15 +1447,13 @@ export type Polliny = {
     {
       "name": "study",
       "docs": [
-        "A research study's reward budget, reserved out of the sponsor's shop vault.",
-        "Rewards of a study are Commission accounts with a fixed amount, so the",
-        "existing `release` pays them out."
+        "A research study's reward budget, reserved out of the sponsor's vault."
       ],
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "shop",
+            "name": "rewardVault",
             "type": "pubkey"
           },
           {
