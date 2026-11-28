@@ -45,8 +45,10 @@ jobs:
               const { data: { workflow_runs: runs } } = await github.rest.actions.listWorkflowRuns({
                 ...repo, workflow_id: 'ci.yml', event: 'pull_request', head_sha: pr.head.sha, per_page: 100
               });
-              const ci = runs.find(run => run.pull_requests.some(p => p.number === number && p.base.ref === base));
-              if (ci?.status !== 'completed' || ci.conclusion !== 'success') continue;
+              const matchesPull = p => p.number === number && p.base.ref === base;
+              const ci = runs.find(run => run.pull_requests.some(matchesPull));
+              if (ci?.status !== 'completed' || ci.conclusion !== 'success' ||
+                  ci.pull_requests.find(matchesPull).base.sha !== pr.base.sha) continue;
 
               // Merge changes to the gate itself only after human review.
               const files = await github.paginate(github.rest.pulls.listFiles, { ...repo, pull_number: number, per_page: 100 });
@@ -57,7 +59,7 @@ jobs:
               }
 
               const current = await getPull();
-              if (!eligible(current) || current.head.sha !== pr.head.sha) continue;
+              if (!eligible(current) || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) continue;
               const { data } = await github.rest.pulls.merge({
                 ...repo, pull_number: number, sha: pr.head.sha, merge_method: 'squash'
               });
