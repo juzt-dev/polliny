@@ -365,8 +365,20 @@ describe("POST /api/research/campaigns/:id/sessions/:sessionId/review", () => {
     expect(vi.mocked(store.decideReview).mock.calls[0][1].reviewedAt).toBeTruthy();
   });
 
+  it("keeps findings generated before a rejected interview had even completed", async () => {
+    vi.mocked(store.getSession).mockResolvedValue(
+      session({ status: "completed", completed_at: "2026-11-27T12:00:00+00:00", review: review("flagged") }),
+    );
+    vi.mocked(store.decideReview).mockImplementation(async (_id, r) => session({ status: "rejected", review: r }));
+    vi.mocked(store.getInsights).mockResolvedValueOnce({ generatedAt: "2026-11-27T06:00:00Z" } as never);
+    expect((await reviewRoute.POST(reviewRequest("reject"), ctx)).status).toBe(200);
+    expect(store.clearInsights).not.toHaveBeenCalled();
+  });
+
   it("drops findings generated before a rejected interview was checked, keeps later ones", async () => {
-    vi.mocked(store.getSession).mockResolvedValue(session({ status: "completed", review: review("flagged") }));
+    vi.mocked(store.getSession).mockResolvedValue(
+      session({ status: "completed", completed_at: "2026-11-26T12:00:00+00:00", review: review("flagged") }),
+    );
     vi.mocked(store.decideReview).mockImplementation(async (_id, r) => session({ status: "rejected", review: r }));
     vi.mocked(store.getInsights).mockResolvedValueOnce({ generatedAt: "2026-11-27T00:00:00Z" } as never);
     expect((await reviewRoute.POST(reviewRequest("reject"), ctx)).status).toBe(200);

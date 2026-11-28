@@ -13,6 +13,18 @@ import {
 type Params = { params: Promise<{ id: string; sessionId: string }> };
 
 /**
+ * Whether saved findings may quote a rejected interview: only when the interview had completed
+ * before they were generated and they were generated before it was checked (findings never use a
+ * flagged interview). Timestamps come from the database and the app in different ISO forms, so
+ * they are compared as instants.
+ */
+function findingsMayUse(generatedAt: string, completedAt: string | null, checkedAt: string): boolean {
+  const generated = Date.parse(generatedAt);
+  const completed = completedAt ? Date.parse(completedAt) : NaN;
+  return completed < generated && generated < Date.parse(checkedAt);
+}
+
+/**
  * `POST /api/research/campaigns/:id/sessions/:sessionId/review { decision: "approve" | "reject" }`
  * (sponsor) → RelevanceReview. Decides an interview the relevance check
  * flagged. Approving lets the participant claim; rejecting rejects the session
@@ -46,10 +58,10 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     const updated = await decideReview(session.id, review);
     if (!updated?.review) return jsonError(409, "this interview is not waiting for review");
     if (review.status === "rejected") {
-      // Findings generated before this interview was checked may quote it; drop them so the
-      // sponsor regenerates from the interviews that still count.
       const insights = await getInsights(owned.campaign.id);
-      if (insights && insights.generatedAt < review.checkedAt) await clearInsights(owned.campaign.id);
+      if (insights && findingsMayUse(insights.generatedAt, session.completed_at, review.checkedAt)) {
+        await clearInsights(owned.campaign.id);
+      }
     }
     return Response.json(updated.review, { headers: noStore });
   } catch (err) {
