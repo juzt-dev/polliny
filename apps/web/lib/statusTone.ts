@@ -4,8 +4,7 @@ import type { RewardState } from "@/lib/escrow";
 export const STATUS_TONE: Record<RewardState, "pollen-text" | "ink" | "muted"> = {
   allocated: "pollen-text",
   paid: "ink",
-  cancelled: "muted",
-  unfunded: "muted",
+  unavailable: "muted",
 };
 
 /** Utility class for a reward state; ink is the default text colour, so it adds no class. */

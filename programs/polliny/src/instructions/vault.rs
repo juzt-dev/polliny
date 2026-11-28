@@ -2,16 +2,10 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 
 use crate::errors::PollinyError;
-use crate::state::{Config, Shop, BPS_DENOMINATOR};
-
-fn validate_terms(commission_bps: u16, hold_seconds: i64) -> Result<()> {
-    require!(commission_bps <= BPS_DENOMINATOR, PollinyError::InvalidBps);
-    require!(hold_seconds >= 0, PollinyError::InvalidHold);
-    Ok(())
-}
+use crate::state::{Config, RewardVault};
 
 #[derive(Accounts)]
-pub struct CreateShop<'info> {
+pub struct OpenRewardVault<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
     #[account(seeds = [Config::SEED], bump = config.bump)]
@@ -19,69 +13,38 @@ pub struct CreateShop<'info> {
     #[account(
         init,
         payer = authority,
-        space = 8 + Shop::INIT_SPACE,
-        seeds = [Shop::SEED, authority.key().as_ref()],
+        space = 8 + RewardVault::INIT_SPACE,
+        seeds = [RewardVault::SEED, authority.key().as_ref()],
         bump
     )]
-    pub shop: Account<'info, Shop>,
+    pub reward_vault: Account<'info, RewardVault>,
     #[account(address = config.usdc_mint)]
     pub usdc_mint: Account<'info, Mint>,
     #[account(
         init,
         payer = authority,
-        seeds = [Shop::VAULT_SEED, shop.key().as_ref()],
+        seeds = [RewardVault::VAULT_SEED, reward_vault.key().as_ref()],
         bump,
         token::mint = usdc_mint,
-        token::authority = shop
+        token::authority = reward_vault
     )]
     pub vault: Account<'info, TokenAccount>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle_create_shop(
-    ctx: Context<CreateShop>,
-    commission_bps: u16,
-    hold_seconds: i64,
-) -> Result<()> {
-    validate_terms(commission_bps, hold_seconds)?;
-    ctx.accounts.shop.set_inner(Shop {
+pub fn handle_open_reward_vault(ctx: Context<OpenRewardVault>) -> Result<()> {
+    ctx.accounts.reward_vault.set_inner(RewardVault {
         authority: ctx.accounts.authority.key(),
-        commission_bps,
-        hold_seconds,
+        reserved_terms: [0; 10],
         free_balance: 0,
         locked_balance: 0,
-        orders_locked: 0,
-        orders_cancelled: 0,
-        orders_unfunded: 0,
+        rewards_allocated: 0,
+        reserved_counters: [0; 16],
         amount_released: 0,
-        bump: ctx.bumps.shop,
+        bump: ctx.bumps.reward_vault,
         vault_bump: ctx.bumps.vault,
     });
-    Ok(())
-}
-
-#[derive(Accounts)]
-pub struct UpdateShop<'info> {
-    pub authority: Signer<'info>,
-    #[account(
-        mut,
-        seeds = [Shop::SEED, shop.authority.as_ref()],
-        bump = shop.bump,
-        has_one = authority @ PollinyError::Unauthorized
-    )]
-    pub shop: Account<'info, Shop>,
-}
-
-pub fn handle_update_shop(
-    ctx: Context<UpdateShop>,
-    commission_bps: u16,
-    hold_seconds: i64,
-) -> Result<()> {
-    validate_terms(commission_bps, hold_seconds)?;
-    let shop = &mut ctx.accounts.shop;
-    shop.commission_bps = commission_bps;
-    shop.hold_seconds = hold_seconds;
     Ok(())
 }
 
@@ -92,16 +55,16 @@ pub struct Deposit<'info> {
     pub config: Account<'info, Config>,
     #[account(
         mut,
-        seeds = [Shop::SEED, shop.authority.as_ref()],
-        bump = shop.bump,
+        seeds = [RewardVault::SEED, reward_vault.authority.as_ref()],
+        bump = reward_vault.bump,
         has_one = authority @ PollinyError::Unauthorized
     )]
-    pub shop: Account<'info, Shop>,
+    pub reward_vault: Account<'info, RewardVault>,
     #[account(address = config.usdc_mint)]
     pub usdc_mint: Account<'info, Mint>,
     #[account(mut, token::mint = usdc_mint, token::authority = authority)]
     pub from: Account<'info, TokenAccount>,
-    #[account(mut, seeds = [Shop::VAULT_SEED, shop.key().as_ref()], bump = shop.vault_bump)]
+    #[account(mut, seeds = [RewardVault::VAULT_SEED, reward_vault.key().as_ref()], bump = reward_vault.vault_bump)]
     pub vault: Account<'info, TokenAccount>,
     pub token_program: Program<'info, Token>,
 }
@@ -122,8 +85,8 @@ pub fn handle_deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         accounts.usdc_mint.decimals,
     )?;
 
-    let shop = &mut ctx.accounts.shop;
-    shop.free_balance = shop
+    let reward_vault = &mut ctx.accounts.reward_vault;
+    reward_vault.free_balance = reward_vault
         .free_balance
         .checked_add(amount)
         .ok_or(PollinyError::MathOverflow)?;
@@ -137,14 +100,14 @@ pub struct Withdraw<'info> {
     pub config: Account<'info, Config>,
     #[account(
         mut,
-        seeds = [Shop::SEED, shop.authority.as_ref()],
-        bump = shop.bump,
+        seeds = [RewardVault::SEED, reward_vault.authority.as_ref()],
+        bump = reward_vault.bump,
         has_one = authority @ PollinyError::Unauthorized
     )]
-    pub shop: Account<'info, Shop>,
+    pub reward_vault: Account<'info, RewardVault>,
     #[account(address = config.usdc_mint)]
     pub usdc_mint: Account<'info, Mint>,
-    #[account(mut, seeds = [Shop::VAULT_SEED, shop.key().as_ref()], bump = shop.vault_bump)]
+    #[account(mut, seeds = [RewardVault::VAULT_SEED, reward_vault.key().as_ref()], bump = reward_vault.vault_bump)]
     pub vault: Account<'info, TokenAccount>,
     #[account(mut, token::mint = usdc_mint)]
     pub to: Account<'info, TokenAccount>,
@@ -152,15 +115,15 @@ pub struct Withdraw<'info> {
 }
 
 pub fn handle_withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
-    let shop = &ctx.accounts.shop;
+    let reward_vault = &ctx.accounts.reward_vault;
     require!(
-        amount <= shop.free_balance,
+        amount <= reward_vault.free_balance,
         PollinyError::InsufficientFreeBalance
     );
 
-    let bump = [shop.bump];
-    let shop_seeds: [&[u8]; 3] = [Shop::SEED, shop.authority.as_ref(), &bump];
-    let signer_seeds = &[&shop_seeds[..]];
+    let bump = [reward_vault.bump];
+    let reward_vault_seeds: [&[u8]; 3] = [RewardVault::SEED, reward_vault.authority.as_ref(), &bump];
+    let signer_seeds = &[&reward_vault_seeds[..]];
     token::transfer_checked(
         CpiContext::new_with_signer(
             ctx.accounts.token_program.key(),
@@ -168,7 +131,7 @@ pub fn handle_withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
                 from: ctx.accounts.vault.to_account_info(),
                 mint: ctx.accounts.usdc_mint.to_account_info(),
                 to: ctx.accounts.to.to_account_info(),
-                authority: shop.to_account_info(),
+                authority: reward_vault.to_account_info(),
             },
             signer_seeds,
         ),
@@ -176,7 +139,7 @@ pub fn handle_withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         ctx.accounts.usdc_mint.decimals,
     )?;
 
-    let shop = &mut ctx.accounts.shop;
-    shop.free_balance -= amount;
+    let reward_vault = &mut ctx.accounts.reward_vault;
+    reward_vault.free_balance -= amount;
     Ok(())
 }

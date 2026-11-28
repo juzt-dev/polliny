@@ -478,7 +478,7 @@ export type RewardRow = {
   campaign_id: string;
   session_id: string | null;
   wallet: string;
-  order_ref: string;
+  reward_ref: string;
   amount_units: number | string;
   gross_units: number | string;
   status: RewardStatus;
@@ -516,7 +516,7 @@ export async function insertReward(r: {
   campaign_id: string;
   session_id: string;
   wallet: string;
-  order_ref: string;
+  reward_ref: string;
   amount_units: string;
   gross_units: string;
 }): Promise<RewardRow | null> {

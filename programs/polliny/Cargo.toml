@@ -13,20 +13,8 @@ crate-type = ["cdylib", "lib"]
 name = "polliny"
 
 [[test]]
-name = "shop"
-path = "tests/shop.rs"
-
-[[test]]
-name = "lock"
-path = "tests/lock.rs"
-
-[[test]]
-name = "cancel"
-path = "tests/cancel.rs"
-
-[[test]]
-name = "release"
-path = "tests/release.rs"
+name = "vault"
+path = "tests/vault.rs"
 
 [[test]]
 name = "research"

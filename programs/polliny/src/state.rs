@@ -8,9 +8,9 @@ pub const BPS_DENOMINATOR: u16 = 10_000;
 #[derive(InitSpace)]
 pub struct Config {
     pub admin: Pubkey,
-    /// Backend signer allowed to lock and cancel commissions.
+    /// Backend signer allowed to allocate study rewards.
     pub attestor: Pubkey,
-    /// Platform fee taken from each released commission.
+    /// Platform fee taken from each paid reward.
     pub fee_bps: u16,
     /// USDC token account that receives platform fees.
     pub treasury: Pubkey,
@@ -22,86 +22,82 @@ impl Config {
     pub const SEED: &'static [u8] = b"config";
 }
 
-/// A merchant's commission budget and reputation counters.
-#[account]
+/// A sponsor's USDC budget. Keep the discriminator and layout of deployed accounts.
+#[account(discriminator = [57, 31, 123, 216, 254, 72, 11, 77])]
 #[derive(InitSpace)]
-pub struct Shop {
+pub struct RewardVault {
     pub authority: Pubkey,
-    pub commission_bps: u16,
-    /// Seconds a locked commission waits before it can be released.
-    pub hold_seconds: i64,
-    /// Vault tokens the shop may withdraw or lock for new commissions.
+    /// Reserved bytes in the deployed layout.
+    pub reserved_terms: [u8; 10],
+    /// Vault tokens the sponsor may withdraw or reserve for studies.
     pub free_balance: u64,
-    /// Vault tokens reserved for commissions not yet released or cancelled.
+    /// Vault tokens allocated to participants but not yet paid.
     pub locked_balance: u64,
-    pub orders_locked: u64,
-    pub orders_cancelled: u64,
-    pub orders_unfunded: u64,
+    pub rewards_allocated: u64,
+    pub reserved_counters: [u8; 16],
     pub amount_released: u64,
     pub bump: u8,
     pub vault_bump: u8,
 }
 
-impl Shop {
+impl RewardVault {
     pub const SEED: &'static [u8] = b"shop";
     pub const VAULT_SEED: &'static [u8] = b"vault";
 }
 
-/// A registered agent wallet and its earnings counters.
-#[account]
+/// A registered participant wallet and its reward totals.
+#[account(discriminator = [47, 166, 112, 147, 155, 197, 86, 7])]
 #[derive(InitSpace)]
-pub struct Agent {
+pub struct Participant {
     pub wallet: Pubkey,
     pub created_at: i64,
-    /// Orders locked for this agent (unfunded orders excluded).
-    pub orders: u64,
+    /// Rewards allocated to this wallet.
+    pub rewards_allocated: u64,
     pub amount_earned: u64,
     pub bump: u8,
 }
 
-impl Agent {
+impl Participant {
     pub const SEED: &'static [u8] = b"agent";
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
-pub enum CommissionStatus {
-    Locked,
-    Cancelled,
-    Released,
-    /// The shop could not cover the commission when the order was attested.
-    Unfunded,
+pub enum RewardStatus {
+    Allocated,
+    // Preserve the deployed enum's ordinal positions.
+    Reserved1,
+    Paid,
+    Reserved3,
 }
 
-/// One attested order's commission, keyed by shop and order reference.
-#[account]
+/// One allocation, keyed by the sponsor's reward vault and reward reference.
+#[account(discriminator = [152, 254, 124, 223, 255, 105, 124, 133])]
 #[derive(InitSpace)]
-pub struct Commission {
-    pub shop: Pubkey,
-    /// Agent wallet that earns the commission.
-    pub agent: Pubkey,
-    pub order_ref: [u8; 32],
-    pub order_subtotal: u64,
+pub struct Reward {
+    pub reward_vault: Pubkey,
+    /// Participant wallet that receives the reward.
+    pub participant: Pubkey,
+    pub reference: [u8; 32],
+    pub reward_units: u64,
     pub amount: u64,
-    /// Platform fee snapshotted from `Config` at lock time, so later config
-    /// changes cannot touch commissions that are already locked.
+    /// Snapshotted fee so later config changes cannot affect an existing allocation.
     pub fee_bps: u16,
-    pub status: CommissionStatus,
-    pub locked_at: i64,
-    pub unlock_ts: i64,
+    pub status: RewardStatus,
+    pub allocated_at: i64,
+    /// Earliest payout time stored on the allocation.
+    pub payable_at: i64,
     pub bump: u8,
 }
 
-impl Commission {
+impl Reward {
     pub const SEED: &'static [u8] = b"commission";
 }
 
-/// A research study's reward budget, reserved out of the sponsor's shop vault.
-/// Rewards of a study are Commission accounts with a fixed amount, so the
-/// existing `release` pays them out.
+/// A research study's reward budget, reserved out of the sponsor's vault.
 #[account]
 #[derive(InitSpace)]
 pub struct Study {
-    pub shop: Pubkey,
+    pub reward_vault: Pubkey,
     pub study_id: [u8; 16],
     /// What each participant receives.
     pub reward_units: u64,

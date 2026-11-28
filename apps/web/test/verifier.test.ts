@@ -16,16 +16,16 @@ describe("classifyChainError", () => {
 
   it("recognizes program errors by Anchor log, hex code or confirm status", () => {
     const viaLog = Object.assign(new Error("Simulation failed."), {
-      logs: ["Program log: AnchorError ... Error Code: AgentNotRegistered."],
+      logs: ["Program log: AnchorError ... Error Code: ParticipantNotRegistered."],
     });
-    expect(classifyChainError(viaLog)).toEqual({ kind: "permanent", name: "AgentNotRegistered" });
+    expect(classifyChainError(viaLog)).toEqual({ kind: "permanent", name: "ParticipantNotRegistered" });
     expect(classifyChainError(new Error("custom program error: 0x1777"))).toEqual({
       kind: "permanent",
-      name: "AgentNotRegistered",
+      name: "ParticipantNotRegistered",
     });
     expect(
       classifyChainError(new Error('Transaction x failed ({"err":{"InstructionError":[0,{"Custom":6004}]}})')),
-    ).toEqual({ kind: "permanent", name: "NotLocked" });
+    ).toEqual({ kind: "permanent", name: "NotAllocated" });
   });
 
   it("treats RPC and unknown failures as transient", () => {

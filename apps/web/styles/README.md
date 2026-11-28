@@ -111,12 +111,11 @@ the `RewardState` type in `lib/escrow.ts`:
 |-------|------|---------------------------|--------|
 | `allocated` | `pollen-text` | `pollen-text` | `--pollen-text` |
 | `paid` | `ink` | none (default text) | `--ink` |
-| `cancelled` | `muted` | `muted` | `--ink-muted` |
-| `unfunded` | `muted` | `muted` | `--ink-muted` |
+| `unavailable` | `muted` | `muted` | `--ink-muted` |
 
 The landing turns a database reward status into a `RewardState` with `CHAIN_STATE` in
 `app/(landing)/LiveBlocks.tsx`: `allocating` and `allocated` become `allocated`, `paid` stays
-`paid`, and `failed` becomes `unfunded`.
+`paid`, and `failed` becomes `unavailable`.
 
 ```tsx
 import { statusTone } from "@/lib/statusTone";
@@ -125,7 +124,7 @@ import { statusTone } from "@/lib/statusTone";
 
 `--positive` and `--negative` are only for transaction notices and form errors, never for reward
 rows. The dot in `pl-feed__kind` takes the state as a class (`<i className="allocated">`).
-`allocated` draws a pollen dot, `cancelled` and `unfunded` a muted one, and `paid` keeps the
+`allocated` draws a pollen dot, `unavailable` a muted one, and `paid` keeps the
 default ink dot. `pl-row-in--allocated` washes a new allocated row in `--pollen-soft`. Other rows
 get the default `--fill-subtle` wash.
 
@@ -257,7 +256,7 @@ two-segment bar, first span ink (free), last span pollen (allocated).
 ### Ledger feed row
 
 `pl-feed`: five-column reward row (state, wallet, amount, detail, transaction links). At 900px it
-becomes three columns. Parts: `pl-feed__kind` (state dot `<i class="allocated|cancelled|unfunded">`),
+becomes three columns. Parts: `pl-feed__kind` (state dot `<i class="allocated|unavailable">`),
 `__amt`, `__detail`, `__links`, `__empty`. The landing's live ledger in
 `app/(landing)/LiveBlocks.tsx` renders it.
 
