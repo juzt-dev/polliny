@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { KNOWN_PROGRAMS } from "@/lib/research/contract";
+import { MAX_PROGRAM_NAME } from "@/lib/research/programs";
 import { C, Code, DocPage, Note, Section, Table } from "../../parts";
 
 export const metadata: Metadata = {
@@ -98,14 +99,17 @@ export default function ApiReference() {
 
       <Section id="analyze" title="Example: analyze">
         <p>
-          Supported programs:{" "}
+          <C>programIds</C> takes 1 to 4 program ids. Presets carry their own name:{" "}
           {KNOWN_PROGRAMS.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ", "}
               {p.label} <C>{p.id.slice(0, 4)}…</C>
             </span>
           ))}
-          . <C>inactivityDays</C> is 1 to 365, <C>scanLimit</C> 5 to 100.
+          . Any other program needs <C>programLabel</C>, the name participants see (up to {MAX_PROGRAM_NAME}{" "}
+          characters). A wallet counts as a user only when its transaction calls the program directly, so a swap routed
+          through Jupiter counts for Jupiter, not the pool underneath. <C>inactivityDays</C> is 1 to 365,{" "}
+          <C>scanLimit</C> 5 to 100.
         </p>
         <Code title="POST /api/research/analyze" code={ANALYZE} />
       </Section>

@@ -36,7 +36,8 @@ function cellOf(raw: string): string {
   return cells.find((c) => c.length >= 32 && c.length <= 44 && BASE58_CHARS.test(c)) ?? cells[0] ?? "";
 }
 
-function whyNotSolana(value: string): string | null {
+/** Why `value` is not a Solana address, or null when it is one. */
+export function whyNotSolana(value: string): string | null {
   if (/^0x[0-9a-f]{40}$/i.test(value)) return "An Ethereum address, not Solana";
   if (!/^[0-9A-Za-z]+$/.test(value)) return "Not a Solana address";
   if (value.length < 32) return "Too short to be an address";

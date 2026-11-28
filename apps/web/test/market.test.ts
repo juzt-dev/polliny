@@ -38,8 +38,10 @@ const now = NOW_S * 1000;
 
 const key = (s: string) => ({ toBase58: () => s });
 
+/** A transaction calling each of `programs` in a top-level instruction. */
 function tx(blockTime: number, programs: string[], err: unknown = null): TxLike {
-  return { blockTime, meta: { err, loadedAddresses: null }, transaction: { message: { staticAccountKeys: programs.map(key) } } };
+  const message = { staticAccountKeys: programs.map(key), compiledInstructions: programs.map((_, i) => ({ programIdIndex: i })) };
+  return { blockTime, meta: { err }, transaction: { message } };
 }
 
 function fakeRpc(entries: { sig: string; tx: TxLike | null; err?: unknown }[]): ActivityRpc {

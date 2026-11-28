@@ -45,10 +45,10 @@ export default function HowItWorks() {
 
       <Section id="detect" title="1. Detect">
         <p>
-          The sponsor picks one to four supported programs (Jupiter Aggregator v6, Raydium AMM v4, Raydium CLMM, Orca
-          Whirlpools) and pastes up to 25 wallets from their own community. Polliny reads each wallet&apos;s public
-          mainnet history and computes deterministic metrics: interactions with the target programs and days since the
-          last one.
+          The sponsor picks a program (Jupiter, Raydium, Orca, or any program id they name) and pastes up to 25 wallets
+          from their own community. Polliny reads each wallet&apos;s public mainnet history and computes deterministic
+          metrics: direct calls to the program and days since the last one. A swap routed through Jupiter counts for
+          Jupiter, not the pool it routes into.
         </p>
         <p>
           The result is a <strong>snapshot</strong> that names its network, RPC host and scan window, so every number

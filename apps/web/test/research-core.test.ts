@@ -8,6 +8,7 @@ import {
   computeCohortMetrics,
   rpcHostOf,
   scanWallet,
+  txCalledPrograms,
 } from "@/lib/research/analytics";
 import { normalizeProposal, verifyInsights } from "@/lib/research/ai";
 import { challengeMessage, issueToken } from "@/lib/research/auth";
@@ -16,14 +17,17 @@ import { checkCompletion, parseConversation, verifyWebhook } from "@/lib/researc
 import { grossForPayout, payoutOf, rewardRef, toHex } from "@/lib/research/rewards";
 
 const JUP = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
+const RAY = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8";
 const OTHER = "11111111111111111111111111111111";
 const DAY = 86_400;
 const NOW = Date.UTC(2026, 10, 28) / 1000;
 
 const key = (s: string) => new PublicKey(s);
 
+/** A transaction calling each of `programs` in a top-level instruction. */
 function tx(blockTime: number, programs: string[], err: unknown = null): TxLike {
-  return { blockTime, meta: { err, loadedAddresses: null }, transaction: { message: { staticAccountKeys: programs.map(key) } } };
+  const message = { staticAccountKeys: programs.map(key), compiledInstructions: programs.map((_, i) => ({ programIdIndex: i })) };
+  return { blockTime, meta: { err }, transaction: { message } };
 }
 
 function fakeRpc(entries: { sig: string; tx: TxLike | null; err?: unknown }[]): ActivityRpc {
@@ -54,11 +58,25 @@ describe("analytics", () => {
     expect(a.scannedTxs).toBe(4);
   });
 
-  it("sees programs loaded through address lookup tables", async () => {
-    const t = tx(NOW - DAY, [OTHER]);
-    t.meta!.loadedAddresses = { writable: [], readonly: [key(JUP)] };
-    const a = await scanWallet(fakeRpc([{ sig: "x", tx: t }]), wallet, { programIds: [JUP], scanLimit: 5, now: NOW * 1000 });
-    expect(a.interactionCount).toBe(1);
+  it("credits a routed swap to the program the wallet called, not the pool it routed into", async () => {
+    // A Jupiter swap: the only top-level instruction calls Jupiter; Raydium is in the keys for the inner call.
+    const swap: TxLike = {
+      blockTime: NOW - DAY,
+      meta: { err: null },
+      transaction: { message: { staticAccountKeys: [key(OTHER), key(JUP), key(RAY)], compiledInstructions: [{ programIdIndex: 1 }] } },
+    };
+    const rpc = fakeRpc([{ sig: "x", tx: swap }]);
+    const opts = { scanLimit: 5, now: NOW * 1000 };
+    expect((await scanWallet(rpc, wallet, { ...opts, programIds: [JUP] })).interactionCount).toBe(1);
+    expect((await scanWallet(rpc, wallet, { ...opts, programIds: [RAY] })).interactionCount).toBe(0);
+  });
+
+  it("reads the program of a legacy message's instructions", () => {
+    const legacy: TxLike = {
+      meta: { err: null },
+      transaction: { message: { accountKeys: [key(OTHER), key(RAY)], instructions: [{ programIdIndex: 1 }] } },
+    };
+    expect([...txCalledPrograms(legacy)]).toEqual([RAY]);
   });
 
   it("reports an RPC failure as an error, never as inactivity", async () => {

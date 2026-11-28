@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ErrorNote, LoadError, Note, PageHead, Skel } from "@/components/console/parts";
 import {
   OffButton,
@@ -27,6 +27,16 @@ import {
 } from "@/lib/research/contract";
 import { shortAddr } from "@/lib/format";
 import {
+  MAX_PROGRAM_NAME,
+  MAX_TARGET_PROGRAMS,
+  cleanProgramName,
+  pasteAsList,
+  presetLabel,
+  splitProgramIds,
+  whyNotProgramIds,
+  whyNotProgramName,
+} from "@/lib/research/programs";
+import {
   MIN_STOPPED,
   type WalletGroups,
   checkCohortLines,
@@ -36,16 +46,36 @@ import {
   withoutLines,
 } from "@/lib/research/wizard";
 
-type CohortForm = { programId: string; text: string; days: string; scan: string };
+/** `programId` is a preset id or OTHER, which reads `otherId` and `otherName`. */
+type CohortForm = { programId: string; otherId: string; otherName: string; text: string; days: string; scan: string };
 
-const EMPTY: CohortForm = { programId: KNOWN_PROGRAMS[0].id, text: "", days: "30", scan: "50" };
+const OTHER = "other";
+
+const EMPTY: CohortForm = { programId: KNOWN_PROGRAMS[0].id, otherId: "", otherName: "", text: "", days: "30", scan: "50" };
 
 const errText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
-/** The cohort form refilled from an earlier analysis (after a reload on the signal step). */
+/** The program part of the analyze request; an empty name leaves presets their own. */
+function targetOf(f: CohortForm): { programIds: string[]; programLabel?: string } {
+  if (f.programId !== OTHER) return { programIds: [f.programId] };
+  const name = cleanProgramName(f.otherName);
+  return { programIds: splitProgramIds(f.otherId), ...(name ? { programLabel: name } : {}) };
+}
+
+/**
+ * The cohort form refilled from an earlier analysis (after a reload on the signal step). Anything
+ * but one preset under its own name (several programs, a custom id or name) comes back as Other,
+ * so the next analysis keeps the same target. A name the presets generated is left out: the
+ * server makes it again, and it can be longer than a typed name may be.
+ */
 function cohortFrom(s: Snapshot): CohortForm {
+  const ids = s.metrics.programIds;
+  const generated = presetLabel(ids) === s.metrics.programLabel;
+  const asPreset = ids.length === 1 && generated;
   return {
-    programId: s.metrics.programIds[0] ?? EMPTY.programId,
+    programId: asPreset ? ids[0] : ids.length ? OTHER : EMPTY.programId,
+    otherId: asPreset ? "" : ids.join(", "),
+    otherName: generated ? "" : s.metrics.programLabel,
     text: s.wallets.map((w) => w.wallet).join("\n"),
     days: String(s.metrics.inactivityDays),
     scan: String(s.metrics.scanLimitPerWallet),
@@ -96,7 +126,7 @@ export function NewStudy() {
     setError(null);
     setPhase("reading");
     researchApi<Snapshot>("POST", "/api/research/analyze", {
-      programIds: [cohort.programId],
+      ...targetOf(cohort),
       wallets,
       inactivityDays: Number(cohort.days),
       scanLimit: Number(cohort.scan),
@@ -198,6 +228,14 @@ function Cohort({
   const daysError = /^\d+$/.test(form.days) && days >= 1 && days <= 365 ? null : "A whole number of days, 1 to 365";
   const scanError =
     /^\d+$/.test(form.scan) && scan >= 5 && scan <= MAX_SCAN_LIMIT ? null : `A whole number, 5 to ${MAX_SCAN_LIMIT}`;
+  const other = form.programId === OTHER;
+  const otherId = form.otherId.trim();
+  const otherName = cleanProgramName(form.otherName);
+  // Problems show once something is typed; an empty field only holds the button back.
+  const idWhy = other ? whyNotProgramIds(otherId) : null;
+  // Presets have their own names, so only ids outside them need one typed.
+  const nameOptional = other && !otherName && presetLabel(splitProgramIds(otherId)) !== null;
+  const nameWhy = other && !nameOptional ? whyNotProgramName(otherName) : null;
 
   let status: { text: string; bad: boolean } | null = null;
   if (check.lines > 0) {
@@ -210,7 +248,8 @@ function Cohort({
   }
 
   let why: string | null = null;
-  if (n === 0) why = "Paste at least one wallet to analyze.";
+  if (idWhy || nameWhy) why = "Enter the program ids and a name to continue.";
+  else if (n === 0) why = "Paste at least one wallet to analyze.";
   else if (tooMany) why = `Remove ${n - MAX_COHORT} ${n - MAX_COHORT === 1 ? "wallet" : "wallets"}; one study reads up to ${MAX_COHORT}.`;
   else if (daysError || scanError) why = "Fix the numbers above to continue.";
 
@@ -254,6 +293,28 @@ function Cohort({
         <section className="cv-card" aria-label="Cohort">
           <div className="cv-group">
             <ProgramPicker value={form.programId} onChange={(id) => set("programId", id)} />
+            {other ? (
+              <div className="cv-grid2">
+                <TextField
+                  id="cohort-program-id"
+                  label="Program ids"
+                  value={form.otherId}
+                  error={otherId ? idWhy : null}
+                  hint={`Up to ${MAX_TARGET_PROGRAMS}, separated by commas.`}
+                  mono
+                  list
+                  onChange={(v) => set("otherId", v)}
+                />
+                <TextField
+                  id="cohort-program-name"
+                  label="Name participants see"
+                  value={form.otherName}
+                  error={otherName ? nameWhy : null}
+                  hint={`For example Drift. Up to ${MAX_PROGRAM_NAME} characters.`}
+                  onChange={(v) => set("otherName", v)}
+                />
+              </div>
+            ) : null}
           </div>
           <div className="cv-group">
             <div className="cv-field">
@@ -339,6 +400,8 @@ function Cohort({
   );
 }
 
+const PROGRAM_OPTIONS = [...KNOWN_PROGRAMS, { id: OTHER, label: "Other program" }];
+
 /** One program at a time, as a radio group of pills (arrow keys move the choice). */
 function ProgramPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -346,8 +409,8 @@ function ProgramPicker({ value, onChange }: { value: string; onChange: (id: stri
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = (i + step + KNOWN_PROGRAMS.length) % KNOWN_PROGRAMS.length;
-    onChange(KNOWN_PROGRAMS[next].id);
+    const next = (i + step + PROGRAM_OPTIONS.length) % PROGRAM_OPTIONS.length;
+    onChange(PROGRAM_OPTIONS[next].id);
     refs.current[next]?.focus();
   }
   return (
@@ -355,8 +418,8 @@ function ProgramPicker({ value, onChange }: { value: string; onChange: (id: stri
       <span className="cv-label" id="cohort-program">
         Program
       </span>
-      <div className="cv-pills" role="radiogroup" aria-labelledby="cohort-program">
-        {KNOWN_PROGRAMS.map((p, i) => (
+      <div className="cv-pills" role="radiogroup" aria-labelledby="cohort-program" aria-describedby="cohort-program-h">
+        {PROGRAM_OPTIONS.map((p, i) => (
           <button
             key={p.id}
             ref={(el) => {
@@ -367,7 +430,7 @@ function ProgramPicker({ value, onChange }: { value: string; onChange: (id: stri
             className="cv-pill"
             aria-checked={value === p.id}
             tabIndex={value === p.id ? 0 : -1}
-            title={p.id}
+            title={p.id === OTHER ? undefined : p.id}
             onClick={() => onChange(p.id)}
             onKeyDown={(e) => onKey(e, i)}
           >
@@ -375,6 +438,65 @@ function ProgramPicker({ value, onChange }: { value: string; onChange: (id: stri
           </button>
         ))}
       </div>
+      <p className="cv-hint" id="cohort-program-h">
+        Only direct calls count: a Jupiter swap counts for Jupiter, not the pool it routes through.
+      </p>
+    </div>
+  );
+}
+
+/** A one-line text field; problems replace the hint. */
+function TextField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  error,
+  mono,
+  list,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  hint?: string;
+  error?: string | null;
+  mono?: boolean;
+  /** Pasted lines become a comma list: a one-line input would otherwise glue them together. */
+  list?: boolean;
+}) {
+  const note = error ?? hint;
+  function onPaste(e: ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text");
+    if (!list || !/[\r\n]/.test(text)) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    onChange(pasteAsList(el.value.slice(0, start), text, el.value.slice(end)));
+  }
+  return (
+    <div className="cv-field">
+      <label className="cv-label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className={`cv-input${error ? " cv-input--bad" : ""}${mono ? " mono" : ""}`}
+        value={value}
+        spellCheck={false}
+        autoComplete="off"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={note ? `${id}-h` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        onPaste={onPaste}
+      />
+      {note ? (
+        <p className={error ? "cv-hint cv-bad" : "cv-hint"} id={`${id}-h`}>
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -496,7 +618,7 @@ function Signal({
   else title = `${weak ? "Only " : ""}${stopped} of ${used} ${name} users stopped`;
 
   let sub: string;
-  if (used === 0) sub = `No transaction touching ${name} turned up in the latest ${m.scanLimitPerWallet} of each wallet.`;
+  if (used === 0) sub = `No transaction calling ${name} turned up in the latest ${m.scanLimitPerWallet} of each wallet.`;
   else if (weak) sub = "That is too few to learn from. Most of this cohort still uses it.";
   else sub = `They have not used ${name} in ${m.inactivityDays} days or more. Read from ${m.network}, ${shortDate(m.computedAt)}.`;
 
