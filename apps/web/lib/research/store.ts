@@ -264,6 +264,8 @@ export type ParticipantRow = {
   campaign_id: string;
   wallet: string;
   token_hash: string;
+  /** The consent version accepted at verification (CONSENT_VERSION at that time). */
+  consent_version: string;
   eligible: boolean;
   eligibility: { activity: WalletActivity; reasons: string[] };
 };
@@ -590,6 +592,12 @@ export async function saveInsights(campaignId: string, report: Insights): Promis
     .from("research_insights")
     .upsert({ campaign_id: campaignId, report, generated_at: report.generatedAt }, { onConflict: "campaign_id" });
   if (error) throw new Error(`save insights: ${error.message}`);
+}
+
+/** Drops a study's saved findings (they relied on evidence that no longer counts). */
+export async function clearInsights(campaignId: string): Promise<void> {
+  const { error } = await db().from("research_insights").delete().eq("campaign_id", campaignId);
+  if (error) throw new Error(`clear insights: ${error.message}`);
 }
 
 export async function getInsights(campaignId: string): Promise<Insights | null> {

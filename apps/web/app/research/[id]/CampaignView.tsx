@@ -138,7 +138,7 @@ function CampaignBody({ id, wallet }: { id: string; wallet: WalletState }) {
               </p>
             </div>
             <ErrorNote text={regenError} />
-            <Button onClick={regenerate} disabled={regenerating || report.ledger.completedSessions === 0}>
+            <Button onClick={regenerate} disabled={regenerating || report.ledger.evidenceSessions === 0}>
               {regenerating ? "Analyzing…" : report.insights ? "Regenerate insights" : "Generate insights"}
             </Button>
           </section>

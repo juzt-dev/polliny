@@ -3,7 +3,7 @@ import { requireParticipant } from "@/lib/research/auth";
 import { ensureReview, reviewAllowsPayout } from "@/lib/research/review";
 import { noStore } from "@/lib/research/routes";
 import { ClaimError, claimReward } from "@/lib/research/settlement";
-import { getCampaign, getSession } from "@/lib/research/store";
+import { getCampaign, getReward, getSession } from "@/lib/research/store";
 
 /**
  * `POST /api/research/rewards/claim { sessionId }` (Bearer) → RewardView.
@@ -28,8 +28,12 @@ export async function POST(request: Request): Promise<Response> {
     const campaign = await getCampaign(session.campaign_id);
     if (!campaign) return jsonError(404, "study not found");
 
-    const review = await ensureReview(session, campaign);
-    if (!reviewAllowsPayout(review)) {
+    // A reward row means this wallet's allocation already started (or was paid before reviews
+    // existed). Reviewing it now could reject a session whose on-chain allocation cannot be undone
+    // and free its slot, so claimReward resumes it or reports the duplicate instead.
+    const existing = await getReward(campaign.id, participant.wallet);
+    const review = existing ? null : await ensureReview(session, campaign, participant.consent_version);
+    if (review && !reviewAllowsPayout(review)) {
       const rejected = review.status === "rejected";
       return Response.json(
         {

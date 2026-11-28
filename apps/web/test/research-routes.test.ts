@@ -20,6 +20,10 @@ vi.mock("@/lib/research/store", async (importOriginal) => ({
   upsertParticipant: vi.fn(),
   recordReview: vi.fn(async (_id: string, review: unknown) => review),
   decideReview: vi.fn(),
+  listCampaignSessions: vi.fn(async () => []),
+  getInsights: vi.fn(async () => null),
+  clearInsights: vi.fn(async () => {}),
+  saveInsights: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/research/ai", async (importOriginal) => ({
@@ -51,6 +55,9 @@ const webhook = await import("@/app/api/webhooks/elevenlabs/route");
 const claim = await import("@/app/api/research/rewards/claim/route");
 const verify = await import("@/app/api/research/participants/verify/route");
 const reviewRoute = await import("@/app/api/research/campaigns/[id]/sessions/[sessionId]/review/route");
+const reportRoute = await import("@/app/api/research/campaigns/[id]/report/route");
+const { CONSENT_VERSION } = await import("@/lib/research/contract");
+const { consentCoversReview } = await import("@/lib/research/review");
 
 const CAMPAIGN_ID = "11111111-2222-4333-8444-555555555555";
 const SESSION_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -187,6 +194,7 @@ async function participantAuth(over: Partial<ParticipantRow> = {}) {
     campaign_id: CAMPAIGN_ID,
     wallet: participantWallet.publicKey.toBase58(),
     token_hash: t.hash,
+    consent_version: CONSENT_VERSION,
     eligible: true,
     eligibility: { activity: {} as never, reasons: [] },
     ...over,
@@ -293,6 +301,30 @@ describe("POST /api/research/rewards/claim", () => {
     expect(ai.checkRelevance).not.toHaveBeenCalled();
   });
 
+  it("skips the review when the wallet already has a reward, so a paid claim stays a duplicate", async () => {
+    const auth = await participantAuth();
+    vi.mocked(store.getSession).mockResolvedValue(session({ status: "completed", completion: passedCompletion }));
+    vi.mocked(store.getReward).mockResolvedValueOnce({ status: "paid" } as never);
+    vi.mocked(settlement.claimReward).mockRejectedValue(
+      new settlement.ClaimError("Duplicate claim rejected", 409, "already_claimed"),
+    );
+    const res = await claim.POST(claimRequest(auth));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "already_claimed" });
+    expect(ai.checkRelevance).not.toHaveBeenCalled();
+    expect(store.recordReview).not.toHaveBeenCalled();
+  });
+
+  it("never flags a participant whose consent predates the review", async () => {
+    const auth = await participantAuth({ consent_version: "2026-11-28" });
+    vi.mocked(store.getSession).mockResolvedValue(session({ status: "completed", completion: passedCompletion }));
+    vi.mocked(ai.checkRelevance).mockResolvedValue({ onTopic: false, reason: "Talks about the weather." });
+    vi.mocked(settlement.claimReward).mockResolvedValue({} as never);
+    expect((await claim.POST(claimRequest(auth))).status).toBe(200);
+    expect(ai.checkRelevance).not.toHaveBeenCalled();
+    expect(vi.mocked(store.recordReview).mock.calls[0][1]).toMatchObject({ status: "clear", model: null });
+  });
+
   it("answers a rejected review with 403 review_rejected", async () => {
     const auth = await participantAuth();
     vi.mocked(store.getSession).mockResolvedValue(
@@ -333,6 +365,27 @@ describe("POST /api/research/campaigns/:id/sessions/:sessionId/review", () => {
     expect(vi.mocked(store.decideReview).mock.calls[0][1].reviewedAt).toBeTruthy();
   });
 
+  it("drops findings generated before a rejected interview was checked, keeps later ones", async () => {
+    vi.mocked(store.getSession).mockResolvedValue(session({ status: "completed", review: review("flagged") }));
+    vi.mocked(store.decideReview).mockImplementation(async (_id, r) => session({ status: "rejected", review: r }));
+    vi.mocked(store.getInsights).mockResolvedValueOnce({ generatedAt: "2026-11-27T00:00:00Z" } as never);
+    expect((await reviewRoute.POST(reviewRequest("reject"), ctx)).status).toBe(200);
+    expect(store.clearInsights).toHaveBeenCalledWith(CAMPAIGN_ID);
+
+    vi.mocked(store.clearInsights).mockClear();
+    vi.mocked(store.getInsights).mockResolvedValueOnce({ generatedAt: "2026-11-29T00:00:00Z" } as never);
+    expect((await reviewRoute.POST(reviewRequest("reject"), ctx)).status).toBe(200);
+    expect(store.clearInsights).not.toHaveBeenCalled();
+  });
+
+  it("refuses to reject an interview whose reward is already allocated", async () => {
+    vi.mocked(store.getSession).mockResolvedValue(session({ status: "completed", review: review("flagged") }));
+    vi.mocked(store.getParticipant).mockResolvedValue({ wallet: participantWallet.publicKey.toBase58() } as never);
+    vi.mocked(store.getReward).mockResolvedValueOnce({ status: "allocated" } as never);
+    expect((await reviewRoute.POST(reviewRequest("reject"), ctx)).status).toBe(409);
+    expect(store.decideReview).not.toHaveBeenCalled();
+  });
+
   it("refuses a bad decision, another study's interview and one that is not flagged", async () => {
     vi.mocked(store.getSession).mockResolvedValue(session({ status: "completed", review: review("clear") }));
     expect((await reviewRoute.POST(reviewRequest("maybe"), ctx)).status).toBe(400);
@@ -340,6 +393,44 @@ describe("POST /api/research/campaigns/:id/sessions/:sessionId/review", () => {
     vi.mocked(store.getSession).mockResolvedValue(session({ campaign_id: "other", review: review("flagged") }));
     expect((await reviewRoute.POST(reviewRequest("reject"), ctx)).status).toBe(404);
     expect(store.decideReview).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/research/campaigns/:id/report", () => {
+  const reportRequest = () =>
+    new Request(`http://localhost/api/research/campaigns/${CAMPAIGN_ID}/report`, { method: "POST" });
+  const ctx = { params: Promise.resolve({ id: CAMPAIGN_ID }) };
+  const transcript = [{ role: "user" as const, message: "I stopped swapping", timeInCallSecs: 5 }];
+
+  beforeEach(() => {
+    process.env.ANTHROPIC_API_KEY = "test";
+    vi.mocked(routes.requireOwnedCampaign).mockResolvedValue({ sponsor: campaign.sponsorWallet, campaign });
+    vi.mocked(store.getParticipant).mockResolvedValue({ consent_version: CONSENT_VERSION } as never);
+  });
+
+  it("reviews an unchecked interview before using it, and leaves flagged ones out", async () => {
+    vi.mocked(store.listCampaignSessions).mockResolvedValue([
+      session({ id: "s-unchecked", status: "completed", transcript }),
+      session({ id: "s-flagged", status: "completed", transcript, review: review("flagged") }),
+    ]);
+    vi.mocked(ai.checkRelevance).mockResolvedValue({ onTopic: false, reason: "Off-topic." });
+    const res = await reportRoute.POST(reportRequest(), ctx);
+    expect(res.status).toBe(409);
+    expect(ai.checkRelevance).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(store.recordReview).mock.calls[0][0]).toBe("s-unchecked");
+    expect(store.clearInsights).toHaveBeenCalledWith(CAMPAIGN_ID);
+    expect(store.saveInsights).not.toHaveBeenCalled();
+  });
+});
+
+describe("consentCoversReview", () => {
+  it("is true from the consent that names the review", () => {
+    expect(consentCoversReview(CONSENT_VERSION)).toBe(true);
+    expect(consentCoversReview("2026-11-28.10")).toBe(true);
+    expect(consentCoversReview("2026-12-01")).toBe(true);
+    expect(consentCoversReview("2026-11-28")).toBe(false);
+    expect(consentCoversReview("garbage")).toBe(false);
+    expect(consentCoversReview(null)).toBe(false);
   });
 });
 

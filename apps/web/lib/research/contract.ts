@@ -260,6 +260,8 @@ export type Report = {
     vaultLockedUnits: string | null;
     reservedSlots: number;
     completedSessions: number;
+    /** Completed interviews that can feed findings: not flagged, with a transcript. */
+    evidenceSessions: number;
     paidCount: number;
     paidUnits: string;
     feeUnits: string;

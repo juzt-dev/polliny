@@ -1,7 +1,14 @@
 import { internalError, jsonError, readJsonObject } from "@/lib/http";
 import type { RelevanceReview } from "@/lib/research/contract";
 import { noStore, requireOwnedCampaign } from "@/lib/research/routes";
-import { decideReview, getSession } from "@/lib/research/store";
+import {
+  clearInsights,
+  decideReview,
+  getInsights,
+  getParticipant,
+  getReward,
+  getSession,
+} from "@/lib/research/store";
 
 type Params = { params: Promise<{ id: string; sessionId: string }> };
 
@@ -23,6 +30,13 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     const session = await getSession(sessionId);
     if (!session || session.campaign_id !== owned.campaign.id) return jsonError(404, "interview not found");
     if (session.review?.status !== "flagged") return jsonError(409, "this interview is not waiting for review");
+    if (decision === "reject") {
+      // A started allocation cannot be undone on chain; rejecting would free a slot the budget no longer covers.
+      const participant = await getParticipant(session.participant_id);
+      if (participant && (await getReward(owned.campaign.id, participant.wallet))) {
+        return jsonError(409, "this interview's reward is already allocated on chain and cannot be rejected");
+      }
+    }
 
     const review: RelevanceReview = {
       ...session.review,
@@ -31,6 +45,12 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     };
     const updated = await decideReview(session.id, review);
     if (!updated?.review) return jsonError(409, "this interview is not waiting for review");
+    if (review.status === "rejected") {
+      // Findings generated before this interview was checked may quote it; drop them so the
+      // sponsor regenerates from the interviews that still count.
+      const insights = await getInsights(owned.campaign.id);
+      if (insights && insights.generatedAt < review.checkedAt) await clearInsights(owned.campaign.id);
+    }
     return Response.json(updated.review, { headers: noStore });
   } catch (err) {
     return internalError("research/review", err);

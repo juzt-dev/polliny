@@ -2,9 +2,12 @@ import { fetchRewardVault } from "@/lib/chain";
 import { internalError, jsonError } from "@/lib/http";
 import { RESEARCH_MODEL, analyzeTranscripts, type TranscriptInput } from "@/lib/research/ai";
 import type { Campaign, Report } from "@/lib/research/contract";
-import { reviewItems } from "@/lib/research/review";
+import { ensureReview, evidenceCandidates, reviewAllowsPayout, reviewItems } from "@/lib/research/review";
 import { noStore, requireOwnedCampaign } from "@/lib/research/routes";
 import {
+  type ParticipantRow,
+  type SessionRow,
+  clearInsights,
   getInsights,
   getParticipant,
   getSnapshot,
@@ -36,6 +39,7 @@ async function buildReport(campaign: Campaign): Promise<Report> {
         (s) => (s.status === "reserved" || s.status === "in_progress") && new Date(s.expires_at).getTime() > now,
       ).length,
       completedSessions: sessions.filter((s) => s.status === "completed").length,
+      evidenceSessions: evidenceCandidates(sessions).length,
       paidCount: paid.length,
       paidUnits: paid.reduce((sum, r) => sum + BigInt(r.amount_units), 0n).toString(),
       feeUnits: paid.reduce((sum, r) => sum + BigInt(r.gross_units) - BigInt(r.amount_units), 0n).toString(),
@@ -65,15 +69,22 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     const { campaign } = owned;
     if (!process.env.ANTHROPIC_API_KEY) return jsonError(503, "Claude is not configured (ANTHROPIC_API_KEY)");
 
-    // A flagged interview waits for the sponsor's decision before it counts as evidence.
-    const completed = (await listCampaignSessions(campaign.id)).filter(
-      (s) => s.status === "completed" && s.review?.status !== "flagged" && s.transcript && s.transcript.length > 0,
-    );
-    if (completed.length === 0) return jsonError(409, "no completed interviews yet");
+    // Only reviewed evidence counts: an interview not checked yet (no claim so far) is reviewed
+    // here first, and a flagged one waits for the sponsor's decision.
+    const completed: { session: SessionRow; participant: ParticipantRow | null }[] = [];
+    for (const s of evidenceCandidates(await listCampaignSessions(campaign.id))) {
+      const participant = await getParticipant(s.participant_id);
+      const review = s.review ?? (await ensureReview(s, campaign, participant?.consent_version));
+      if (reviewAllowsPayout(review)) completed.push({ session: s, participant });
+    }
+    if (completed.length === 0) {
+      // Findings saved earlier rest on interviews that no longer count; do not keep showing them.
+      await clearInsights(campaign.id);
+      return jsonError(409, "no reviewed interviews yet; flagged ones wait for your decision");
+    }
 
     const transcripts: TranscriptInput[] = [];
-    for (const s of completed) {
-      const p = await getParticipant(s.participant_id);
+    for (const { session: s, participant: p } of completed) {
       const a = p?.eligibility.activity;
       transcripts.push({
         sessionId: s.id,
