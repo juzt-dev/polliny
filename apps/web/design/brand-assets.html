@@ -6,7 +6,7 @@
     #apple  180x180   app/apple-icon.png
     #tile   256x256   source for app/favicon.ico (resized to 48, 32, 16)
   The mark is components/ui/Logo.tsx; colors and type are styles/tokens.css.
-  The share card's wallet and quote are illustrative, not a real participant.
+  og-hero.jpg is the landing hero's example session (.pl-shot--hero), captured from the live page.
 -->
 <html lang="en">
 <head>
@@ -31,42 +31,21 @@ html, body { margin: 0; background: var(--canvas); color: var(--ink); font-famil
 body:not(:has(:target)) .asset { display: block; margin-bottom: 24px; }
 svg { display: block; }
 
-/* Open Graph card: the pitch on the left, one finished interview on the right. */
+/* Open Graph card: the pitch on the left, the landing hero's example session on the right. */
 #og { width: 1200px; height: 630px; }
-.og-copy { position: absolute; left: 72px; top: 64px; bottom: 64px; width: 620px; display: flex; flex-direction: column; }
+.og-copy { position: absolute; left: 64px; top: 64px; bottom: 64px; width: 430px; display: flex; flex-direction: column; }
 .og-lockup { display: flex; align-items: center; gap: 14px; }
-.og-word { font-size: 36px; font-weight: 500; letter-spacing: -0.025em; line-height: 1; padding-bottom: 2px; }
+.og-word { font-size: 34px; font-weight: 500; letter-spacing: -0.025em; line-height: 1; padding-bottom: 2px; }
 .og-title {
-  margin: auto 0 0; font-size: 66px; line-height: 1.04; font-weight: 500; letter-spacing: -0.02em;
+  margin: auto 0 0; font-size: 42px; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em;
 }
-.og-title span { color: var(--ink-muted); }
-.og-steps { display: flex; gap: 10px; margin-top: 36px; }
-.og-step {
-  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px;
-  border: 1px solid var(--edge); border-radius: 1000px; background: #ffffff0a;
-  font-size: 20px; letter-spacing: 0.005em; color: var(--ink);
+.og-title span { display: block; color: var(--ink-muted); }
+.og-sub { margin: 22px 0 0; font-size: 20px; line-height: 1.4; letter-spacing: -0.005em; color: var(--ink-muted); }
+/* design/og-hero.jpg: the hero's .pl-shot--hero captured from the live landing page, cropped close to its panel. */
+.og-shot {
+  position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: 650px;
+  border-radius: 14px; border: 1px solid var(--edge); box-shadow: 0 30px 80px #0000008c;
 }
-.og-step i { width: 8px; height: 8px; border-radius: 50%; background: var(--pollen); }
-
-.og-card {
-  position: absolute; right: 64px; top: 50%; transform: translateY(-50%); width: 400px;
-  padding: 26px 28px 28px; border-radius: 16px;
-  background: #191919e6; border: 1px solid var(--edge); box-shadow: 0 30px 80px #0000008c;
-}
-.og-card-head { display: flex; justify-content: space-between; align-items: center; font-size: 17px; color: var(--ink-muted); }
-.og-live { display: flex; align-items: center; gap: 8px; color: var(--ink); }
-.og-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--positive); }
-.og-who { margin-top: 18px; font-size: 22px; line-height: 1.3; letter-spacing: -0.005em; }
-.og-who b { font-weight: 500; }
-.og-who span { color: var(--ink-muted); }
-.og-wave { display: flex; align-items: center; gap: 4px; height: 64px; margin: 18px 0 16px; }
-.og-wave i { flex: 1; border-radius: 2px; background: var(--pollen); }
-.og-quote { margin: 0; font-size: 21px; line-height: 1.35; color: var(--ink); }
-.og-paid {
-  display: flex; justify-content: space-between; align-items: center; margin-top: 22px; padding-top: 18px;
-  border-top: 1px solid var(--hairline); font-size: 18px; color: var(--ink-muted);
-}
-.og-paid b { font-weight: 500; font-size: 22px; color: var(--pollen); }
 
 /* Icons */
 #apple { width: 180px; height: 180px; display: none; place-items: center; }
@@ -112,27 +91,9 @@ html:has(#tile:target), html:has(#tile:target) body { background: transparent; }
       <span class="og-word">Polliny</span>
     </div>
     <h1 class="og-title">Don’t just track wallets. <span>Understand the people behind them.</span></h1>
-    <div class="og-steps">
-      <span class="og-step"><i></i>Find who stopped</span>
-      <span class="og-step"><i></i>Voice interview</span>
-      <span class="og-step"><i></i>Pay in USDC</span>
-    </div>
+    <p class="og-sub">Find the wallets that stopped, hear why in a voice interview, pay them in USDC.</p>
   </div>
-  <!-- A sample interview: illustrative wallet and words, not a real participant. -->
-  <div class="og-card">
-    <div class="og-card-head"><span class="og-live"><i></i>Interview complete</span><span>4 min</span></div>
-    <p class="og-who"><b>7xKX…3mPq</b> <span>· stopped using the app 48 days ago</span></p>
-    <div class="og-wave" aria-hidden="true">
-      <i style="height:22%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:40%"></i>
-      <i style="height:86%"></i><i style="height:60%"></i><i style="height:100%"></i><i style="height:52%"></i>
-      <i style="height:74%"></i><i style="height:34%"></i><i style="height:62%"></i><i style="height:90%"></i>
-      <i style="height:46%"></i><i style="height:68%"></i><i style="height:30%"></i><i style="height:56%"></i>
-      <i style="height:80%"></i><i style="height:42%"></i><i style="height:64%"></i><i style="height:26%"></i>
-      <i style="height:50%"></i><i style="height:36%"></i><i style="height:20%"></i><i style="height:14%"></i>
-    </div>
-    <p class="og-quote">“Fees jumped and the app never said why. So I moved on.”</p>
-    <div class="og-paid"><span>Reward, paid on Solana</span><b>0.50 USDC</b></div>
-  </div>
+  <img class="og-shot" src="og-hero.jpg" alt="">
 </section>
 
 <section id="apple" class="asset">

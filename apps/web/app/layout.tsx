@@ -44,7 +44,7 @@ const shareImage = {
   url: "/og.png",
   width: 1200,
   height: 630,
-  alt: "Polliny: Don’t just track wallets. Understand the people behind them. Beside it, a sample finished voice interview with a wallet that stopped using an app, rewarded 0.50 USDC on Solana.",
+  alt: "Polliny: Don’t just track wallets. Understand the people behind them. Beside it, an example voice interview: Polliny asks a wallet what would bring it back, and it answers “Seeing the real cost before I sign.”",
 };
 
 /**
