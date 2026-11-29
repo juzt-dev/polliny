@@ -42,9 +42,11 @@ function scanRps(): number {
 export function analyticsSource(): { connection: Connection; scanner: ActivityRpc; network: string; rpcHost: string } {
   const url = process.env.ANALYTICS_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
   const connection = new Connection(url, "confirmed");
+  // The scanner's own connection leaves 429s to `pacedRpc`, whose retries keep to the pace.
+  const scanConnection = new Connection(url, { commitment: "confirmed", disableRetryOnRateLimit: true });
   return {
     connection,
-    scanner: pacedRpc(connection, scanRps()),
+    scanner: pacedRpc(scanConnection, scanRps()),
     network: process.env.ANALYTICS_NETWORK?.trim() || "mainnet-beta",
     rpcHost: rpcHostOf(url),
   };
