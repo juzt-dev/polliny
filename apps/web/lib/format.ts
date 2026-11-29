@@ -19,10 +19,12 @@ export function usdc(units: string | number | bigint): string {
 /**
  * USDC base units to cents, for tables and sentences: "up" for an amount someone must pay (never
  * short), "down" for what is left (never more than there is), "near" for a total shown as context.
+ * "near" keeps every digit of an amount under half a cent, which would otherwise read as 0.00.
  */
 export function usdc2(units: string | number | bigint, mode: "up" | "down" | "near" = "near"): string {
   const value = BigInt(units);
   const cent = 10_000n;
+  if (mode === "near" && value !== 0n && value * 2n < cent && value * 2n > -cent) return usdc(value);
   const rest = ((value % cent) + cent) % cent;
   let cents = (value - rest) / cent;
   if (rest > 0n && (mode === "up" || (mode === "near" && rest * 2n >= cent))) cents += 1n;

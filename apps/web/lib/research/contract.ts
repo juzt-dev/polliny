@@ -411,13 +411,13 @@ export type VaultView = {
 };
 
 /** The consent a participant accepts before signing in (versioned). */
-export const CONSENT_VERSION = "2026-11-28.2";
+export const CONSENT_VERSION = "2026-11-29.1";
 export const CONSENT_TEXT: string[] = [
   "Polliny reads the public on-chain history of the wallet you connect to check eligibility and to give the interviewer context (for example, when you last used the target protocol).",
   "Your interview is a voice conversation with Polliny’s AI interviewer. Polliny stores the transcript and analyzes it to produce anonymized research findings for the study sponsor. Audio is not stored.",
   "No audio, transcript or personal information is written on-chain. The reward transaction shows only your wallet and the amount.",
   "The reward depends on the published completion criteria and on your answers addressing the study's questions. It never depends on whether your feedback is positive or negative.",
-  "Before paying, Claude checks only whether your answers are about the study. If they appear off-topic, a person at the study sponsor reviews the interview and decides; Claude never refuses a reward on its own.",
+  "Before paying, Polliny’s AI checks only whether your answers are about the study. If they appear off-topic, a person at the study sponsor reviews the interview and decides; the AI never refuses a reward on its own.",
   "Wallet activity is not proof of identity. One reward per wallet per study.",
 ];
 

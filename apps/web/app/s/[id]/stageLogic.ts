@@ -90,10 +90,10 @@ export function flowView({ campaignStatus, participant, session, phase, restorin
     session && (session.status === "completed" || session.status === "rejected" || session.status === "expired");
   if (participant && finished) return { kind: "result", status: session.status, reward: session.reward };
   if (participant && (phase === "verifying" || phase === "done")) return { kind: "checking" };
-  if (campaignStatus !== "live") {
-    if (participant && restoring) return { kind: "checking" };
-    return { kind: "closed", signedIn: participant !== null };
-  }
+  // Before offering a call or refusing the wallet, look for its earlier interview: a past
+  // participant signing in on a full or closed study comes back to claim, not to start again.
+  if (participant && restoring) return { kind: "checking" };
+  if (campaignStatus !== "live") return { kind: "closed", signedIn: participant !== null };
   if (!participant) return { kind: "consent" };
   if (!participant.eligible) return { kind: "not_eligible" };
   if (phase === "starting" || phase === "live" || phase === "ending") return { kind: "call" };
