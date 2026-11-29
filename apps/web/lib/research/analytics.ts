@@ -64,6 +64,30 @@ export function txCalledPrograms(tx: TxLike): Set<string> {
   return called;
 }
 
+/**
+ * Starts calls at least `gapMs` apart, in the order they ask; calls may still overlap once started.
+ * Keeps a scan under an RPC plan's requests-per-second limit instead of leaning on 429 retries.
+ */
+export function pacer(gapMs: number): <R>(call: () => Promise<R>) => Promise<R> {
+  let nextAt = 0;
+  return async (call) => {
+    const now = Date.now();
+    const at = Math.max(now, nextAt);
+    nextAt = at + gapMs;
+    if (at > now) await new Promise((resolve) => setTimeout(resolve, at - now));
+    return call();
+  };
+}
+
+/** `rpc` with every call paced to at most `perSecond` starts per second, shared across both methods. */
+export function pacedRpc(rpc: ActivityRpc, perSecond: number): ActivityRpc {
+  const pace = pacer(1000 / perSecond);
+  return {
+    getSignaturesForAddress: (address, options) => pace(() => rpc.getSignaturesForAddress(address, options)),
+    getTransaction: (signature, options) => pace(() => rpc.getTransaction(signature, options)),
+  };
+}
+
 /** `items.map(fn)` with at most `limit` calls in flight, results in input order. */
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);

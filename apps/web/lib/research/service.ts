@@ -1,6 +1,13 @@
 import "server-only";
 import { Connection, PublicKey } from "@solana/web3.js";
-import { checkEligibility, computeCohortMetrics, rpcHostOf, scanWallet } from "@/lib/research/analytics";
+import {
+  type ActivityRpc,
+  checkEligibility,
+  computeCohortMetrics,
+  pacedRpc,
+  rpcHostOf,
+  scanWallet,
+} from "@/lib/research/analytics";
 import {
   type Campaign,
   type EligibilityRules,
@@ -20,11 +27,24 @@ import {
   toRewardView,
 } from "@/lib/research/store";
 
-/** Mainnet (read-only) RPC for behavioral data; rewards stay on devnet. */
-export function analyticsSource(): { connection: Connection; network: string; rpcHost: string } {
+/** Requests per second a wallet scan starts; a free keyed RPC plan allows about 10. */
+const DEFAULT_SCAN_RPS = 8;
+
+function scanRps(): number {
+  const n = Number(process.env.ANALYTICS_RPC_RPS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_SCAN_RPS;
+}
+
+/**
+ * Mainnet (read-only) RPC for behavioral data; rewards stay on devnet. `scanner` is the paced
+ * view the wallet scans use, so one request stays under the plan's rate limit.
+ */
+export function analyticsSource(): { connection: Connection; scanner: ActivityRpc; network: string; rpcHost: string } {
   const url = process.env.ANALYTICS_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
+  const connection = new Connection(url, "confirmed");
   return {
-    connection: new Connection(url, "confirmed"),
+    connection,
+    scanner: pacedRpc(connection, scanRps()),
     network: process.env.ANALYTICS_NETWORK?.trim() || "mainnet-beta",
     rpcHost: rpcHostOf(url),
   };
@@ -55,11 +75,9 @@ export async function analyzeCohort(input: {
 }) {
   const src = analyticsSource();
   const activities: WalletActivity[] = [];
-  // Sequential per wallet keeps public RPC rate limits manageable.
+  // Sequential per wallet, and paced within each, to stay under the RPC's rate limit.
   for (const wallet of input.wallets) {
-    activities.push(
-      await scanWallet(src.connection, wallet, { programIds: input.programIds, scanLimit: input.scanLimit }),
-    );
+    activities.push(await scanWallet(src.scanner, wallet, { programIds: input.programIds, scanLimit: input.scanLimit }));
   }
   const metrics = computeCohortMetrics(activities, {
     network: src.network,
@@ -75,7 +93,7 @@ export async function analyzeCohort(input: {
 
 export async function checkWalletEligibility(wallet: PublicKey, rules: EligibilityRules) {
   const src = analyticsSource();
-  const activity = await scanWallet(src.connection, wallet, { programIds: rules.programIds, scanLimit: rules.scanLimit });
+  const activity = await scanWallet(src.scanner, wallet, { programIds: rules.programIds, scanLimit: rules.scanLimit });
   return { activity, ...checkEligibility(activity, rules) };
 }
 

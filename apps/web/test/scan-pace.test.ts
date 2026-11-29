@@ -1,0 +1,72 @@
+import { PublicKey } from "@solana/web3.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type ActivityRpc, pacedRpc, pacer } from "@/lib/research/analytics";
+
+describe("pacer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("starts calls at least the gap apart, in the order they ask", async () => {
+    const pace = pacer(100);
+    const started: number[] = [];
+    const calls = [1, 2, 3].map((n) =>
+      pace(async () => {
+        started.push(Date.now());
+        return n;
+      }),
+    );
+    await vi.runAllTimersAsync();
+    expect(await Promise.all(calls)).toEqual([1, 2, 3]);
+    expect(started).toEqual([0, 100, 200]);
+  });
+
+  it("does not wait once the gap has already passed", async () => {
+    const pace = pacer(100);
+    await pace(async () => undefined);
+    vi.setSystemTime(500);
+    const started: number[] = [];
+    const call = pace(async () => started.push(Date.now()));
+    await vi.runAllTimersAsync();
+    await call;
+    expect(started).toEqual([500]);
+  });
+});
+
+describe("pacedRpc", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("shares one pace between signature pages and transactions", async () => {
+    const started: [string, number][] = [];
+    const rpc: ActivityRpc = {
+      getSignaturesForAddress: async () => {
+        started.push(["sigs", Date.now()]);
+        return [];
+      },
+      getTransaction: async (signature) => {
+        started.push([signature, Date.now()]);
+        return null;
+      },
+    };
+    const paced = pacedRpc(rpc, 10);
+    const wallet = new PublicKey("11111111111111111111111111111111");
+    const calls = Promise.all([
+      paced.getSignaturesForAddress(wallet, { limit: 5 }),
+      paced.getTransaction("a", { maxSupportedTransactionVersion: 1 }),
+      paced.getTransaction("b", { maxSupportedTransactionVersion: 1 }),
+    ]);
+    await vi.runAllTimersAsync();
+    await calls;
+    expect(started).toEqual([
+      ["sigs", 0],
+      ["a", 100],
+      ["b", 200],
+    ]);
+  });
+});

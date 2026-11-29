@@ -38,7 +38,7 @@ export async function POST(request: Request): Promise<Response> {
     const demo = await loadDemoForMatch(now, campaigns);
     const studies = demo ? [...campaigns, demo] : campaigns;
     const plan = scanPlan(studies);
-    const scan = plan ? await scanWalletPrograms(analyticsSource().connection, wallet, { ...plan, now }) : null;
+    const scan = plan ? await scanWalletPrograms(analyticsSource().scanner, wallet, { ...plan, now }) : null;
     const body: MarketMatch = scoreMarket(scan, studies, now);
     return Response.json(body, { headers: noStore });
   } catch (err) {
