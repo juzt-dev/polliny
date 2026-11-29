@@ -75,16 +75,23 @@ const realClock: PaceClock = {
  * Starts calls at least `gapMs` apart, in the order they ask; calls may still overlap once started.
  * Keeps a scan under an RPC plan's requests-per-second limit instead of leaning on 429 retries.
  * Each turn waits on the previous one and measures from its actual start, so a timer that fires
- * late pushes the following calls back instead of letting them bunch up.
+ * late pushes the following calls back instead of letting them bunch up. `gapMs` may be a function,
+ * read at each turn, so the gap can widen while calls are queued.
  */
-export function pacer(gapMs: number, clock: PaceClock = realClock): <R>(call: () => Promise<R>) => Promise<R> {
+export function pacer(
+  gapMs: number | (() => number),
+  clock: PaceClock = realClock,
+): <R>(call: () => Promise<R>) => Promise<R> {
+  const gap = typeof gapMs === "number" ? () => gapMs : gapMs;
   let lastStart = Number.NEGATIVE_INFINITY;
   let queue: Promise<void> = Promise.resolve();
   return (call) => {
     const turn = queue.then(async () => {
-      const wait = lastStart + gapMs - clock.now();
-      // Rounded up: timers truncate fractions, and each truncated wait would start a call early.
-      if (wait > 0) await clock.sleep(Math.ceil(wait));
+      // Re-checked after each sleep: the gap may have widened while this turn waited.
+      for (let wait = lastStart + gap() - clock.now(); wait > 0; wait = lastStart + gap() - clock.now()) {
+        // Rounded up: timers truncate fractions, and each truncated wait would start a call early.
+        await clock.sleep(Math.ceil(wait));
+      }
       lastStart = clock.now();
     });
     queue = turn;
@@ -92,12 +99,53 @@ export function pacer(gapMs: number, clock: PaceClock = realClock): <R>(call: ()
   };
 }
 
-/** `rpc` with every call paced to at most `perSecond` starts per second, shared across both methods. */
-export function pacedRpc(rpc: ActivityRpc, perSecond: number): ActivityRpc {
-  const pace = pacer(1000 / perSecond);
+/** Tries per call, the first included, before a rate-limit refusal fails it. */
+export const RATE_LIMIT_ATTEMPTS = 5;
+/** Slowest pace a run of refusals can push the scan to. */
+const MAX_GAP_MS = 2000;
+
+/** A refusal for going over the plan's rate: HTTP 429, or the JSON-RPC code some providers send with it. */
+export function isRateLimited(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (code === 429 || code === -32429) return true;
+  return err instanceof Error && /\b429\b|too many requests/i.test(err.message);
+}
+
+/**
+ * `rpc` with every call paced to at most `perSecond` starts per second, shared across both methods.
+ * `rpc` must not retry 429s itself (web3.js: `disableRetryOnRateLimit`): retries here go back
+ * through the pace, so they never add load on top of it. Each refusal also doubles the shared gap
+ * (up to 2 s), and each success eases it 10% back toward the configured rate.
+ * A refused call waits about 1, 2, 4, then 8 s (±25%) before its next try.
+ */
+export function pacedRpc(
+  rpc: ActivityRpc,
+  perSecond: number,
+  opts: { clock?: PaceClock; random?: () => number } = {},
+): ActivityRpc {
+  const clock = opts.clock ?? realClock;
+  const random = opts.random ?? Math.random;
+  const baseGap = 1000 / perSecond;
+  let gap = baseGap;
+  const pace = pacer(() => gap, clock);
+
+  async function call<R>(run: () => Promise<R>): Promise<R> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const result = await pace(run);
+        gap = Math.max(baseGap, gap * 0.9);
+        return result;
+      } catch (err) {
+        if (!isRateLimited(err) || attempt >= RATE_LIMIT_ATTEMPTS) throw err;
+        gap = Math.max(baseGap, Math.min(MAX_GAP_MS, gap * 2));
+        await clock.sleep(Math.round(1000 * 2 ** (attempt - 1) * (0.75 + random() / 2)));
+      }
+    }
+  }
+
   return {
-    getSignaturesForAddress: (address, options) => pace(() => rpc.getSignaturesForAddress(address, options)),
-    getTransaction: (signature, options) => pace(() => rpc.getTransaction(signature, options)),
+    getSignaturesForAddress: (address, options) => call(() => rpc.getSignaturesForAddress(address, options)),
+    getTransaction: (signature, options) => call(() => rpc.getTransaction(signature, options)),
   };
 }
 
