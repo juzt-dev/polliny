@@ -64,18 +64,30 @@ export function txCalledPrograms(tx: TxLike): Set<string> {
   return called;
 }
 
+export type PaceClock = { now(): number; sleep(ms: number): Promise<void> };
+
+const realClock: PaceClock = {
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+};
+
 /**
  * Starts calls at least `gapMs` apart, in the order they ask; calls may still overlap once started.
  * Keeps a scan under an RPC plan's requests-per-second limit instead of leaning on 429 retries.
+ * Each turn waits on the previous one and measures from its actual start, so a timer that fires
+ * late pushes the following calls back instead of letting them bunch up.
  */
-export function pacer(gapMs: number): <R>(call: () => Promise<R>) => Promise<R> {
-  let nextAt = 0;
-  return async (call) => {
-    const now = Date.now();
-    const at = Math.max(now, nextAt);
-    nextAt = at + gapMs;
-    if (at > now) await new Promise((resolve) => setTimeout(resolve, at - now));
-    return call();
+export function pacer(gapMs: number, clock: PaceClock = realClock): <R>(call: () => Promise<R>) => Promise<R> {
+  let lastStart = Number.NEGATIVE_INFINITY;
+  let queue: Promise<void> = Promise.resolve();
+  return (call) => {
+    const turn = queue.then(async () => {
+      const wait = lastStart + gapMs - clock.now();
+      if (wait > 0) await clock.sleep(wait);
+      lastStart = clock.now();
+    });
+    queue = turn;
+    return turn.then(call);
   };
 }
 

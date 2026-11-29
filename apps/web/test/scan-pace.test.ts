@@ -23,6 +23,17 @@ describe("pacer", () => {
     expect(started).toEqual([0, 100, 200]);
   });
 
+  it("measures the gap from each actual start, so a late timer pushes the rest back", async () => {
+    let t = 0;
+    // Every sleep fires 70 ms late, as a busy event loop would.
+    const late = { now: () => t, sleep: async (ms: number) => void (t += ms + 70) };
+    const pace = pacer(100, late);
+    const started: number[] = [];
+    await Promise.all([1, 2, 3, 4].map(() => pace(async () => started.push(t))));
+    expect(started).toEqual([0, 170, 340, 510]);
+    for (let i = 1; i < started.length; i++) expect(started[i] - started[i - 1]).toBeGreaterThanOrEqual(100);
+  });
+
   it("does not wait once the gap has already passed", async () => {
     const pace = pacer(100);
     await pace(async () => undefined);
