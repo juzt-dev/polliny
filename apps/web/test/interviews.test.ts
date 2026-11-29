@@ -1,5 +1,6 @@
 import { Keypair } from "@solana/web3.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { checkEligibility } from "@/lib/research/analytics";
 import { CONSENT_VERSION, type Campaign, type InterviewRecord } from "@/lib/research/contract";
 import {
   callLength,
@@ -180,6 +181,19 @@ describe("interviewChecks", () => {
     const checks = interviewChecks(done, campaign);
     expect(checks[2]).toEqual({ rule: "Interview at least 3 min", value: "2 min 30 s", result: "fail" });
     expect(checks[3]).toEqual({ rule: "At least 5 answers", value: "7 answers", result: "pass" });
+  });
+
+  it("counts a wallet with no use found as inactive, as eligibility does", () => {
+    const open = { ...campaign, eligibility: { ...campaign.eligibility, minInteractions: 0 } } as Campaign;
+    const none = { activity: { daysSinceLast: null, interactionCount: 0 }, completion: null } as InterviewRecord;
+    const activity = { wallet: "w", scannedTxs: 0, interactionCount: 0, lastInteractionAt: null, daysSinceLast: null, oldestScannedAt: null, historyComplete: true };
+    expect(checkEligibility(activity, open.eligibility).eligible).toBe(true);
+    expect(interviewChecks(none, open).slice(0, 2)).toEqual([
+      { rule: "Inactive on Jupiter 30+ days", value: "No use found", result: "pass" },
+      { rule: "At least 0 past transactions", value: "0 transactions", result: "pass" },
+    ]);
+    const unread = { activity: null, completion: null } as InterviewRecord;
+    expect(interviewChecks(unread, open)[0]).toMatchObject({ value: "Not read", result: "fail" });
   });
 
   it("formats call lengths", () => {

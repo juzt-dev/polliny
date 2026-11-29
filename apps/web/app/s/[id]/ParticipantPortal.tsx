@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNote } from "@/components/research/bits";
 import { Button } from "@/components/ui";
 import { describeTxError } from "@/lib/client/chain";
 import {
+  ApiError,
   daysAgo,
   loadParticipant,
   participantApi,
@@ -26,7 +28,7 @@ import { flowView, formatDuration, stepStates, usdcFixed } from "./stageLogic";
 
 export function ParticipantPortal({ id }: { id: string }) {
   const [campaign, setCampaign] = useState<PublicCampaign | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ notFound: boolean; message: string } | null>(null);
   const hydrated = useHydrated();
   /** undefined = not overridden this visit; falls back to sessionStorage. */
   const [override, setOverride] = useState<StoredParticipant | null | undefined>(undefined);
@@ -35,7 +37,12 @@ export function ParticipantPortal({ id }: { id: string }) {
   useEffect(() => {
     researchApi<PublicCampaign>("GET", `/api/research/public/${id}`)
       .then(setCampaign)
-      .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : "Study not found"));
+      .catch((err: unknown) =>
+        setLoadError({
+          notFound: err instanceof ApiError && err.status === 404,
+          message: err instanceof Error ? err.message : "The study could not be loaded.",
+        }),
+      );
   }, [id]);
 
   const setParticipant = (p: StoredParticipant | null) => {
@@ -44,9 +51,26 @@ export function ParticipantPortal({ id }: { id: string }) {
   };
 
   if (!campaign) {
+    if (loadError?.notFound) {
+      return (
+        <div className="pl-wrap">
+          <div className="ps-page">
+            <div className="ps-head__text">
+              <h1 className="t-title">This study link does not work</h1>
+              <p className="t-body muted">Check the link with whoever shared it, or pick another study.</p>
+            </div>
+            <p>
+              <Link href="/join" className="pl-btn pl-btn--primary pl-btn--sm">
+                See open studies
+              </Link>
+            </p>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="pl-wrap">
-        {loadError ? <ErrorNote text={loadError} /> : <p className="t-body muted">Loading study…</p>}
+        {loadError ? <ErrorNote text={loadError.message} /> : <p className="t-body muted">Loading study…</p>}
       </div>
     );
   }
@@ -71,10 +95,18 @@ function Flow({
   const [restored, setRestored] = useState(false);
   const { verify, phase, session } = interview;
   const closed = campaign.status === "closed";
+  // Every place is taken or held by a call in progress. Sign-in stays open: a wallet that already
+  // did the interview signs in to claim, and a held place comes back if its call does not finish.
+  const full = campaign.slotsLeft === 0;
 
-  // A reload after the call picks the stored session up again. On a closed
-  // study a participant who signed in again (no stored session in this tab)
-  // asks the server for their interview, so a passed one can still be claimed.
+  // A reload after the call picks the stored session up again. A participant
+  // who signed in again (no stored session in this tab) asks the server for
+  // their interview, so a passed one can still be claimed on a full or closed
+  // study, without a microphone or a fresh wallet check. On a live study a
+  // rejected or expired interview holds no place, so it is not restored: the
+  // wallet may start another one while places remain. With no place left the
+  // result is shown, since a new call could not start. Such a result is not
+  // kept in the tab, so a reload asks again once a place may have opened.
   useEffect(() => {
     if (resumed.current || !participant) return;
     resumed.current = true;
@@ -82,17 +114,20 @@ function Flow({
     const stored = loadSessionId(token);
     const restore = async () => {
       let sessionId = stored;
-      if (!sessionId && closed) {
-        const found = await participantApi<{ sessionId: string | null }>(token, "GET", "/api/research/interviews").catch(
-          () => null,
-        );
-        sessionId = found?.sessionId ?? null;
-        if (sessionId) saveSessionId(token, sessionId);
+      if (!sessionId) {
+        const found = await participantApi<{ sessionId: string | null; status: string | null }>(
+          token,
+          "GET",
+          "/api/research/interviews",
+        ).catch(() => null);
+        const placeless = found?.status === "rejected" || found?.status === "expired";
+        sessionId = placeless && !closed && !full ? null : (found?.sessionId ?? null);
+        if (sessionId && !placeless) saveSessionId(token, sessionId);
       }
       if (sessionId) await verify(sessionId);
     };
     void restore().finally(() => setRestored(true));
-  }, [participant, verify, closed]);
+  }, [participant, verify, closed, full]);
 
   const view = flowView({
     campaignStatus: campaign.status,
@@ -110,7 +145,9 @@ function Flow({
           <div className="ps-head__text">
             <h1 className="t-title">{campaign.title}</h1>
             <div className="ps-meta">
-              {campaign.status === "live" ? (
+              {campaign.status === "live" && full ? (
+                <span className="ps-st ps-st--wait">Full</span>
+              ) : campaign.status === "live" ? (
                 <span className="ps-st ps-st--ok">Open</span>
               ) : (
                 <span className="ps-st">Closed</span>
@@ -156,6 +193,12 @@ function Flow({
         {view.kind === "consent" ? (
           <div className="ps-split">
             <div>
+              {full ? (
+                <p className="pl-notice" role="status">
+                  All places are taken right now. Already did the interview? Connect the same wallet to claim your
+                  reward.
+                </p>
+              ) : null}
               <JoinStep campaign={campaign} onVerified={onParticipant} />
             </div>
             <StudyRail campaign={campaign} />

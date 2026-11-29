@@ -18,16 +18,18 @@ import {
 const RESERVATION_TTL_SECONDS = 15 * 60;
 
 /**
- * `GET /api/research/interviews` (Bearer) → `{ sessionId }`: the participant's
- * own interview to restore after signing in again (null when there is none).
- * Works on a closed study, so a passed interview can still be claimed.
+ * `GET /api/research/interviews` (Bearer) → `{ sessionId, status }`: the
+ * participant's own interview to restore after signing in again (nulls when
+ * there is none). Works on a closed study, so a passed interview can still be
+ * claimed. The status lets a live study skip an interview that holds no place
+ * (rejected or expired), since the wallet may start another one.
  */
 export async function GET(request: Request): Promise<Response> {
   try {
     const participant = await requireParticipant(request);
     if (participant instanceof Response) return participant;
     const session = pickRestorableSession(await listParticipantSessions(participant.id));
-    return Response.json({ sessionId: session?.id ?? null }, { headers: noStore });
+    return Response.json({ sessionId: session?.id ?? null, status: session?.status ?? null }, { headers: noStore });
   } catch (err) {
     return internalError("research/interviews", err);
   }

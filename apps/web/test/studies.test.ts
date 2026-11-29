@@ -28,6 +28,14 @@ describe("usdc2", () => {
     expect(usdc2("102045000")).toBe("102.05");
     expect(usdc2("5000000", "up")).toBe("5.00");
   });
+
+  it("never shows an amount under half a cent as nothing", () => {
+    expect(usdc2("2040")).toBe("0.00204"); // the 2% fee on a 0.10 reward
+    expect(usdc2("-2040")).toBe("-0.00204");
+    expect(usdc2("0")).toBe("0.00");
+    expect(usdc2("2040", "down")).toBe("0.00"); // what is left: never more than there is
+    expect(usdc2("2040", "up")).toBe("0.01");
+  });
 });
 
 describe("ago", () => {
