@@ -13,6 +13,8 @@ import {
   upsertParticipant,
 } from "@/lib/research/store";
 
+const OWN_STUDY_REASON = "This wallet funds the study, so it cannot take part. Connect another wallet.";
+
 /**
  * `POST /api/research/participants/verify { campaignId, wallet, nonce, signature, consent }`
  * → VerifyResult. Consumes the challenge (single use), checks the ed25519
@@ -60,7 +62,12 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json(out, { headers: noStore });
     }
 
-    const { activity, eligible, reasons } = await checkWalletEligibility(wallet, campaign.eligibility);
+    const checked = await checkWalletEligibility(wallet, campaign.eligibility);
+    const { activity } = checked;
+    // The sponsor's own wallet would pay itself: it never takes part in its own study.
+    const ownStudy = wallet.toBase58() === campaign.sponsorWallet;
+    const eligible = checked.eligible && !ownStudy;
+    const reasons = ownStudy ? [OWN_STUDY_REASON, ...checked.reasons] : checked.reasons;
     const participant = await upsertParticipant({
       campaign_id: campaignId,
       wallet: wallet.toBase58(),

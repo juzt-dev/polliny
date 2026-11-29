@@ -1,6 +1,7 @@
 import { internalError, jsonError } from "@/lib/http";
 import { CONSENT_TEXT, CONSENT_VERSION, type PublicCampaign } from "@/lib/research/contract";
 import { slotsTaken } from "@/lib/research/ledger";
+import { withProgramName } from "@/lib/research/market";
 import { noStore } from "@/lib/research/routes";
 import { getCampaign, listCampaignSessions } from "@/lib/research/store";
 
@@ -13,8 +14,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const body: PublicCampaign = {
       id: campaign.id,
       status: campaign.status,
-      title: campaign.title,
-      objective: campaign.objective,
+      title: withProgramName(campaign.title, campaign.eligibility.programLabel),
+      objective: withProgramName(campaign.objective, campaign.eligibility.programLabel),
       eligibility: campaign.eligibility,
       completion: campaign.completion,
       rewardUnits: campaign.rewardUnits,

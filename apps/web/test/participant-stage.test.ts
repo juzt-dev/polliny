@@ -5,12 +5,13 @@ import {
   type FlowInput,
   formatClock,
   formatDuration,
+  historyChips,
   interviewChips,
   resultMode,
   stepStates,
   usdcFixed,
 } from "@/app/s/[id]/stageLogic";
-import type { RewardView } from "@/lib/research/contract";
+import type { EligibilityRules, RewardView, WalletActivity } from "@/lib/research/contract";
 
 const criteria = { minDurationSecs: 180, minUserTurns: 5 };
 
@@ -102,6 +103,23 @@ describe("resultMode", () => {
     expect(resultMode("completed", reward("paid"), null, true)).toBe("paid");
     expect(resultMode("completed", reward("paid"), null, false)).toBe("settled");
     expect(resultMode("completed", reward("paid"), { kind: "again", text: "" }, false)).toBe("settled");
+  });
+});
+
+describe("historyChips", () => {
+  const rules = (minInteractions: number, minInactiveDays: number) =>
+    ({ programIds: [], programLabel: "Jupiter", network: "mainnet-beta", minInteractions, minInactiveDays, scanLimit: 50 }) as EligibilityRules;
+  const activity = { interactionCount: 4, daysSinceLast: 40 } as WalletActivity;
+
+  it("lists the history checks a study ran", () => {
+    expect(historyChips(activity, rules(1, 30))).toEqual([
+      { label: "4 interactions with Jupiter", state: "pass" },
+      { label: "40 days inactive", state: "pass" },
+    ]);
+  });
+
+  it("shows none for a study open to any wallet", () => {
+    expect(historyChips({ interactionCount: 0, daysSinceLast: null } as WalletActivity, rules(0, 0))).toEqual([]);
   });
 });
 

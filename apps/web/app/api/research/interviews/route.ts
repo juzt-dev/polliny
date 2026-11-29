@@ -57,6 +57,9 @@ export async function POST(request: Request): Promise<Response> {
     const study = await fetchStudy(campaign.sponsorWallet, campaign.id);
     if (!study || study.closed) return jsonError(409, "this study is closed to new interviews");
 
+    // Ask for the voice session before taking a place: if the voice service fails, no place
+    // stays held for the reservation window.
+    const signedUrl = await getSignedUrl(cfg);
     let slot: Awaited<ReturnType<typeof reserveSlot>>;
     try {
       slot = await reserveSlot(campaign.id, participant.id, RESERVATION_TTL_SECONDS);
@@ -77,7 +80,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const out: InterviewStart = {
       sessionId: slot.sessionId,
-      signedUrl: await getSignedUrl(cfg),
+      signedUrl,
       dynamicVariables: interviewVariables(campaign, participant.eligibility.activity, slot.sessionId),
       reservationExpiresAt: slot.expiresAt,
     };

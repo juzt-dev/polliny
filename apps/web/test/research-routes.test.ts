@@ -35,6 +35,12 @@ vi.mock("@/lib/research/store", async (importOriginal) => ({
   saveInsights: vi.fn(async () => {}),
   getSnapshot: vi.fn(),
   updateDraft: vi.fn(),
+  reserveSlot: vi.fn(),
+}));
+
+vi.mock("@/lib/research/elevenlabs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/research/elevenlabs")>()),
+  getSignedUrl: vi.fn(),
 }));
 
 vi.mock("@/lib/research/ai", async (importOriginal) => ({
@@ -64,6 +70,7 @@ const settlement = await import("@/lib/research/settlement");
 const service = await import("@/lib/research/service");
 const ai = await import("@/lib/research/ai");
 const routes = await import("@/lib/research/routes");
+const elevenlabs = await import("@/lib/research/elevenlabs");
 const webhook = await import("@/app/api/webhooks/elevenlabs/route");
 const claim = await import("@/app/api/research/rewards/claim/route");
 const verify = await import("@/app/api/research/participants/verify/route");
@@ -516,6 +523,7 @@ describe("consentCoversReview", () => {
 });
 
 describe("POST /api/research/participants/verify", () => {
+  type VerifyBody = { token: string; eligible: boolean; reasons: string[] };
   const nonce = "0123456789abcdef0123456789abcdef";
   const message = "polliny.xyz wants you to prove you own this Solana wallet.";
   const sign = (kp: Keypair) =>
@@ -563,6 +571,24 @@ describe("POST /api/research/participants/verify", () => {
     const body = (await res.json()) as { token: string; eligible: boolean };
     expect(body.eligible).toBe(true);
     expect(body.token.startsWith(`${PARTICIPANT_ID}.`)).toBe(true);
+  });
+
+  it("never lets the sponsor's own wallet take part", async () => {
+    vi.mocked(store.getCampaign).mockResolvedValue({
+      ...campaign,
+      sponsorWallet: participantWallet.publicKey.toBase58(),
+    } as Campaign);
+    vi.mocked(store.consumeChallenge).mockResolvedValue(message);
+    vi.mocked(service.checkWalletEligibility).mockResolvedValue({
+      activity: { daysSinceLast: 43 } as never,
+      eligible: true,
+      reasons: [],
+    });
+    vi.mocked(store.upsertParticipant).mockImplementation(async (p) => ({ id: PARTICIPANT_ID, ...p }) as never);
+    const body = (await (await verify.POST(request(sign(participantWallet)))).json()) as VerifyBody;
+    expect(body.eligible).toBe(false);
+    expect(body.reasons[0]).toMatch(/funds the study/);
+    expect(vi.mocked(store.upsertParticipant).mock.calls[0][0].eligible).toBe(false);
   });
 
   describe("on a closed study", () => {
@@ -654,6 +680,35 @@ describe("GET /api/research/interviews", () => {
     const auth = await participantAuth();
     vi.mocked(store.listParticipantSessions).mockResolvedValue([session({ status: "reserved", conversation_id: null })]);
     expect(await (await interviews.GET(get(auth))).json()).toEqual({ sessionId: null, status: null });
+  });
+});
+
+describe("POST /api/research/interviews", () => {
+  const post = (auth: string) =>
+    new Request("http://localhost/api/research/interviews", { method: "POST", headers: { authorization: auth } });
+
+  beforeEach(() => {
+    vi.mocked(chain.fetchStudy).mockResolvedValue({ closed: false } as never);
+  });
+
+  it("takes no place when the voice service refuses the session", async () => {
+    const auth = await participantAuth();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(elevenlabs.getSignedUrl).mockRejectedValue(new Error("signed URL failed (401)"));
+    const res = await interviews.POST(post(auth));
+    expect(res.status).toBe(500);
+    expect(store.reserveSlot).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it("reserves a place once the voice session is ready", async () => {
+    const auth = await participantAuth({ eligibility: { activity: { daysSinceLast: null } as never, reasons: [] } });
+    vi.mocked(elevenlabs.getSignedUrl).mockResolvedValue("wss://voice.test/session");
+    vi.mocked(store.reserveSlot).mockResolvedValue({ sessionId: SESSION_ID, reused: false, expiresAt: "2026-11-29T01:00:00Z" });
+    const res = await interviews.POST(post(auth));
+    expect(res.status).toBe(200);
+    expect((await res.json()).signedUrl).toBe("wss://voice.test/session");
+    expect(store.reserveSlot).toHaveBeenCalledOnce();
   });
 });
 

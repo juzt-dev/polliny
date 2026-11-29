@@ -4,16 +4,20 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { ErrorNote } from "@/components/research/bits";
 import type { StoredParticipant } from "@/lib/client/research";
 import type { PublicCampaign } from "@/lib/research/contract";
+import { isAnyWallet } from "@/lib/research/market";
 import { shortAddr } from "@/lib/format";
 import { Chips, Dial, MicIcon, MicWave, Sphere, useReducedMotion } from "./Stage";
-import { formatClock, interviewChips, usdcFixed, type Chip } from "./stageLogic";
+import { formatClock, historyChips, interviewChips, usdcFixed, type Chip } from "./stageLogic";
 
-type MicState = "off" | "asking" | "listening" | "heard" | "silent" | "blocked";
+/** `silent`: sound came in but no voice; `dead`: the browser got only zero samples (a system block). */
+type MicState = "off" | "asking" | "listening" | "heard" | "silent" | "dead" | "blocked";
 
 const HEARD_LEVEL = 0.04;
 const HEARD_FRAMES = 6;
 const LISTEN_MS = 8_000;
 const AFTER_HEARD_MS = 1_200;
+/** A timer, not animation frames: frames stop while the window is covered, which read as silence. */
+const SAMPLE_MS = 30;
 
 /**
  * An optional mic check before the call: listens to the microphone for a few seconds, moves
@@ -22,13 +26,13 @@ const AFTER_HEARD_MS = 1_200;
  */
 function useMicCheck(stage: RefObject<HTMLElement | null>, writeLevels: boolean) {
   const [state, setState] = useState<MicState>("off");
-  const res = useRef<{ stream: MediaStream; ctx: AudioContext; frame: number; timer: number } | null>(null);
+  const res = useRef<{ stream: MediaStream; ctx: AudioContext; sampler: number; timer: number } | null>(null);
 
   const stop = useCallback(() => {
     const r = res.current;
     if (!r) return;
     res.current = null;
-    cancelAnimationFrame(r.frame);
+    clearInterval(r.sampler);
     clearTimeout(r.timer);
     r.stream.getTracks().forEach((t) => t.stop());
     void r.ctx.close().catch(() => undefined);
@@ -52,7 +56,8 @@ function useMicCheck(stage: RefObject<HTMLElement | null>, writeLevels: boolean)
     const samples = new Float32Array(analyser.fftSize);
     let loud = 0;
     let heard = false;
-    const r = { stream, ctx, frame: 0, timer: 0 };
+    let anySignal = false;
+    const r = { stream, ctx, sampler: 0, timer: 0 };
     res.current = r;
     setState("listening");
 
@@ -60,6 +65,7 @@ function useMicCheck(stage: RefObject<HTMLElement | null>, writeLevels: boolean)
       analyser.getFloatTimeDomainData(samples);
       let sum = 0;
       for (const s of samples) sum += s * s;
+      if (sum > 0) anySignal = true;
       const rms = Math.sqrt(sum / samples.length);
       if (writeLevels) stage.current?.style.setProperty("--in", Math.min(1, rms * 4).toFixed(3));
       loud = rms > HEARD_LEVEL ? loud + 1 : 0;
@@ -71,12 +77,11 @@ function useMicCheck(stage: RefObject<HTMLElement | null>, writeLevels: boolean)
           setState("heard");
         }, AFTER_HEARD_MS);
       }
-      r.frame = requestAnimationFrame(tick);
     };
-    r.frame = requestAnimationFrame(tick);
+    r.sampler = window.setInterval(tick, SAMPLE_MS);
     r.timer = window.setTimeout(() => {
       stop();
-      setState("silent");
+      setState(anySignal ? "silent" : "dead");
     }, LISTEN_MS);
   }, [writeLevels, stage, stop]);
 
@@ -91,6 +96,7 @@ const HINT: Record<MicState, string> = {
   listening: "Say anything. Nothing is recorded during the test.",
   heard: "",
   silent: "We couldn’t hear anything. Check that the right microphone is selected, then test again.",
+  dead: "Your browser gets no sound at all from the microphone. Check that your computer lets the browser use it (on a Mac: System Settings, Privacy & Security, Microphone), restart the browser, then test again.",
   blocked: "Microphone access was blocked. Allow it in your browser’s site settings, then test again.",
 };
 
@@ -114,14 +120,8 @@ export function ReadyStage({
   const e = campaign.eligibility;
   const reward = usdcFixed(campaign.rewardUnits);
 
-  const chips: Chip[] = [
-    {
-      label: `${a.interactionCount} interaction${a.interactionCount === 1 ? "" : "s"} with ${e.programLabel}`,
-      state: "pass",
-    },
-    ...(a.daysSinceLast !== null ? [{ label: `${a.daysSinceLast} days inactive`, state: "pass" as const }] : []),
-    ...interviewChips(null, campaign.completion),
-  ];
+  const anyWallet = isAnyWallet(e);
+  const chips: Chip[] = [...historyChips(a, e), ...interviewChips(null, campaign.completion)];
 
   function start() {
     mic.stop();
@@ -141,8 +141,8 @@ export function ReadyStage({
           <div>
             <span className="ps-st ps-st--ok">Your wallet can join</span>
             <span className="ps-p muted ps-bar__note">
-              <span className="mono">{shortAddr(participant.wallet)}</span>, from its {a.scannedTxs} most recent{" "}
-              {e.network} transactions
+              <span className="mono">{shortAddr(participant.wallet)}</span>
+              {anyWallet ? ", open to any wallet" : `, from its ${a.scannedTxs} most recent ${e.network} transactions`}
             </span>
           </div>
           <div>
@@ -177,7 +177,7 @@ export function ReadyStage({
               <button type="button" className="ps-mic" onClick={() => void mic.start()} disabled={checking}>
                 <MicIcon />
                 <MicWave />
-                {mic.state === "heard" || mic.state === "silent" ? "Test again" : "Test your mic"}
+                {mic.state === "heard" || mic.state === "silent" || mic.state === "dead" ? "Test again" : "Test your mic"}
               </button>
               <button type="button" className="pl-btn pl-btn--primary ps-cta" onClick={start}>
                 <MicIcon size={18} />
@@ -189,7 +189,7 @@ export function ReadyStage({
                 We can hear you. You’re ready.
               </p>
             ) : (
-              <p className="ps-p muted" role={mic.state === "silent" || mic.state === "blocked" ? "alert" : undefined}>
+              <p className="ps-p muted" role={mic.state === "silent" || mic.state === "dead" || mic.state === "blocked" ? "alert" : undefined}>
                 {HINT[mic.state]}
               </p>
             )}
@@ -198,8 +198,8 @@ export function ReadyStage({
         </div>
       </section>
       <p className="ps-p muted ps-center">
-        Starting holds one of the {campaign.slotsLeft} open places for you while you talk. The interviewer knows only
-        your on-chain history, not your name.
+        Starting holds a place for you while you talk. The interviewer knows only your on-chain history, not your
+        name.
       </p>
     </>
   );

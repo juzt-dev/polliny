@@ -19,6 +19,7 @@ import {
 import { loadSessionId, saveSessionId, useInterview } from "@/lib/client/researchInterview";
 import { useWallet } from "@/lib/client/wallet";
 import type { Challenge, PublicCampaign, VerifyResult } from "@/lib/research/contract";
+import { isAnyWallet } from "@/lib/research/market";
 import { shortAddr } from "@/lib/format";
 import { CallStage } from "./CallStage";
 import { ReadyStage } from "./ReadyStage";
@@ -154,7 +155,7 @@ function Flow({
               )}
               <span>Paid voice interview</span>
               <span className="num">
-                {campaign.slotsLeft} of {campaign.maxParticipants} places left
+                {campaign.slotsLeft} of {campaign.maxParticipants} {campaign.maxParticipants === 1 ? "place" : "places"} left
               </span>
             </div>
             {reading ? <p className="t-body muted">{campaign.objective}</p> : null}
@@ -289,11 +290,15 @@ function StudyRail({ campaign }: { campaign: PublicCampaign }) {
         <h2 id="ps-rail-who" className="ps-p muted">
           Who can join
         </h2>
-        <p className="ps-p">
-          Wallets with at least {e.minInteractions} interaction{e.minInteractions === 1 ? "" : "s"} with{" "}
-          {e.programLabel} on {e.network}, the last one {e.minInactiveDays} or more days ago. Polliny checks the
-          wallet’s {e.scanLimit} most recent transactions.
-        </p>
+        {isAnyWallet(e) ? (
+          <p className="ps-p">Any wallet can join. Polliny does not check its history for this study.</p>
+        ) : (
+          <p className="ps-p">
+            Wallets with at least {e.minInteractions} interaction{e.minInteractions === 1 ? "" : "s"} with{" "}
+            {e.programLabel} on {e.network}, the last one {e.minInactiveDays} or more days ago. Polliny checks the
+            wallet’s {e.scanLimit} most recent transactions.
+          </p>
+        )}
         <p className="ps-p muted">
           Your opinions never affect the reward. Answers that appear off-topic are reviewed by the sponsor before payment.
         </p>

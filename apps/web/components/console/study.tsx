@@ -8,6 +8,7 @@ import { useHydrated } from "@/lib/client/research";
 import { pct, usdc2 } from "@/lib/format";
 import type { Campaign, Insights, InterviewRecord } from "@/lib/research/contract";
 import { callLength, type InterviewStatus, type StudyProgress } from "@/lib/research/interviews";
+import { isAnyWallet } from "@/lib/research/market";
 import { programName } from "@/lib/research/wizard";
 
 /** "4:55 PM" for today, "Nov 26" before, in the viewer's time zone. */
@@ -104,9 +105,13 @@ export function InviteUrl({ id }: { id: string }) {
 /** Who can join, in one sentence. */
 export function whoCanJoin(c: Campaign): string {
   const e = c.eligibility;
+  const places = `${c.maxParticipants} ${c.maxParticipants === 1 ? "place" : "places"}.`;
+  if (isAnyWallet(e)) return `Open to any wallet. ${places}`;
   const name = programName(e.programLabel);
   const times = e.minInteractions === 1 ? "once" : `at least ${e.minInteractions} times`;
-  return `Open to wallets that last used ${name} ${e.minInactiveDays}+ days ago and used it ${times}. ${c.maxParticipants} places.`;
+  const used = e.minInteractions > 0 ? `used ${name} ${times}` : `used ${name}`;
+  const quiet = e.minInactiveDays > 0 ? ` and not in the last ${e.minInactiveDays} ${e.minInactiveDays === 1 ? "day" : "days"}` : "";
+  return `Open to wallets that ${used}${quiet}. ${places}`;
 }
 
 export function ShareCard({ campaign }: { campaign: Campaign }) {
