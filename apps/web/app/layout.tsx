@@ -35,9 +35,6 @@ function siteOrigin(): URL {
   }
 }
 
-const description =
-  "Don't just track wallets. Understand the people behind them: behavioral signals on Solana, AI voice interviews and USDC rewards in escrow.";
-
 /**
  * The share image is declared here rather than as an opengraph-image file, because Turbopack
  * ignores the file convention's .alt.txt. Icons come from favicon.ico, icon.svg and apple-icon.png
@@ -50,24 +47,19 @@ const shareImage = {
   alt: "Polliny: Don’t just track wallets. Understand the people behind them. On-chain customer research with Solana signals, voice interviews and USDC rewards.",
 };
 
+/**
+ * Open Graph and X cards set no title or description of their own: Next fills them from each
+ * page's `title` and `description`, so a shared study invite (/s/...) shows the study, not the
+ * homepage. X falls back to the Open Graph image.
+ */
 export const metadata: Metadata = {
   // Makes the share image URL absolute, as link previews require.
   metadataBase: siteOrigin(),
   title: "Polliny — on-chain customer research",
-  description,
-  openGraph: {
-    type: "website",
-    siteName: "Polliny",
-    title: "Polliny — on-chain customer research",
-    description,
-    images: [shareImage],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Polliny — on-chain customer research",
-    description,
-    images: [shareImage],
-  },
+  description:
+    "Don't just track wallets. Understand the people behind them: behavioral signals on Solana, AI voice interviews and USDC rewards in escrow.",
+  openGraph: { type: "website", siteName: "Polliny", images: [shareImage] },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
