@@ -26,10 +26,48 @@ const code = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+/** Public origin for absolute metadata URLs; a malformed PUBLIC_BASE_URL falls back instead of failing every page. */
+function siteOrigin(): URL {
+  try {
+    return new URL(process.env.PUBLIC_BASE_URL?.trim() || "https://www.polliny.xyz");
+  } catch {
+    return new URL("https://www.polliny.xyz");
+  }
+}
+
+const description =
+  "Don't just track wallets. Understand the people behind them: behavioral signals on Solana, AI voice interviews and USDC rewards in escrow.";
+
+/**
+ * The share image is declared here rather than as an opengraph-image file, because Turbopack
+ * ignores the file convention's .alt.txt. Icons come from favicon.ico, icon.svg and apple-icon.png
+ * in this folder. design/render-brand-assets.sh redraws the raster ones and public/og.png.
+ */
+const shareImage = {
+  url: "/og.png",
+  width: 1200,
+  height: 630,
+  alt: "Polliny: Don’t just track wallets. Understand the people behind them. On-chain customer research with Solana signals, voice interviews and USDC rewards.",
+};
+
 export const metadata: Metadata = {
+  // Makes the share image URL absolute, as link previews require.
+  metadataBase: siteOrigin(),
   title: "Polliny — on-chain customer research",
-  description:
-    "Don't just track wallets. Understand the people behind them: behavioral signals on Solana, AI voice interviews and USDC rewards in escrow.",
+  description,
+  openGraph: {
+    type: "website",
+    siteName: "Polliny",
+    title: "Polliny — on-chain customer research",
+    description,
+    images: [shareImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Polliny — on-chain customer research",
+    description,
+    images: [shareImage],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
