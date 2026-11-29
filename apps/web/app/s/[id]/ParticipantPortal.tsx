@@ -291,7 +291,7 @@ function StudyRail({ campaign }: { campaign: PublicCampaign }) {
           Who can join
         </h2>
         {isAnyWallet(e) ? (
-          <p className="ps-p">Any wallet can join. Polliny does not check its history for this study.</p>
+          <p className="ps-p">Any wallet can join, except the one that funds the study.</p>
         ) : (
           <p className="ps-p">
             Wallets with at least {e.minInteractions} interaction{e.minInteractions === 1 ? "" : "s"} with{" "}

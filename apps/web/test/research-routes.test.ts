@@ -689,6 +689,29 @@ describe("POST /api/research/interviews", () => {
 
   beforeEach(() => {
     vi.mocked(chain.fetchStudy).mockResolvedValue({ closed: false } as never);
+    vi.mocked(store.listParticipantSessions).mockResolvedValue([]);
+  });
+
+  it("refuses the sponsor's own wallet even when it was stored as eligible", async () => {
+    const auth = await participantAuth();
+    vi.mocked(store.getCampaign).mockResolvedValue({ ...campaign, sponsorWallet: participantWallet.publicKey.toBase58() } as Campaign);
+    const res = await interviews.POST(post(auth));
+    expect(res.status).toBe(403);
+    expect(elevenlabs.getSignedUrl).not.toHaveBeenCalled();
+    expect(store.reserveSlot).not.toHaveBeenCalled();
+  });
+
+  it("points to a started interview without asking the voice service", async () => {
+    const auth = await participantAuth();
+    vi.mocked(store.listParticipantSessions).mockResolvedValue([
+      session({ id: "old", status: "expired", reserved_at: "2026-11-29T02:00:00Z" }),
+      session({ id: "live", status: "in_progress", reserved_at: "2026-11-29T01:00:00Z" }),
+    ]);
+    const res = await interviews.POST(post(auth));
+    expect(res.status).toBe(409);
+    expect((await res.json()).sessionId).toBe("live");
+    expect(elevenlabs.getSignedUrl).not.toHaveBeenCalled();
+    expect(store.reserveSlot).not.toHaveBeenCalled();
   });
 
   it("takes no place when the voice service refuses the session", async () => {
