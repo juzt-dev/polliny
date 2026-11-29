@@ -34,6 +34,18 @@ describe("pacer", () => {
     for (let i = 1; i < started.length; i++) expect(started[i] - started[i - 1]).toBeGreaterThanOrEqual(100);
   });
 
+  it("rounds a fractional gap up, so truncating timers never start calls early", async () => {
+    let t = 0;
+    const slept: number[] = [];
+    const clock = { now: () => t, sleep: async (ms: number) => void (slept.push(ms), (t += Math.trunc(ms))) };
+    const pace = pacer(1000 / 60, clock);
+    const started: number[] = [];
+    await Promise.all(Array.from({ length: 7 }, () => pace(async () => started.push(t))));
+    expect(slept.every(Number.isInteger)).toBe(true);
+    // Seven calls at 60 per second need at least 100 ms between the first and the last.
+    expect(started[6] - started[0]).toBeGreaterThanOrEqual(100);
+  });
+
   it("does not wait once the gap has already passed", async () => {
     const pace = pacer(100);
     await pace(async () => undefined);

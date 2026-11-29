@@ -83,7 +83,8 @@ export function pacer(gapMs: number, clock: PaceClock = realClock): <R>(call: ()
   return (call) => {
     const turn = queue.then(async () => {
       const wait = lastStart + gapMs - clock.now();
-      if (wait > 0) await clock.sleep(wait);
+      // Rounded up: timers truncate fractions, and each truncated wait would start a call early.
+      if (wait > 0) await clock.sleep(Math.ceil(wait));
       lastStart = clock.now();
     });
     queue = turn;
