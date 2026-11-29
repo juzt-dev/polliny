@@ -64,6 +64,43 @@ export function txCalledPrograms(tx: TxLike): Set<string> {
   return called;
 }
 
+export type PaceClock = { now(): number; sleep(ms: number): Promise<void> };
+
+const realClock: PaceClock = {
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+};
+
+/**
+ * Starts calls at least `gapMs` apart, in the order they ask; calls may still overlap once started.
+ * Keeps a scan under an RPC plan's requests-per-second limit instead of leaning on 429 retries.
+ * Each turn waits on the previous one and measures from its actual start, so a timer that fires
+ * late pushes the following calls back instead of letting them bunch up.
+ */
+export function pacer(gapMs: number, clock: PaceClock = realClock): <R>(call: () => Promise<R>) => Promise<R> {
+  let lastStart = Number.NEGATIVE_INFINITY;
+  let queue: Promise<void> = Promise.resolve();
+  return (call) => {
+    const turn = queue.then(async () => {
+      const wait = lastStart + gapMs - clock.now();
+      // Rounded up: timers truncate fractions, and each truncated wait would start a call early.
+      if (wait > 0) await clock.sleep(Math.ceil(wait));
+      lastStart = clock.now();
+    });
+    queue = turn;
+    return turn.then(call);
+  };
+}
+
+/** `rpc` with every call paced to at most `perSecond` starts per second, shared across both methods. */
+export function pacedRpc(rpc: ActivityRpc, perSecond: number): ActivityRpc {
+  const pace = pacer(1000 / perSecond);
+  return {
+    getSignaturesForAddress: (address, options) => pace(() => rpc.getSignaturesForAddress(address, options)),
+    getTransaction: (signature, options) => pace(() => rpc.getTransaction(signature, options)),
+  };
+}
+
 /** `items.map(fn)` with at most `limit` calls in flight, results in input order. */
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
