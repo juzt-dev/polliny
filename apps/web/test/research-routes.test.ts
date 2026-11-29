@@ -710,6 +710,17 @@ describe("POST /api/research/interviews", () => {
     expect((await res.json()).signedUrl).toBe("wss://voice.test/session");
     expect(store.reserveSlot).toHaveBeenCalledOnce();
   });
+
+  it("takes no place when the study closed on-chain while the voice session was issued", async () => {
+    const auth = await participantAuth();
+    vi.mocked(chain.fetchStudy)
+      .mockResolvedValueOnce({ closed: false } as never)
+      .mockResolvedValueOnce({ closed: true } as never);
+    vi.mocked(elevenlabs.getSignedUrl).mockResolvedValue("wss://voice.test/session");
+    const res = await interviews.POST(post(auth));
+    expect(res.status).toBe(409);
+    expect(store.reserveSlot).not.toHaveBeenCalled();
+  });
 });
 
 describe("pickRestorableSession", () => {
