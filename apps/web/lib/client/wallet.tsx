@@ -160,11 +160,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       },
       async signAndSend(transaction) {
         if (!wallet || !account) throw new Error("Connect your wallet first");
+        // No send options: Phantom rejects the standard `commitment` key ("Unrecognized key"),
+        // and sendInstructions confirms the signature itself.
         const [out] = await wallet.features[SolanaSignAndSendTransaction].signAndSendTransaction({
           account,
           chain: DEVNET_CHAIN,
           transaction,
-          options: { commitment: "confirmed" },
         });
         return out.signature;
       },

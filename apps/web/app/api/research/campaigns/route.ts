@@ -34,7 +34,8 @@ export async function GET(request: Request): Promise<Response> {
     const body: StudiesList = {
       campaigns,
       stats: summarizeStudies(ids, activity.sessions, activity.rewards, Date.now()),
-      vaultFreeUnits: chain?.[0]?.freeUnits ?? null,
+      // A vault not opened yet holds nothing; null means the chain could not be read.
+      vaultFreeUnits: chain ? (chain[0]?.freeUnits ?? "0") : null,
       draftHeldUnits,
     };
     return Response.json(body, { headers: noStore });
