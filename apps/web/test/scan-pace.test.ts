@@ -46,6 +46,18 @@ describe("pacer", () => {
     expect(started[6] - started[0]).toBeGreaterThanOrEqual(100);
   });
 
+  it("holds a sleeping turn back when the gap widens during its sleep", async () => {
+    let gap = 125;
+    const pace = pacer(() => gap);
+    const started: number[] = [];
+    const calls = [0, 1, 2].map(() => pace(async () => started.push(Date.now())));
+    // A refusal lands at 165 ms, while the third turn sleeps toward 250 ms.
+    setTimeout(() => (gap = 250), 165);
+    await vi.runAllTimersAsync();
+    await Promise.all(calls);
+    expect(started).toEqual([0, 125, 375]);
+  });
+
   it("does not wait once the gap has already passed", async () => {
     const pace = pacer(100);
     await pace(async () => undefined);

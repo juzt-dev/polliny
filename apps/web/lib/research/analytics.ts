@@ -87,9 +87,11 @@ export function pacer(
   let queue: Promise<void> = Promise.resolve();
   return (call) => {
     const turn = queue.then(async () => {
-      const wait = lastStart + gap() - clock.now();
-      // Rounded up: timers truncate fractions, and each truncated wait would start a call early.
-      if (wait > 0) await clock.sleep(Math.ceil(wait));
+      // Re-checked after each sleep: the gap may have widened while this turn waited.
+      for (let wait = lastStart + gap() - clock.now(); wait > 0; wait = lastStart + gap() - clock.now()) {
+        // Rounded up: timers truncate fractions, and each truncated wait would start a call early.
+        await clock.sleep(Math.ceil(wait));
+      }
       lastStart = clock.now();
     });
     queue = turn;
