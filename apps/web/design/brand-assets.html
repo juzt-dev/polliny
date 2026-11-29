@@ -6,8 +6,7 @@
     #apple  180x180   app/apple-icon.png
     #tile   256x256   source for app/favicon.ico (resized to 48, 32, 16)
   The mark is components/ui/Logo.tsx; colors and type are styles/tokens.css.
-  og-background.jpg is a generated image (glowing honeycomb and pollen); the card's wallet and
-  quote are illustrative, not a real participant.
+  The share card's wallet and quote are illustrative, not a real participant.
 -->
 <html lang="en">
 <head>
@@ -34,11 +33,6 @@ svg { display: block; }
 
 /* Open Graph card: the pitch on the left, one finished interview on the right. */
 #og { width: 1200px; height: 630px; }
-.og-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right center; }
-.og-fade {
-  position: absolute; inset: 0;
-  background: linear-gradient(90deg, #111111 0%, #111111 34%, #111111d9 50%, #11111166 72%, #11111100 100%);
-}
 .og-copy { position: absolute; left: 72px; top: 64px; bottom: 64px; width: 620px; display: flex; flex-direction: column; }
 .og-lockup { display: flex; align-items: center; gap: 14px; }
 .og-word { font-size: 36px; font-weight: 500; letter-spacing: -0.025em; line-height: 1; padding-bottom: 2px; }
@@ -112,8 +106,6 @@ html:has(#tile:target), html:has(#tile:target) body { background: transparent; }
 </svg>
 
 <section id="og" class="asset">
-  <img class="og-bg" src="og-background.jpg" alt="">
-  <div class="og-fade"></div>
   <div class="og-copy">
     <div class="og-lockup">
       <svg width="37" height="42" aria-hidden="true"><use href="#mark"/></svg>
