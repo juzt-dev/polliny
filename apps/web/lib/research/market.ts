@@ -12,8 +12,16 @@ import {
  * many studies. No server, database or env access; the loader lives elsewhere.
  */
 
+/**
+ * Fills the program-name placeholder that an older or hand-edited draft can still carry
+ * in its title or objective, so participants never see `{{protocol_name}}`.
+ */
+export function withProgramName(text: string, label: string): string {
+  return text.replaceAll("{{protocol_name}}", label);
+}
+
 /** True when the study takes any wallet, so no history scan is needed. */
-function isAnyWallet(e: EligibilityRules): boolean {
+export function isAnyWallet(e: EligibilityRules): boolean {
   return e.minInteractions <= 0 && e.minInactiveDays <= 0;
 }
 
@@ -33,7 +41,7 @@ export function ruleText(e: EligibilityRules): string {
 export function toMarketStudy(c: Campaign, slotsLeft: number): MarketStudy {
   return {
     id: c.id,
-    title: c.title,
+    title: withProgramName(c.title, c.eligibility.programLabel),
     programLabel: c.eligibility.programLabel,
     rewardUnits: c.rewardUnits,
     minutes: Math.max(1, Math.ceil(c.completion.minDurationSecs / 60)),

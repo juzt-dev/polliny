@@ -7,6 +7,7 @@ import { noStore } from "@/lib/research/routes";
 import { interviewVariables } from "@/lib/research/service";
 import {
   SlotError,
+  type SessionRow,
   getCampaign,
   getSession,
   listParticipantSessions,
@@ -16,6 +17,21 @@ import {
 
 /** A reservation not started within this window frees its slot. */
 const RESERVATION_TTL_SECONDS = 15 * 60;
+
+const STUDY_CLOSED = "this study is closed to new interviews";
+
+/** The session reserve_research_slot would reuse: the latest one that holds a place. */
+function currentSession(sessions: SessionRow[]): SessionRow | null {
+  const holding = sessions.filter((s) => s.status === "reserved" || s.status === "in_progress" || s.status === "completed");
+  return holding.sort((a, b) => b.reserved_at.localeCompare(a.reserved_at))[0] ?? null;
+}
+
+function alreadyStarted(session: SessionRow): Response {
+  return Response.json(
+    { error: `your interview is already ${session.status.replace("_", " ")}`, sessionId: session.id },
+    { status: 409, headers: noStore },
+  );
+}
 
 /**
  * `GET /api/research/interviews` (Bearer) → `{ sessionId, status }`: the
@@ -52,11 +68,28 @@ export async function POST(request: Request): Promise<Response> {
     }
     const campaign = await getCampaign(participant.campaign_id);
     if (!campaign) return jsonError(404, "study not found");
+    // Checked here too, since a participant verified before the sponsor rule keeps its stored eligibility.
+    if (participant.wallet === campaign.sponsorWallet) {
+      return jsonError(403, "this wallet funds the study, so it cannot take part");
+    }
+    // A started or finished interview needs no voice session: point the client to it to sync
+    // or claim, even while the voice service is down.
+    const current = currentSession(await listParticipantSessions(participant.id));
+    if (current && current.status !== "reserved") return alreadyStarted(current);
     // The on-chain study is the budget: once it is closed (for example by
     // scripts/close-study.ts) no new reward can be allocated, so take no interviews.
-    const study = await fetchStudy(campaign.sponsorWallet, campaign.id);
-    if (!study || study.closed) return jsonError(409, "this study is closed to new interviews");
+    const studyOpen = async () => {
+      const study = await fetchStudy(campaign.sponsorWallet, campaign.id);
+      return study !== null && !study.closed;
+    };
+    if (!(await studyOpen())) return jsonError(409, STUDY_CLOSED);
 
+    // Ask for the voice session before taking a place: if the voice service fails, no place
+    // stays held for the reservation window.
+    const signedUrl = await getSignedUrl(cfg);
+    // The sponsor closes on-chain first and saves the closure after, so the study may have
+    // closed while the voice URL was issued; a place taken now could never be paid.
+    if (!(await studyOpen())) return jsonError(409, STUDY_CLOSED);
     let slot: Awaited<ReturnType<typeof reserveSlot>>;
     try {
       slot = await reserveSlot(campaign.id, participant.id, RESERVATION_TTL_SECONDS);
@@ -66,18 +99,13 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (slot.reused) {
       const existing = await getSession(slot.sessionId);
-      if (existing && existing.status !== "reserved") {
-        // Started or finished before: the client syncs or claims this session instead.
-        return Response.json(
-          { error: `your interview is already ${existing.status.replace("_", " ")}`, sessionId: existing.id },
-          { status: 409, headers: noStore },
-        );
-      }
+      // Started meanwhile by another request: the client syncs or claims this session instead.
+      if (existing && existing.status !== "reserved") return alreadyStarted(existing);
     }
 
     const out: InterviewStart = {
       sessionId: slot.sessionId,
-      signedUrl: await getSignedUrl(cfg),
+      signedUrl,
       dynamicVariables: interviewVariables(campaign, participant.eligibility.activity, slot.sessionId),
       reservationExpiresAt: slot.expiresAt,
     };

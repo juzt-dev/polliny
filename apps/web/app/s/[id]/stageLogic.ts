@@ -3,9 +3,12 @@ import type {
   CampaignStatus,
   CompletionCheck,
   CompletionCriteria,
+  EligibilityRules,
   RewardView,
   SessionState,
+  WalletActivity,
 } from "@/lib/research/contract";
+import { isAnyWallet } from "@/lib/research/market";
 
 /**
  * Pure helpers behind the participant stage: what the clock, the dial, the step strip and the
@@ -144,6 +147,16 @@ export function resultMode(
 }
 
 export type Chip = { label: string; of?: string; state: "pass" | "todo" | "fail" };
+
+/** The wallet-history checks the study ran, as passed chips; none for a study open to any wallet. */
+export function historyChips(activity: WalletActivity, eligibility: EligibilityRules): Chip[] {
+  if (isAnyWallet(eligibility)) return [];
+  const n = activity.interactionCount;
+  return [
+    { label: `${n} interaction${n === 1 ? "" : "s"} with ${eligibility.programLabel}`, state: "pass" },
+    ...(activity.daysSinceLast !== null ? [{ label: `${activity.daysSinceLast} days inactive`, state: "pass" as const }] : []),
+  ];
+}
 
 /** The interview's two checks as chips, failing ones with what was needed. */
 export function interviewChips(check: CompletionCheck | null, criteria: CompletionCriteria): Chip[] {

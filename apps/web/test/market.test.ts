@@ -9,7 +9,7 @@ import {
   scanWalletPrograms,
 } from "@/lib/research/analytics";
 import type { Campaign, EligibilityRules, MarketMatch, MarketStudy } from "@/lib/research/contract";
-import { ruleText, scanPlan, scoreMarket, toMarketStudy } from "@/lib/research/market";
+import { ruleText, scanPlan, scoreMarket, toMarketStudy, withProgramName } from "@/lib/research/market";
 import type { SessionRow } from "@/lib/research/store";
 
 // The scan calls through to the real code unless a test swaps it, so the pure tests above keep running it.
@@ -269,6 +269,11 @@ describe("market cards", () => {
       maxParticipants: 10,
     });
     expect(toMarketStudy(openStudy, 0).anyWallet).toBe(true);
+  });
+
+  it("names the program where an older draft left its placeholder", () => {
+    expect(withProgramName("Why {{protocol_name}} users stop", "Jupiter")).toBe("Why Jupiter users stop");
+    expect(toMarketStudy({ ...studyB, title: "Using {{protocol_name}}" }, 1).title).toBe("Using Jupiter");
   });
 });
 

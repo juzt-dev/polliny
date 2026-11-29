@@ -14,7 +14,15 @@ import type { ClaimConflict, PublicCampaign, RewardView, SessionView } from "@/l
 import { explorerTx, shortAddr } from "@/lib/format";
 import { Transcript } from "./CallStage";
 import { Chips, ListIcon, MoneyRoute, OutIcon, Sphere, useCountUp, Wait } from "./Stage";
-import { formatDuration, interviewChips, resultMode, usdcFixed, type Chip, type ClaimBusy } from "./stageLogic";
+import {
+  formatDuration,
+  historyChips,
+  interviewChips,
+  resultMode,
+  usdcFixed,
+  type Chip,
+  type ClaimBusy,
+} from "./stageLogic";
 
 /** While the server reads the call record and decides whether the interview counts. */
 export function CheckingStage({ error }: { error: string | null }) {
@@ -75,14 +83,7 @@ export function ResultStage({
   const walletLabel = wallet.walletName ?? "your wallet";
   const sending = `Sending ${amount} USDC on Solana devnet`;
 
-  const chips: Chip[] = [
-    {
-      label: `${a.interactionCount} interaction${a.interactionCount === 1 ? "" : "s"} with ${campaign.eligibility.programLabel}`,
-      state: "pass",
-    },
-    ...(a.daysSinceLast !== null ? [{ label: `${a.daysSinceLast} days inactive`, state: "pass" as const }] : []),
-    ...interviewChips(check, campaign.completion),
-  ];
+  const chips: Chip[] = [...historyChips(a, campaign.eligibility), ...interviewChips(check, campaign.completion)];
   const passed = chips.filter((c) => c.state === "pass").length;
 
   async function claimOnce(): Promise<"ok" | "needs_registration" | "held"> {
