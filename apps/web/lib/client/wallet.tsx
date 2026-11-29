@@ -25,6 +25,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { devnetSendInput } from "./walletSend";
 
 /**
  * Minimal Wallet Standard client (Phantom and any other Solana wallet that
@@ -32,7 +33,6 @@ import {
  * always sent on `solana:devnet`.
  */
 
-const DEVNET_CHAIN = "solana:devnet" as const;
 const REMEMBER_KEY = "polliny.wallet";
 
 type UsableWallet = Wallet & {
@@ -160,13 +160,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       },
       async signAndSend(transaction) {
         if (!wallet || !account) throw new Error("Connect your wallet first");
-        // No send options: Phantom rejects the standard `commitment` key ("Unrecognized key"),
-        // and sendInstructions confirms the signature itself.
-        const [out] = await wallet.features[SolanaSignAndSendTransaction].signAndSendTransaction({
-          account,
-          chain: DEVNET_CHAIN,
-          transaction,
-        });
+        const [out] = await wallet.features[SolanaSignAndSendTransaction].signAndSendTransaction(
+          devnetSendInput(account, transaction),
+        );
         return out.signature;
       },
     }),
