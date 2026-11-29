@@ -36,6 +36,7 @@ import {
   whyNotProgramIds,
   whyNotProgramName,
 } from "@/lib/research/programs";
+import { SAMPLE_COHORTS, type SampleCohort } from "@/lib/research/samples";
 import {
   MIN_STOPPED,
   type WalletGroups,
@@ -52,6 +53,18 @@ type CohortForm = { programId: string; otherId: string; otherName: string; text:
 const OTHER = "other";
 
 const EMPTY: CohortForm = { programId: KNOWN_PROGRAMS[0].id, otherId: "", otherName: "", text: "", days: "30", scan: "50" };
+
+/** A sample cohort as the form: its program as Other, its wallets, its quiet days. */
+function sampleForm(s: SampleCohort): CohortForm {
+  return {
+    programId: OTHER,
+    otherId: s.programId,
+    otherName: s.programName,
+    text: s.wallets.join("\n"),
+    days: String(s.inactivityDays),
+    scan: "50",
+  };
+}
 
 const errText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
@@ -365,6 +378,23 @@ function Cohort({
                 <p className="cv-hint" id="cohort-wallets-h">
                   One address per line, or drop a CSV. Up to {MAX_COHORT} wallets.
                 </p>
+              )}
+              {/* Only while the box is empty, so a sample never replaces typed wallets. */}
+              {form.text.trim() ? null : (
+                <div className="cv-row">
+                  <span className="cv-hint">No wallets at hand? Try a sample:</span>
+                  {SAMPLE_COHORTS.map((s) => (
+                    <button
+                      key={s.programId}
+                      type="button"
+                      className="cv-quiet"
+                      title={s.label}
+                      onClick={() => onChange(sampleForm(s))}
+                    >
+                      {s.programName}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           </div>
