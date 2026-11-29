@@ -4,6 +4,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { type Polliny, USDC_MINT, assertDevnet, parseRpcUrl } from "@polliny/chain";
 import idl from "@polliny/chain/idl";
 import { type RewardVault, type StudyBudget, readStudy, readVault, vaultTokenAddress } from "@/lib/escrow";
+import { MAX_TX_VERSION, mapLimit } from "@/lib/research/analytics";
 
 /** Read-only view of the program: no signer, devnet checked once per process. */
 export type ChainContext = {
@@ -68,10 +69,17 @@ export async function fetchStudy(sponsor: string, campaignId: string): Promise<S
   return readStudy(program, toPubkey(sponsor, "sponsor wallet"), campaignId);
 }
 
+/** How many vault transactions are fetched at once; public RPCs rate-limit batches and bursts. */
+const VAULT_TX_CONCURRENCY = 2;
+
 /**
  * The latest changes of a sponsor's vault token account, newest first: one
  * entry per successful transaction that touched it, with the signed change in
- * USDC base units (0 when the balance did not move).
+ * USDC base units (0 when the balance did not move). Transactions are fetched
+ * one per request, a few at a time: public devnet answers a JSON-RPC batch of
+ * them with 429. A transaction that cannot be read (refused, or null from the
+ * node) drops only its own entry; when none can be read the call throws, so an
+ * outage never looks like no activity.
  */
 export async function fetchVaultMoves(
   sponsor: string,
@@ -81,11 +89,17 @@ export async function fetchVaultMoves(
   const token = vaultTokenAddress(toPubkey(sponsor, "sponsor wallet"));
   const sigs = (await connection.getSignaturesForAddress(token, { limit })).filter((s) => !s.err);
   if (sigs.length === 0) return [];
-  const txs = await connection.getParsedTransactions(
-    sigs.map((s) => s.signature),
-    { maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+  const failures: unknown[] = [];
+  const txs = await mapLimit(sigs, VAULT_TX_CONCURRENCY, (s) =>
+    connection
+      // Asking for an older version than the transaction's makes the RPC refuse it.
+      .getParsedTransaction(s.signature, { maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: "confirmed" })
+      .catch((err: unknown) => {
+        failures.push(err);
+        return null;
+      }),
   );
-  return sigs.flatMap((s, i) => {
+  const moves = sigs.flatMap((s, i) => {
     const tx = txs[i];
     if (!tx?.meta) return [];
     const index = tx.transaction.message.accountKeys.findIndex((k) => k.pubkey.equals(token));
@@ -99,6 +113,12 @@ export async function fetchVaultMoves(
       },
     ];
   });
+  // Count refused reads and transactions the node returned as null alike.
+  if (moves.length === 0) throw failures[0] ?? new Error("vault transactions could not be read");
+  if (moves.length < sigs.length) {
+    console.warn(`[chain] vault activity: ${sigs.length - moves.length} of ${sigs.length} transactions unreadable`, failures[0]);
+  }
+  return moves;
 }
 
 /** A wallet's SOL (lamports) and devnet USDC (base units; 0 when it has no USDC account). */
