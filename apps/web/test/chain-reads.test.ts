@@ -103,7 +103,7 @@ describe("fetchVaultMoves", () => {
   const fund = { signature: "fund", at: new Date(1_795_800_000_000).toISOString(), delta: 12_000_000n };
 
   /** Like public devnet: batches are rate-limited; a transaction newer than the version asked for is refused. */
-  function useConnection(unreadable: string[] = []) {
+  function useConnection(unreadable: string[] = [], missing: string[] = []) {
     const connection = {
       async getSignaturesForAddress() {
         return history.map((h) => ({ signature: h.sig, blockTime: h.blockTime, err: null }));
@@ -113,6 +113,7 @@ describe("fetchVaultMoves", () => {
       },
       async getParsedTransaction(sig: string, { maxSupportedTransactionVersion }: { maxSupportedTransactionVersion: number }) {
         if (unreadable.includes(sig)) throw new Error("429 Too Many Requests");
+        if (missing.includes(sig)) return null;
         const tx = history.find((h) => h.sig === sig)!.tx;
         if (tx.version > maxSupportedTransactionVersion) {
           throw new Error(`failed to get transaction: Transaction version (${tx.version}) is not supported by the requesting client.`);
@@ -139,6 +140,13 @@ describe("fetchVaultMoves", () => {
   it("fails when no transaction can be read, so an outage never reads as no activity", async () => {
     useConnection(["pay", "fund"]);
     await expect(fetchVaultMoves(sponsor.toBase58(), 10)).rejects.toThrow(/429/);
+  });
+
+  it("fails when one read is refused and the rest come back empty", async () => {
+    useConnection(["pay"], ["fund"]);
+    await expect(fetchVaultMoves(sponsor.toBase58(), 10)).rejects.toThrow(/429/);
+    useConnection([], ["pay", "fund"]);
+    await expect(fetchVaultMoves(sponsor.toBase58(), 10)).rejects.toThrow(/could not be read/);
   });
 });
 

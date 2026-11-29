@@ -77,8 +77,9 @@ const VAULT_TX_CONCURRENCY = 2;
  * entry per successful transaction that touched it, with the signed change in
  * USDC base units (0 when the balance did not move). Transactions are fetched
  * one per request, a few at a time: public devnet answers a JSON-RPC batch of
- * them with 429. A transaction that cannot be read drops only its own entry;
- * when none can be read the call throws, so an outage never looks like no activity.
+ * them with 429. A transaction that cannot be read (refused, or null from the
+ * node) drops only its own entry; when none can be read the call throws, so an
+ * outage never looks like no activity.
  */
 export async function fetchVaultMoves(
   sponsor: string,
@@ -98,11 +99,7 @@ export async function fetchVaultMoves(
         return null;
       }),
   );
-  if (failures.length === sigs.length) throw failures[0];
-  if (failures.length > 0) {
-    console.warn(`[chain] vault activity: ${failures.length} of ${sigs.length} transactions unreadable`, failures[0]);
-  }
-  return sigs.flatMap((s, i) => {
+  const moves = sigs.flatMap((s, i) => {
     const tx = txs[i];
     if (!tx?.meta) return [];
     const index = tx.transaction.message.accountKeys.findIndex((k) => k.pubkey.equals(token));
@@ -116,6 +113,12 @@ export async function fetchVaultMoves(
       },
     ];
   });
+  // Count refused reads and transactions the node returned as null alike.
+  if (moves.length === 0) throw failures[0] ?? new Error("vault transactions could not be read");
+  if (moves.length < sigs.length) {
+    console.warn(`[chain] vault activity: ${sigs.length - moves.length} of ${sigs.length} transactions unreadable`, failures[0]);
+  }
+  return moves;
 }
 
 /** A wallet's SOL (lamports) and devnet USDC (base units; 0 when it has no USDC account). */
