@@ -170,6 +170,12 @@ describe("GET /api/research/campaigns", () => {
     expect(body.draftHeldUnits).toEqual({ held: "102040820" });
   });
 
+  it("reads a vault that was never opened as empty, not unknown", async () => {
+    vi.mocked(chain.fetchRewardVault).mockResolvedValue(null);
+    const body = await (await get()).json();
+    expect(body.vaultFreeUnits).toBe("0");
+  });
+
   it("leaves the vault unknown when a study account cannot be read", async () => {
     vi.mocked(chain.fetchStudy).mockRejectedValue(new Error("rpc down"));
     const body = await (await get()).json();

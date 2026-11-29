@@ -130,7 +130,7 @@ export type StudyStats = {
 export type StudiesList = {
   campaigns: Campaign[];
   stats: Record<string, StudyStats>;
-  /** Free USDC units in the sponsor's vault; null when it could not be read or does not exist. */
+  /** Free USDC units in the sponsor's vault ("0" before the vault is opened); null when it could not be read. */
   vaultFreeUnits: string | null;
   /**
    * Units each draft's open study account already holds (the funding wizard reserves the
