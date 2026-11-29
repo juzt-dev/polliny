@@ -5,7 +5,7 @@ import type { WalletAccount } from "@wallet-standard/base";
 export const DEVNET_CHAIN = "solana:devnet" as const;
 
 /**
- * What the wallet is asked to sign and send. It carries no send options: Phantom
+ * What the wallet is asked to sign and send. It carries no send options: Solflare
  * rejects the standard `commitment` key ("Unrecognized key"), and sendInstructions
  * confirms the signature itself.
  */
