@@ -1,0 +1,111 @@
+<!doctype html>
+<!--
+  Source for the raster brand assets in app/: open with a hash to show one asset at its size,
+  then screenshot it. design/render-brand-assets.sh does this with headless Chrome.
+    #og     1200x630  public/og.png (Open Graph and X share image)
+    #apple  180x180   app/apple-icon.png
+    #tile   256x256   source for app/favicon.ico (resized to 48, 32, 16)
+  The mark is components/ui/Logo.tsx; colors and type are styles/tokens.css.
+  og-hero.jpg is the landing hero's example session (.pl-shot--hero), captured from the live page.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Polliny brand assets</title>
+<style>
+@font-face { font-family: "Neue"; src: url("../app/fonts/60bc62dda40675bccf0314674aee4d77.otf"); font-weight: 400; }
+@font-face { font-family: "Neue"; src: url("../app/fonts/673b5420004729823853f0c3df493a1a.otf"); font-weight: 500; }
+:root {
+  --pollen: #f5b83d;
+  --canvas: #111111;
+  --ink: #f5f5f5;
+  --ink-muted: #ffffff8e;
+  --hairline: #fcfcfc11;
+  --edge: #ffffff1f;
+  --positive: #3dd68c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--canvas); color: var(--ink); font-family: "Neue", sans-serif; }
+.asset { display: none; position: relative; overflow: hidden; background: var(--canvas); }
+.asset:target { display: block; }
+body:not(:has(:target)) .asset { display: block; margin-bottom: 24px; }
+svg { display: block; }
+
+/* Open Graph card: the pitch on the left, the landing hero's example session on the right. */
+#og { width: 1200px; height: 630px; }
+.og-copy { position: absolute; left: 64px; top: 64px; bottom: 64px; width: 430px; display: flex; flex-direction: column; }
+.og-lockup { display: flex; align-items: center; gap: 14px; }
+.og-word { font-size: 34px; font-weight: 500; letter-spacing: -0.025em; line-height: 1; padding-bottom: 2px; }
+.og-title {
+  margin: auto 0 0; font-size: 42px; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em;
+}
+.og-title span { display: block; color: var(--ink-muted); }
+.og-sub { margin: 22px 0 0; font-size: 20px; line-height: 1.4; letter-spacing: -0.005em; color: var(--ink-muted); }
+/* design/og-hero.jpg: the hero's .pl-shot--hero captured from the live landing page, cropped close to its panel. */
+.og-shot {
+  position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: 650px;
+  border-radius: 14px; border: 1px solid var(--edge); box-shadow: 0 30px 80px #0000008c;
+}
+
+/* Icons */
+#apple { width: 180px; height: 180px; display: none; place-items: center; }
+#apple:target { display: grid; }
+#tile { width: 256px; height: 256px; background: transparent; }
+/* The tile has rounded corners, so the page behind it stays transparent. */
+html:has(#tile:target), html:has(#tile:target) body { background: transparent; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <clipPath id="s"><polygon points="0,0 20.78,-36 0,-48 -20.78,-36"/></clipPath>
+    <mask id="m">
+      <g fill="#fff">
+        <g clip-path="url(#s)"><circle cy="-48" r="31"/></g>
+        <g clip-path="url(#s)" transform="rotate(60)"><circle cy="-48" r="31"/></g>
+        <g clip-path="url(#s)" transform="rotate(120)"><circle cy="-48" r="31"/></g>
+        <g clip-path="url(#s)" transform="rotate(180)"><circle cy="-48" r="31"/></g>
+        <g clip-path="url(#s)" transform="rotate(240)"><circle cy="-48" r="31"/></g>
+        <g clip-path="url(#s)" transform="rotate(300)"><circle cy="-48" r="31"/></g>
+      </g>
+      <g stroke="#000" stroke-width="4.4">
+        <line x2="20.78" y2="-36"/>
+        <line x2="20.78" y2="-36" transform="rotate(60)"/>
+        <line x2="20.78" y2="-36" transform="rotate(120)"/>
+        <line x2="20.78" y2="-36" transform="rotate(180)"/>
+        <line x2="20.78" y2="-36" transform="rotate(240)"/>
+        <line x2="20.78" y2="-36" transform="rotate(300)"/>
+      </g>
+    </mask>
+    <symbol id="mark" viewBox="-41.6 -48 83.2 96">
+      <rect x="-48" y="-48" width="96" height="96" fill="#f5b83d" mask="url(#m)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<section id="og" class="asset">
+  <div class="og-copy">
+    <div class="og-lockup">
+      <svg width="37" height="42" aria-hidden="true"><use href="#mark"/></svg>
+      <span class="og-word">Polliny</span>
+    </div>
+    <h1 class="og-title">Don’t just track wallets. <span>Understand the people behind them.</span></h1>
+    <p class="og-sub">Find the wallets that stopped, hear why in a voice interview, pay them in USDC.</p>
+  </div>
+  <img class="og-shot" src="og-hero.jpg" alt="">
+</section>
+
+<section id="apple" class="asset">
+  <svg width="94" height="108" aria-hidden="true"><use href="#mark"/></svg>
+</section>
+
+<section id="tile" class="asset">
+  <svg width="256" height="256" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="#111111"/>
+    <svg x="8.7" y="5.12" width="46.59" height="53.76"><use href="#mark"/></svg>
+  </svg>
+</section>
+
+</body>
+</html>
